@@ -5,6 +5,16 @@
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      // Placeholder: the real configuration does not exist yet. Create it with query caching
+      // disabled (see README.md); a cached session or staff check would be stale.
+      "id": "REPLACE_WITH_HYPERDRIVE_ID",
+      // Database of scripts/dev-db.sh. It has no password, but Wrangler requires one.
+      "localConnectionString": "postgresql://postgres:unused@127.0.0.1:55432/orders_dev"
+    }
+  ],
   "vars": {
     // Comma-separated origins allowed to call the API from a browser.
     "ALLOWED_ORIGINS": "http://localhost:8080"
