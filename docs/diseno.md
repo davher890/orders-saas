@@ -227,6 +227,7 @@ El front nunca se conecta a Supabase: todas las peticiones pasan por la API.
 
 **Mala cobertura del cliente**
 - Flutter Web descarga su motor gráfico antes de mostrar nada. La base, aún sin pantallas, ocupa unos 2,7 MB comprimidos en Chrome y 3,5 MB en otros navegadores. A 1 Mbit/s son más de 20 segundos la primera vez.
+- Medido el 23 de diciembre de 2026 con la carta terminada y conexión simulada, primera visita: unos 15,5 s a 1,6 Mbit/s y 60 s a 400 kbit/s. En visitas posteriores, cerca de 1 s a 1,6 Mbit/s.
 - Para reducir el impacto: mensaje de carga inmediato, archivos guardados en el móvil para las siguientes visitas, y carta sin fotos.
 - La fase 1 mide la carga en una terraza real. Si el percentil 75 supera 5 segundos (*), se propondrá rehacer solo la web del cliente en HTML ligero. La API no cambiaría.
 - La carta se guarda en la red de Cloudflare durante 30 segundos (*). La API vuelve a comprobar precio y disponibilidad al pedir.
