@@ -122,6 +122,11 @@ create table orders.options (
   name_es            text not null check (btrim(name_es) <> ''),
   name_en            text,
   price_delta_cents  integer not null default 0 check (price_delta_cents >= 0),
+  -- Allergens this option adds to those of its product. No default, as in products.
+  allergens          text[] not null check (allergens <@ array[
+                       'gluten', 'crustaceans', 'eggs', 'fish', 'peanuts', 'soybeans', 'milk',
+                       'nuts', 'celery', 'mustard', 'sesame', 'sulphites', 'lupin', 'molluscs'
+                     ]::text[]),
   is_available       boolean not null default true,
   position           integer not null default 0,
   foreign key (option_group_id, merchant_id)
@@ -265,6 +270,8 @@ create table orders.order_items (
   unit_price_cents  integer not null check (unit_price_cents >= 0),
   quantity          integer not null default 1 check (quantity > 0),
   notes             text,
+  -- Cart order inside its order.
+  position          integer not null default 0,
   created_at        timestamptz not null default now(),
   unique (id, merchant_id),
   check (status not in ('ready', 'served') or delivery_task_id is not null),

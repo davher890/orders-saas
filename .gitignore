@@ -4,3 +4,6 @@
 !.env.example
 .idea/
 *.iml
+
+# Local Postgres created by scripts/dev-db.sh
+/.dev-db/
