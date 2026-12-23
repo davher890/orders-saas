@@ -1,12 +1,12 @@
 {
-    "name": "orders_app",
-    "short_name": "orders_app",
+    "name": "Pedidos",
+    "short_name": "Pedidos",
+    "lang": "es",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#F3F4F2",
+    "theme_color": "#FFFFFF",
+    "description": "Carta y pedidos en mesa.",
     "prefer_related_applications": false,
     "icons": [
         {

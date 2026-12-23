@@ -1,0 +1,8 @@
+# Response headers for Cloudflare (Workers static assets or Pages).
+# No Cache-Control on purpose: Cloudflare's default makes the browser check every
+# file on each visit. Flutter does not hash file names by default, so a longer
+# cache could mix files from two deployments.
+/*
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
