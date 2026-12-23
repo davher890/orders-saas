@@ -1,0 +1,113 @@
+# API del cliente
+
+Contrato entre `api/` y `app/`. Si cambia, se actualiza aquí en el mismo cambio.
+
+## Reglas comunes
+- JSON en `snake_case`. Importes en céntimos enteros. Fechas en ISO 8601 con zona horaria.
+- El móvil genera una clave por cada `qr_token`: 32 bytes aleatorios en base64url sin relleno (43 caracteres). La guarda antes del primer envío y la manda en `Authorization: Bearer <clave>`, nunca en la URL. La API solo guarda su SHA-256.
+- Tras un `410`, el móvil descarta la clave y genera otra.
+- Los errores tienen la forma `{ "error": "<código>" }`, con datos adicionales si se indica.
+- `Name` es `{ "es": string, "en": string | null }`.
+
+## `GET /v1/t/{qr_token}/menu`
+Sin clave. `Cache-Control: public, max-age=30`.
+
+```json
+{
+  "merchant": { "name": "Bar La Gaviota Inventada" },
+  "table": { "label": "Terraza 1" },
+  "accepting_orders": true,
+  "sections": [{
+    "id": "uuid", "name": { "es": "Bebidas", "en": "Drinks" },
+    "products": [{
+      "id": "uuid", "name": { "es": "Café", "en": "Coffee" },
+      "description": { "es": null, "en": null },
+      "category": "drink", "price_cents": 150,
+      "allergens": ["milk"], "is_available": true,
+      "option_groups": [{
+        "id": "uuid", "name": { "es": "Tipo", "en": "Type" },
+        "min_choices": 1, "max_choices": 1,
+        "options": [{
+          "id": "uuid", "name": { "es": "Solo", "en": "Espresso" },
+          "price_delta_cents": 0, "allergens": [], "is_available": true
+        }]
+      }]
+    }]
+  }]
+}
+```
+
+Solo incluye secciones y productos activos, por posición. Los agotados aparecen con `is_available: false`. Las secciones sin productos se omiten.
+
+Los alérgenos de una opción se suman a los del producto cuando se elige.
+
+## `POST /v1/t/{qr_token}/orders`
+Con clave. Crea la sesión pendiente o se une a la activa.
+
+```json
+{
+  "client_request_id": "uuid",
+  "expected_total_cents": 500,
+  "items": [
+    { "product_id": "uuid", "quantity": 2, "option_ids": ["uuid"], "notes": "Sin hielo" }
+  ]
+}
+```
+
+- De 1 a 30 líneas, cantidad de 1 a 20, y notas de hasta 200 caracteres. `option_ids` y `notes` son opcionales.
+- Las notas se recortan, y el límite cuenta caracteres Unicode. No se admiten campos desconocidos, opciones repetidas ni cuerpos de más de 64 KB.
+- `expected_total_cents` es el total de este pedido, no el de la mesa.
+- El orden de `items` se conserva.
+- Respuesta: `201` si se crea y `200` si es un reintento, con `{ "order_id": "uuid", "view": SessionView }`. Un reintento devuelve el pedido original aunque la sesión ya esté cerrada.
+
+## `POST /v1/t/{qr_token}/join`
+Con clave y sin cuerpo. Une el móvil a la sesión activa. Repetirlo no tiene efecto. Responde `200` con `SessionView`, o `404 no_active_session`.
+
+## `GET /v1/session`
+Con clave. Responde `200` con `SessionView`, `404 session_not_found` si la clave no se ha usado, o `410 session_closed`. `Cache-Control: no-store`.
+
+## `SessionView`
+
+```json
+{
+  "session": {
+    "id": "uuid", "status": "pending", "created_at": "2026-12-23T20:30:00Z",
+    "merchant_name": "Bar La Gaviota Inventada", "table_label": "Terraza 1"
+  },
+  "items": [{
+    "id": "uuid", "order_id": "uuid", "name": { "es": "Café", "en": "Coffee" },
+    "quantity": 2, "unit_price_cents": 150, "status": "pending",
+    "options": [{ "group_name": "Tipo", "name": "Solo", "price_delta_cents": 0 }],
+    "notes": null, "mine": true, "created_at": "2026-12-23T20:30:00Z"
+  }],
+  "total_cents": 300
+}
+```
+
+- `session.status`: `pending`, `open`, `bill_requested` o `closed`.
+- `items[].status`: `pending`, `preparing`, `ready`, `served` o `cancelled`.
+- Incluye los artículos de todos los móviles de la mesa. `mine` indica si los pidió este.
+- `name.es` se copia al pedir; `name.en` es el nombre actual del producto. Las opciones elegidas solo están en español.
+- `unit_price_cents` incluye los suplementos. `total_cents` excluye los cancelados.
+
+## Errores
+
+| Código | Cuándo |
+|---|---|
+| `400 invalid_request` | Datos mal formados o fuera de límites |
+| `401 missing_token` | Falta la clave o no tiene el formato correcto |
+| `404 table_not_found` | El QR no existe, se ha renovado o la mesa está inactiva |
+| `409 menu_changed` | Ha cambiado la carta. Incluye `changes: [{ "product_id", "reason" }]` y `current_total_cents` (`null` si algo no se puede pedir) |
+| `409 request_conflict` | Otro móvil ya usó ese `client_request_id` |
+| `410 session_closed` | La sesión de esta clave está cerrada o es de otra mesa |
+| `423 not_accepting_orders` | No hay camarero ni encargado en turno |
+| `503 try_again` | Bloqueo temporal; se puede reintentar con los mismos datos |
+
+`reason` es `unavailable`, `price_changed` u `options_changed`.
+
+Sobre `menu_changed`:
+- No se guarda nada, así que se puede reenviar con el mismo `client_request_id` cuando el cliente confirme.
+- Si solo cambia el total y el pedido tiene varios productos distintos, `changes` está vacío: la API no puede saber cuál cambió.
+- La carta puede estar guardada 30 segundos en el navegador. Para recargarla de verdad se añade un parámetro cualquiera a la URL.
+
+Un `qr_token` que no es un UUID devuelve `400`, no `404`. El cliente ve lo mismo en ambos casos: QR no válido.

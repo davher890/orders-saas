@@ -1,58 +1,97 @@
 <!DOCTYPE html>
-<html>
+<html lang="es">
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
+  <!-- Shared by the customer web and the staff app: keep it generic. -->
+  <!-- Replaced by the value of --base-href in `flutter build`. -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
-  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <!-- Flutter adds its own when it starts. This one is for the loading message. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Carta y pedidos en mesa.">
+  <!-- The path holds the table's QR token: keep it out of search engines and of
+       the Referer header. `_headers` says the same for hosts that read it. -->
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#ffffff">
 
-  <!--
-    Uncomment the tag below to lay the app out underneath the parts of the
-    screen that the device obstructs, such as a display cutout, the rounded
-    corners of the screen, or a home indicator.
-
-    Without it, the browser keeps the app clear of them, and `SafeArea` and
-    `MediaQuery.paddingOf` report no padding. With it, the app covers the whole
-    screen, and it is up to the app to keep its own content out of the way,
-    which is what `SafeArea` is for.
-  -->
-  <!-- <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"> -->
-
-  <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="orders_app">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Pedidos">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="icon" type="image/png" href="favicon.png">
 
-  <!-- Favicon -->
-  <link rel="icon" type="image/png" href="favicon.png"/>
-
-  <title>orders_app</title>
+  <title>Pedidos</title>
   <link rel="manifest" href="manifest.json">
+
+  <style>
+    /* Same colours as lib/shared/theme.dart. */
+    body { margin: 0; background: #f3f4f2; color: #14181c; }
+    #loading {
+      position: fixed; inset: 0; box-sizing: border-box; padding: 28px;
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      font: 1.0625rem/1.4 sans-serif; text-align: center;
+    }
+    #loading strong { font-size: 1.5rem; line-height: 1.2; }
+    #loading p { margin: 10px 0 0; max-width: 26rem; }
+    #loading .bar {
+      width: 160px; height: 6px; margin-bottom: 24px; border-radius: 3px;
+      background: linear-gradient(#14181c, #14181c) 0 0 / 40% 100% no-repeat #cdd2d5;
+      animation: slide 1.4s ease-in-out infinite alternate;
+    }
+    #loading button {
+      min-height: 52px; margin-top: 20px; padding: 0 22px; border: 0; border-radius: 10px;
+      background: #14181c; color: #fff; font: inherit; font-weight: bold;
+    }
+    #loading button:focus-visible { outline: 3px solid #0b4a66; outline-offset: 3px; }
+    #loading.failed .bar, #loading:not(.failed) button { display: none; }
+    @keyframes slide { to { background-position: 100% 0; } }
+    @media (prefers-reduced-motion: reduce) { #loading .bar { animation: none; } }
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
-  <script src="flutter_bootstrap.js" async></script>
+  <div id="loading">
+    <div class="bar"></div>
+    <div role="status">
+      <strong id="loading-title">Cargando…</strong>
+      <p id="loading-text">La primera vez puede tardar unos segundos.</p>
+    </div>
+    <button type="button" onclick="location.reload()">Reintentar</button>
+    <noscript><p>Esta página necesita JavaScript.</p></noscript>
+  </div>
+  <script>
+    (function () {
+      var loading = document.getElementById('loading');
+      function show(title, text, failed) {
+        document.getElementById('loading-title').textContent = title;
+        document.getElementById('loading-text').textContent = text;
+        loading.classList.toggle('failed', failed);
+      }
+      var slow = setTimeout(function () {
+        show('Sigue cargando…', 'La conexión es lenta. No cierres la página.', false);
+      }, 10000);
+      // Without this, a file that does not arrive leaves the page stuck.
+      function fail() {
+        if (!loading) return;
+        clearTimeout(slow);
+        show('No se ha podido cargar', 'Comprueba la conexión y vuelve a intentarlo.', true);
+      }
+      // A script that does not load, or that fails while running.
+      window.addEventListener('error', function (event) {
+        if (event.target === window || event.target.tagName === 'SCRIPT') fail();
+      }, true);
+      // The engine and the fonts are fetched, so their failures arrive here.
+      window.addEventListener('unhandledrejection', fail);
+      window.addEventListener('flutter-first-frame', function () {
+        clearTimeout(slow);
+        loading.remove();
+        loading = null;
+      }, { once: true });
+    })();
+  </script>
+  <!-- Inlined by `flutter build`, to save a round trip before the big downloads. -->
+  <script>
+    {{flutter_bootstrap_js}}
+  </script>
 </body>
 </html>

@@ -1,0 +1,4 @@
+# Nothing is blocked here on purpose: a crawler must be able to open a page to
+# see its "noindex". Adding a Disallow would hide that from it.
+User-agent: *
+Disallow:

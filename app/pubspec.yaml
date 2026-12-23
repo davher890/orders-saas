@@ -7,10 +7,14 @@ environment:
   sdk: ^3.14.0
 
 dependencies:
+  cupertino_ui: ^1.0.0
   flutter:
+    sdk: flutter
+  flutter_web_plugins:
     sdk: flutter
   http: ^1.7.0
   material_ui: ^1.1.0
+  shared_preferences: ^2.5.6
 
 dev_dependencies:
   flutter_test:
@@ -19,3 +23,12 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # Roboto is Flutter's default font. When it is not bundled, Flutter Web downloads
+  # it from Google Fonts before showing any text. These are Latin subsets.
+  fonts:
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Roboto-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Roboto-Bold.ttf
+          weight: 700
