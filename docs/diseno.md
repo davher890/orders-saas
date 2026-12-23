@@ -1,0 +1,395 @@
+# Diseño: pedidos por QR para hostelería
+
+Estado: **aprobado** el 23 de diciembre de 2026.
+
+Los tiempos, límites y objetivos marcados con (*) son valores iniciales propuestos. Se ajustarán con las pruebas.
+
+## 1. Alcance
+
+El objetivo es validar la idea en locales con terraza: primero en uno y, cuando aguante un fin de semana real, en 3 a 5.
+
+**Dentro**
+- Web del cliente, que se abre al escanear el QR, en español e inglés: carta, alérgenos, agotados, pedido, estado y petición de cuenta.
+- App del camarero instalada en Android o iPhone: avisos, mesas y cobro.
+- Pantalla web para cocina y barra.
+- Panel web del local: carta, mesas, QR y personal.
+- Varios locales con datos aislados.
+
+**Fuera**
+- Pago online, conexión con el TPV y tickets fiscales. La cuenta oficial la emite el TPV.
+- Impresoras de comandas y zonas por camarero.
+- Menú del día con elección de platos y precios distintos por zona.
+- División de la cuenta en la app: la resuelve el camarero al cobrar.
+- Pedidos introducidos por el camarero: siguen yendo directamente al TPV.
+
+## 2. Decisiones principales
+
+| Tema | Decisión | Motivo |
+|---|---|---|
+| Pedidos falsos | Un camarero confirma el primer pedido de cada mesa | Comprueba la presencia sin pedir permisos ni registro |
+| Bebida y comida | El estado va en cada artículo | La bebida no espera a la cocina |
+| Aviso de entrega | Se envía cuando el artículo está listo | Evita viajes y avisos inútiles |
+| Reparto de avisos | A todo el personal en turno; el primero que acepta se lo queda | No hay que gestionar zonas |
+| TPV | El camarero pasa todo una vez, al pedir la cuenta | Reduce el doble trabajo |
+| Teléfonos | Android o iPhone, uno por camarero en turno. Mejor si son del local | Controlamos sonido, batería y permisos |
+| Fuera de horario | Sin camareros en turno, la carta se ve pero no se puede pedir | Evita pedidos que nadie atiende |
+
+## 3. Flujos por rol
+
+### Cliente
+1. Escanea el QR y ve la carta. Todavía no se crea nada en la base de datos.
+2. Elige productos y opciones, y envía. Si la mesa está libre, se abre una sesión pendiente y ve «Un camarero confirmará tu pedido».
+3. Una vez confirmada, sus siguientes pedidos van directos a cocina y barra.
+4. Ve el pedido común de la mesa y el estado de cada artículo.
+5. Puede cancelar un artículo pedido desde su móvil mientras nadie haya empezado a prepararlo.
+6. Pide la cuenta y elige tarjeta o efectivo.
+
+### Camarero
+1. Inicia sesión y activa su turno.
+2. Recibe un aviso, lo acepta y desaparece para los demás.
+3. Según el aviso: confirma o rechaza la mesa, lleva los artículos listos, o cobra.
+4. Para cobrar, ve un resumen agrupado por producto, lo pasa al TPV, lleva la cuenta y cierra la mesa.
+
+### Cocina y barra
+1. Cada tablet muestra solo los artículos de su puesto, por orden de llegada, con mesa, opciones y notas.
+2. Un toque marca «Preparando» y otro «Listo». También se puede marcar un pedido entero.
+3. Puede marcar un producto como agotado.
+
+### Encargado
+1. Configura carta, mesas, QR y personal.
+2. Recibe los avisos que nadie atiende.
+3. Puede hacer todo lo que hace un camarero.
+
+## 4. Estados
+
+### Sesión de mesa
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending: primer pedido
+    pending --> open: el camarero confirma
+    pending --> closed: el camarero rechaza
+    open --> bill_requested: piden la cuenta
+    bill_requested --> open: vuelven a pedir
+    open --> closed: el camarero cierra
+    bill_requested --> closed: cobrado
+```
+
+- Cada mesa tiene como máximo una sesión sin cerrar. Lo garantiza la base de datos.
+- Mientras está `pending`, cocina y barra no ven sus artículos.
+- Si piden algo más después de la cuenta, la sesión vuelve a `open`, se borra la forma de pago y se cancela el aviso de cobro.
+- Al cerrar con artículos sin servir, la app pide confirmación y los cancela.
+- Las mesas sin actividad durante 3 horas (*) se muestran al camarero para que las revise. Nunca se cierran solas.
+
+### Artículo
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending: enviado
+    pending --> preparing: empieza cocina o barra
+    preparing --> ready: terminado
+    ready --> served: entregado
+    pending --> cancelled: cliente o personal
+    preparing --> cancelled: solo personal
+    ready --> cancelled: solo personal
+```
+
+El pedido no tiene estado propio. Una línea con cantidad 2 avanza completa.
+
+### Aviso al personal
+
+`open` → `claimed` → `done`, o `cancelled`. Un aviso aceptado puede devolverse a `open`.
+
+Tipos: `confirm_session` (confirmar mesa), `deliver` (llevar artículos) y `bill` (cobrar).
+
+## 5. Cómo se resuelve cada problema
+
+**Pedidos falsos.** Quien pida desde fuera a una mesa vacía crea una sesión pendiente que el camarero rechaza, y nada llega a cocina. Además, hay límites por dispositivo, IP y mesa, y el QR se puede renovar.
+
+> Riesgo que permanece: alguien con una foto del QR puede pedir a una mesa que **ya está ocupada y confirmada**. La app marca los pedidos del primer uso de cada móvil. Si ocurre en el piloto, exigiremos confirmar el primer pedido de cada móvil nuevo.
+
+**Clientes sucesivos.** El acceso del móvil pertenece a una sesión, no a la mesa. Al cerrarla, deja de servir. Volver a pedir exige una sesión nueva y otra confirmación.
+
+**Varios móviles.** Todos se unen a la misma sesión y ven el pedido común. Si dos hacen el primer pedido a la vez, la base de datos crea una sola sesión y el segundo se une a ella.
+
+**Avisos perdidos.** El aviso existe en la base de datos, no solo como notificación. Mientras nadie lo acepta:
+
+| Tiempo (*) | Acción |
+|---|---|
+| 0 s | Notificación con sonido a todos los que están en turno |
+| 30 s | Se repite |
+| 60 s | Se repite |
+| 2 min | Se avisa también al encargado y se destaca en cocina y barra |
+
+Después se repite cada 2 minutos (*). Un aviso aceptado pero sin terminar en 5 minutos (*) vuelve a quedar libre. Al abrir la app o recuperar la conexión, se carga siempre la lista completa.
+
+**Dos camareros.** Aceptar es una única actualización condicionada a que el aviso siga `open`. Solo una puede ganar; el otro ve quién lo ha aceptado.
+
+**Pedidos duplicados.** El móvil genera el identificador del pedido y su clave de acceso antes de enviar, y los guarda. Un reintento devuelve el pedido ya creado.
+
+**Cambios.** Un cambio es cancelar y pedir de nuevo. Cuando empieza la preparación, solo el personal puede cancelar. Si el cliente cancela a la vez que cocina empieza, gana la primera operación y la otra recibe el estado actual.
+
+## 6. Modelo de datos
+
+La fuente de verdad es la [migración](../supabase/migrations/20261223143000_create_orders_schema.sql). Todo está en el schema `orders`.
+
+```mermaid
+erDiagram
+    merchants ||--o{ staff_members : emplea
+    staff_members ||--o{ staff_devices : usa
+    merchants ||--o{ dining_tables : tiene
+    merchants ||--o{ menu_sections : tiene
+    menu_sections ||--o{ products : agrupa
+    products ||--o{ option_groups : ofrece
+    option_groups ||--o{ options : contiene
+    dining_tables ||--o{ table_sessions : recibe
+    table_sessions ||--o{ session_guests : une
+    table_sessions ||--o{ orders : incluye
+    session_guests ||--o{ orders : envia
+    orders ||--o{ order_items : contiene
+    products ||--o{ order_items : origina
+    order_items ||--o{ order_item_options : detalla
+    table_sessions ||--o{ service_tasks : genera
+    service_tasks ||--o{ order_items : entrega
+```
+
+| Tabla | Contenido |
+|---|---|
+| `merchants` | Comercio |
+| `staff_members` | Personal: rol, si está activo y si está en turno |
+| `staff_devices` | Teléfonos que reciben avisos |
+| `dining_tables` | Mesas y código del QR |
+| `menu_sections`, `products` | Carta, precios, alérgenos y disponibilidad |
+| `option_groups`, `options` | Opciones con o sin suplemento |
+| `table_sessions` | Estancia de un grupo en una mesa |
+| `session_guests` | Móviles unidos a una sesión, sin datos personales |
+| `orders` | Cada envío desde un móvil |
+| `order_items`, `order_item_options` | Artículos con precio y opciones copiados al pedir |
+| `service_tasks` | Avisos al personal |
+
+Reglas:
+- `merchant_id` está en todas las tablas de un comercio, y las claves foráneas impiden mezclar comercios.
+- Los importes son enteros en céntimos e incluyen impuestos. `unit_price_cents` ya incluye los suplementos.
+- `category` dice qué es el producto y `station` dónde se prepara.
+- Los alérgenos son obligatorios. Una lista vacía significa «declarado sin alérgenos».
+- Los productos se desactivan, no se borran.
+
+## 7. Permisos
+
+| Acción | Cliente | Puesto (`station`) | Camarero | Encargado |
+|---|:-:|:-:|:-:|:-:|
+| Ver la carta | Sí | Sí | Sí | Sí |
+| Pedir y pedir la cuenta | Su sesión | No | No | No |
+| Cancelar un artículo `pending` | Los de su móvil | Sí | Sí | Sí |
+| Cancelar un artículo empezado | No | Sí | Sí | Sí |
+| Cambiar preparación y agotados | No | Sí | Sí | Sí |
+| Aceptar avisos, confirmar y cerrar mesas | No | No | Sí | Sí |
+| Editar carta, mesas y personal | No | No | No | Sí |
+
+- **Cliente:** nunca accede a la base de datos. Habla con la API usando la clave de su sesión, de la que solo se guarda el hash.
+- **Personal:** inicia sesión a través de la API, que usa Supabase Auth. En cada petición, la API comprueba la sesión, el rol y el comercio.
+- **Base de datos:** solo se conecta la API. RLS está activado sin políticas, así que cualquier otro acceso queda bloqueado.
+- **Aislamiento:** la API obtiene el comercio de la sesión, nunca de lo que envía el front. Las claves foráneas impiden además mezclar comercios al guardar. Habrá pruebas de acceso cruzado en todas las rutas.
+- **Altas de comercios:** las hacemos nosotros durante el piloto.
+
+## 8. Arquitectura
+
+```mermaid
+flowchart LR
+    C[Web del cliente, Flutter] --> API[API, Cloudflare Worker]
+    S[App del personal, Flutter: Android, iOS y web] <--> API
+    API --> DB[(Supabase Postgres, UE)]
+    API --> AU[Supabase Auth]
+    API <--> DO[Durable Object por local]
+    DO -- WebSocket --> S
+    DO --> F[Firebase Cloud Messaging]
+    F --> S
+```
+
+El front nunca se conecta a Supabase: todas las peticiones pasan por la API.
+
+| Carpeta | Contenido | Tecnología |
+|---|---|---|
+| `api/` | API, tiempo real y avisos | TypeScript y Hono en Cloudflare Workers |
+| `app/` | Cliente y personal | Flutter para web, Android e iOS |
+| `supabase/` | Migraciones | SQL |
+
+| Necesidad de la API | Elección |
+|---|---|
+| Validación | Zod |
+| Acceso a Postgres | Drizzle a través de Hyperdrive |
+| Tiempo real y reenvío de avisos | Un Durable Object por local, con WebSockets y alarmas |
+| Notificaciones | Firebase Cloud Messaging |
+
+`app/` tiene dos entradas que se compilan por separado, para que el cliente no descargue el código del personal:
+- `lib/main_customer.dart`: web del cliente.
+- `lib/main.dart`: camarero, cocina, barra y panel.
+
+**Mala cobertura del cliente**
+- Flutter Web descarga su motor gráfico antes de mostrar nada. La base, aún sin pantallas, ocupa unos 2,7 MB comprimidos en Chrome y 3,5 MB en otros navegadores. A 1 Mbit/s son más de 20 segundos la primera vez.
+- Para reducir el impacto: mensaje de carga inmediato, archivos guardados en el móvil para las siguientes visitas, y carta sin fotos.
+- La fase 1 mide la carga en una terraza real. Si el percentil 75 supera 5 segundos (*), se propondrá rehacer solo la web del cliente en HTML ligero. La API no cambiaría.
+- La carta se guarda en la red de Cloudflare durante 30 segundos (*). La API vuelve a comprobar precio y disponibilidad al pedir.
+- El carrito y los envíos pendientes se guardan en el móvil. El botón distingue entre «Enviando», «Recibido» y «Sin conexión, reintentando».
+
+**Envío de avisos**
+- Al guardar un aviso, la API avisa al Durable Object del local, que lo envía por WebSocket y como notificación.
+- El Durable Object programa alarmas para repetirlo y escalarlo mientras siga libre.
+- Una tarea programada cada minuto revisa la base de datos, por si el primer envío falló.
+
+**Si falla internet en el local,** las pantallas muestran un aviso visible de «Sin conexión» y el local vuelve a tomar nota a mano. No habrá modo sin conexión en el piloto.
+
+## 9. API y tiempo real
+
+### Rutas del cliente
+
+El cliente envía su clave en la cabecera `Authorization`, nunca en la URL.
+
+| Método y ruta | Uso |
+|---|---|
+| `GET /v1/t/{qr_token}/menu` | Carta de la mesa |
+| `POST /v1/t/{qr_token}/orders` | Crear pedido; abre la sesión o se une a ella |
+| `POST /v1/t/{qr_token}/join` | Unirse a la sesión activa para ver el pedido común |
+| `GET /v1/session` | Estado, artículos y total |
+| `POST /v1/items/{id}/cancel` | Cancelar un artículo propio |
+| `POST /v1/session/bill` | Pedir la cuenta: `card` o `cash` |
+
+Ejemplo de creación de pedido:
+
+```json
+{
+  "client_request_id": "uuid",
+  "items": [
+    { "product_id": "uuid", "quantity": 2, "option_ids": ["uuid"], "notes": "Sin hielo" }
+  ],
+  "expected_total_cents": 500
+}
+```
+
+| Error | Qué ve el cliente |
+|---|---|
+| `409 menu_changed` | El producto o precio que ha cambiado, para que confirme de nuevo |
+| `409 item_already_started` | Ya se está preparando; debe hablar con el camarero |
+| `410 session_closed` | La mesa se ha cerrado; debe escanear de nuevo |
+| `423 not_accepting_orders` | El local no acepta pedidos por QR ahora |
+| `429 too_many_requests` | Debe esperar |
+
+### Rutas del personal
+
+| Método y ruta | Uso |
+|---|---|
+| `POST /v1/staff/login`, `/refresh`, `/logout` | Sesión del personal |
+| `PUT /v1/staff/shift` | Empezar o terminar el turno |
+| `PUT /v1/staff/device` | Registrar el teléfono para recibir avisos |
+| `GET /v1/staff/tables` | Mesas, sesiones y artículos |
+| `POST /v1/staff/sessions/{id}/confirm`, `/reject`, `/move`, `/close` | Gestionar una mesa |
+| `GET /v1/staff/sessions/{id}/summary` | Resumen para el TPV |
+| `GET /v1/staff/tasks` | Avisos activos |
+| `POST /v1/staff/tasks/{id}/claim`, `/release`, `/complete` | Atender un aviso |
+| `GET /v1/staff/stations/{station}/items` | Cola de cocina o barra |
+| `POST /v1/staff/items/start`, `/ready`, `/cancel` | Cambiar uno o varios artículos |
+| `PUT /v1/staff/products/{id}/availability` | Marcar como agotado |
+| `/v1/manager/...` | Carta, mesas, renovación de QR y personal |
+| `GET /v1/staff/live` | WebSocket con los cambios del local |
+
+Cada cambio de estado es una transacción condicionada al estado anterior.
+
+Al marcar artículos como listos, se unen al aviso de entrega libre de su mesa y puesto, o crean uno nuevo. Si un aviso devuelto coincide con otro libre, se fusionan.
+
+### Tiempo real
+
+| Quién | Escucha | Respaldo |
+|---|---|---|
+| Cocina y barra | Cambios en artículos y sesiones, por WebSocket | Recarga completa al reconectar y cada 30 s (*) |
+| Camarero | Cambios en avisos, artículos y sesiones, por WebSocket | Notificación, y recarga al abrir o reconectar |
+| Cliente | Consulta `GET /v1/session` cada 10 s (*) con la página visible | Botón de actualizar |
+
+Un evento solo indica que algo ha cambiado. La base de datos siempre tiene la versión correcta.
+
+## 10. Pantallas
+
+**Cliente:** carta · producto y opciones · carrito · mesa (artículos, estado y total) · pedir la cuenta · sesión cerrada.
+
+**Camarero:** inicio de sesión · avisos (principal, con turno y conexión visibles) · mesas · detalle de mesa · resumen para el TPV.
+
+**Cocina y barra:** elegir puesto · cola de artículos · agotados.
+
+**Panel:** carta y opciones · mesas y QR para imprimir · personal · actividad del día.
+
+Criterios comunes: botones grandes, uso con una mano para el camarero, contraste para leer al sol, y estados que no dependan solo del color.
+
+## 11. Riesgos
+
+| Riesgo | Respuesta |
+|---|---|
+| **El doble registro en el TPV cansa al personal** | Un único resumen ordenado por producto; medir el tiempo y los errores |
+| **La web del cliente tarda en abrir por el peso de Flutter** | Medirla en la fase 1, con un límite acordado para cambiar de tecnología |
+| Un error en la API expone datos de otro local | Comercio tomado siempre de la sesión y pruebas de acceso cruzado |
+| La revisión de Apple retrasa iOS | Repartir la app del piloto con TestFlight y pedir la cuenta de Apple cuanto antes |
+| Un iPhone en silencio no suena con los avisos | Comprobar el modo silencio al iniciar turno, usar vibración y escalar al encargado |
+| El camarero tarda en confirmar la primera ronda | Avisos repetidos y encargado; medir la espera |
+| Android silencia los avisos | Modelo de móvil probado, batería sin restricciones y prueba de sonido al iniciar turno |
+| Cocina olvida marcar «Listo» | Un solo toque, pedido entero y aviso de artículos antiguos |
+| Mezcla de pedidos por QR y de palabra | El resumen indica que solo incluye los pedidos por QR |
+| Cambio de mesa del grupo | `move_session` mantiene pedidos y móviles |
+| Alérgenos incorrectos | Campo obligatorio, revisión por el local y mensaje de consultar al personal |
+| Poca adopción por los clientes | QR visible, y el camarero sigue atendiendo como siempre |
+| Protección de datos | No se piden datos al cliente; hay que documentar los del personal y revisar las notas libres |
+
+Antes del piloto conviene que un asesor revise alérgenos, protección de datos e idioma obligatorio de la carta según la comunidad autónoma.
+
+## 12. Métricas del piloto
+
+| Métrica | Objetivo inicial (*) |
+|---|---|
+| Mesas que piden por QR, según recuento del local | 30 % |
+| Mesas por QR con un segundo pedido | 40 % |
+| Tiempo hasta confirmar la mesa, percentil 90 | Menos de 2 min |
+| Tiempo desde «Listo» hasta entregado, percentil 90 | Menos de 3 min |
+| Avisos que llegan al encargado | Menos del 5 % |
+| Pedidos perdidos o duplicados | 0 |
+| Carga de la carta, percentil 75 | Menos de 5 s |
+| Sesiones rechazadas por falsas | Menos del 2 % |
+| Tiempo para pasar una mesa al TPV | Menos de 1 min |
+| Locales que quieren seguir y pagar | Al menos 2 de 3 |
+
+La última decide si la idea queda validada. El tiempo del TPV se cronometra en el local; el resto sale de los datos o de preguntas al local.
+
+## 13. Plan por fases
+
+### Fase 1. Recorrido completo
+Escanear, pedir, confirmar, preparar, avisar, servir y cerrar, con un local y una carta cargados por nosotros. Incluye permisos, protección contra duplicados y aceptación única. También mide la carga de la web del cliente.
+
+**Se prueba:** con dos móviles de cliente, un Android y un iPhone de camarero y una tablet. Una bebida se sirve mientras la comida sigue en cocina. Repetir el mismo envío no duplica el pedido, y dos camareros no pueden quedarse el mismo aviso. Un usuario de otro local no ve nada.
+
+### Fase 2. Fiabilidad
+Reenvío y escalado de avisos, reintentos, recuperación de conexión, cancelaciones, agotados, cambio de mesa y límites de uso.
+
+**Se prueba:** cortando la red en cada paso, dejando avisos sin atender y cancelando a la vez que cocina empieza.
+
+### Fase 3. Cuenta
+Petición de cuenta, tarjeta o efectivo, resumen para el TPV y cierre completo.
+
+**Se prueba:** cobrando mesas con varios pedidos, cancelaciones y suplementos, y comparando el total con el TPV.
+
+### Fase 4. Panel del local
+Carta, opciones, mesas, impresión de QR, personal, e inglés en la web del cliente.
+
+**Se prueba:** un encargado configura un local desde cero sin nuestra ayuda.
+
+### Fase 5. Piloto en un local
+Métricas, registro de errores, copias de seguridad, guía de una página y formación.
+
+**Se prueba:** primero un turno tranquilo y después un fin de semana completo. Se avanza con 0 pedidos perdidos y el visto bueno del personal.
+
+### Fase 6. Ampliación a 3 a 5 locales
+Correcciones del primer local y alta de los demás. Al final se decide si continuar, cambiar o parar.
+
+## 14. Pendiente
+
+Estos datos no bloquean la aprobación del diseño, pero sí el calendario:
+- Quién lo desarrolla y qué experiencia tiene con Flutter y TypeScript.
+- Fecha deseada del piloto y primer local.
+- TPV que usa ese local.
+- Identificador definitivo de la app. Ahora es `com.example.orders_app`, que no sirve para publicar.
+- Cuentas de Cloudflare, Supabase, Firebase, Google Play y Apple Developer.
