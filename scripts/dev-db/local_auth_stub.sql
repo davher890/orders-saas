@@ -19,7 +19,13 @@ create schema if not exists auth;
 create table if not exists auth.users (id uuid primary key);
 comment on table auth.users is 'LOCAL DEV STUB';
 
--- Users referenced by supabase/seed.sql.
+-- Users referenced by supabase/seed.sql. The test users in Supabase Auth must be created with
+-- these same ids, because the API finds the staff member by the id in the access token.
 insert into auth.users (id) values
-  ('90000000-0000-4000-8000-000000000001')
+  ('90000000-0000-4000-8000-000000000001'),
+  ('90000000-0000-4000-8000-000000000002'),
+  ('90000000-0000-4000-8000-000000000003'),
+  ('90000000-0000-4000-8000-000000000004'),
+  ('90000000-0000-4000-8000-000000000005'),
+  ('90000000-0000-4000-8000-000000000006')
 on conflict (id) do nothing;

@@ -1,7 +1,7 @@
 -- Development seed. Fictional data only. Safe to run again: it restores these rows
 -- to the values below and leaves sessions and orders alone.
 --
--- The staff user must already exist in auth.users. Locally, scripts/dev-db.sh creates it.
+-- The staff users must already exist in auth.users. Locally, scripts/dev-db.sh creates them.
 -- Anywhere else the foreign key fails and the whole seed rolls back, on purpose.
 --
 -- IDs are valid v4 UUIDs. The first digit says the table:
@@ -15,10 +15,22 @@ insert into orders.merchants (id, name) values
   ('10000000-0000-4000-8000-000000000002', 'Cafetería Luna Ficticia')
 on conflict (id) do update set name = excluded.name;
 
--- Only the first merchant has staff on shift, so the second one does not accept orders.
+-- Only one waiter is on shift, so the second merchant does not accept orders. A rerun goes
+-- back to that on purpose: tests rely on it, and it lets the first merchant take orders again.
+-- Tablets have no shift.
 insert into orders.staff_members (id, merchant_id, user_id, display_name, role, is_active, on_shift_since) values
   ('70000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001',
-   '90000000-0000-4000-8000-000000000001', 'Camarera de prueba', 'waiter', true, now())
+   '90000000-0000-4000-8000-000000000001', 'Camarera de prueba', 'waiter', true, now()),
+  ('70000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001',
+   '90000000-0000-4000-8000-000000000002', 'Encargada de prueba', 'manager', true, null),
+  ('70000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000001',
+   '90000000-0000-4000-8000-000000000003', 'Camarero de prueba', 'waiter', true, null),
+  ('70000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000001',
+   '90000000-0000-4000-8000-000000000004', 'Tablet de prueba', 'station', true, null),
+  ('70000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000002',
+   '90000000-0000-4000-8000-000000000005', 'Camarero de otro local', 'waiter', true, null),
+  ('70000000-0000-4000-8000-000000000006', '10000000-0000-4000-8000-000000000002',
+   '90000000-0000-4000-8000-000000000006', 'Tablet de otro local', 'station', true, null)
 on conflict (id) do update set
   display_name = excluded.display_name, role = excluded.role,
   is_active = excluded.is_active, on_shift_since = excluded.on_shift_since;

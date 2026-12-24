@@ -1,3 +1,7 @@
+import '../shared/item_status.dart';
+
+export '../shared/item_status.dart';
+
 /// The shared order of a table: `SessionView` in the API contract.
 class SessionView {
   SessionView({
@@ -23,8 +27,6 @@ class SessionView {
   bool get isPending => status == 'pending';
   bool get isClosed => status == 'closed';
 }
-
-enum ItemStatus { pending, preparing, ready, served, cancelled }
 
 class SessionItem {
   SessionItem({

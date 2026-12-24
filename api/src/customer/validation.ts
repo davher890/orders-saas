@@ -1,9 +1,7 @@
 import type { Context } from 'hono'
 import { z } from 'zod'
 import { ApiError } from '../errors'
-
-// Lowercase, as Postgres returns them, so that they can be compared.
-const id = z.uuid().toLowerCase()
+import { id, parse, parseBody } from '../validation'
 
 const notes = z
   .string()
@@ -39,18 +37,8 @@ export function parseQrToken(c: Context): string {
   return parse(id, c.req.param('qr_token'))
 }
 
-export async function parseOrderRequest(c: Context): Promise<OrderRequest> {
-  // The parser's message quotes the body, so it is dropped.
-  const body = await c.req.json().catch(() => {
-    throw new ApiError(400, 'invalid_request')
-  })
-  return parse(orderRequest, body)
-}
-
-function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<T> {
-  const result = schema.safeParse(input)
-  if (!result.success) throw new ApiError(400, 'invalid_request')
-  return result.data
+export function parseOrderRequest(c: Context): Promise<OrderRequest> {
+  return parseBody(c, orderRequest)
 }
 
 // 32 bytes in unpadded base64url. The last character carries only 4 bits.

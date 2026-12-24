@@ -1,0 +1,241 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'support.dart';
+
+void main() {
+  late Harness harness;
+  late FakeServer server;
+
+  setUp(() {
+    harness = Harness()..signedInAs('waiter');
+    server = harness.server;
+    server.tables = [
+      tableJson('Terraza 1', status: 'open', newPhone: true),
+      tableJson('Terraza 2'),
+      tableJson('Terraza 10', status: 'pending'),
+    ];
+  });
+
+  Future<void> openTable(
+    WidgetTester tester, [
+    String label = 'Terraza 1',
+  ]) async {
+    await harness.open(tester);
+    await tapOn(tester, find.text('Mesas'));
+    await tapOn(tester, find.text(label));
+  }
+
+  const close = 'POST /sessions/session-1/close';
+
+  testWidgets('shows every table in the order of the API', (tester) async {
+    await harness.open(tester);
+    await tapOn(tester, find.text('Mesas'));
+    final tops = [
+      for (final label in ['Terraza 1', 'Terraza 2', 'Terraza 10'])
+        tester.getTopLeft(find.text(label)),
+    ];
+    expect(
+      tops[0].dy < tops[1].dy ||
+          tops[0].dy == tops[1].dy && tops[0].dx < tops[1].dx,
+      isTrue,
+    );
+    for (final text in ['Abierta', 'Libre', 'Por confirmar']) {
+      expect(tag(text), findsOneWidget);
+    }
+    expect(find.text('1 pendiente · 2 listos · 3 servidos'), findsNWidgets(2));
+    expect(find.text('24,50\u00A0€'), findsNWidgets(2));
+    expect(find.text('Último pedido: hace 12 min'), findsNWidgets(2));
+    expect(tag('Pedido de un móvil nuevo'), findsOneWidget);
+  });
+
+  testWidgets('the orders of a table, with the warning of a new phone', (
+    tester,
+  ) async {
+    server.detail = detailJson(newPhone: true);
+    await openTable(tester);
+    expect(find.textContaining('Pedido de las'), findsNWidgets(2));
+    for (final text in ['Pendiente', 'Servido', 'Cancelado', 'Listo']) {
+      expect(tag(text), findsOneWidget);
+    }
+    expect(find.text('Queso'), findsNWidgets(4));
+    expect(find.text('Nota: Sin sal'), findsNWidgets(4));
+    expect(find.text('33,00\u00A0€'), findsOneWidget);
+    expect(find.text('Primer pedido de un móvil nuevo'), findsOneWidget);
+    // Only what is on screen is asked for.
+    final before = server.count('GET /tables');
+    await tester.pump(const Duration(seconds: 5));
+    await settle(tester);
+    expect(server.count('GET /tables'), before);
+    expect(server.count('GET /sessions/session-1'), 2);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(find.text('Terraza 10'), findsOneWidget);
+    expect(server.count('GET /tables'), before + 1);
+  });
+
+  testWidgets('confirms a pending table', (tester) async {
+    server.detail = detailJson(status: 'pending');
+    await openTable(tester, 'Terraza 10');
+    expect(button('Cerrar mesa'), findsNothing);
+    server.reply('POST /sessions/session-1/confirm', () {
+      server.detail = detailJson();
+      return json({'status': 'open'});
+    });
+    await tapOn(tester, button('Confirmar mesa'));
+    expect(button('Confirmar mesa'), findsNothing);
+    expect(button('Cerrar mesa'), findsOneWidget);
+  });
+
+  testWidgets('a table that has gone says so', (tester) async {
+    server.reply(
+      'GET /sessions/session-1',
+      () => apiError(404, 'session_not_found'),
+    );
+    await openTable(tester);
+    expect(find.text('Esta mesa ya no está activa'), findsOneWidget);
+    expect(button('Cerrar mesa'), findsNothing);
+  });
+
+  testWidgets('closes a table with everything served', (tester) async {
+    server.detail = detailJson(allServed: true);
+    await openTable(tester);
+    await tapOn(tester, button('Cerrar mesa'));
+    expect(find.text('¿Cerrar Terraza 1?'), findsOneWidget);
+    expect(button('Cancelarlo y cerrar'), findsNothing);
+    expect(server.count(close), 0, reason: 'asks first');
+    await tapOn(tester, button('Cerrar mesa').last);
+    await tester.pumpAndSettle();
+    expect(server.bodies(close), [
+      {'cancel_item_ids': <String>[]},
+    ]);
+    expect(find.text('Terraza 1 cerrada'), findsOneWidget);
+    expect(find.text('Terraza 10'), findsOneWidget);
+  });
+
+  Finder inDialog(Finder finder) =>
+      find.descendant(of: find.byType(AlertDialog), matching: finder);
+
+  testWidgets('says at once what is cancelled, and closes in one step', (
+    tester,
+  ) async {
+    await openTable(tester);
+    await tapOn(tester, button('Cerrar mesa'));
+    expect(find.text('Quedan cosas sin servir'), findsOneWidget);
+    // Neither the served nor the cancelled one.
+    expect(inDialog(find.text('2 × Bocadillo de tortilla')), findsNWidgets(2));
+    expect(server.count(close), 0);
+    await tapOn(tester, button('Cancelarlo y cerrar'));
+    await tester.pumpAndSettle();
+    expect(server.bodies(close), [
+      {
+        'cancel_item_ids': ['i1', 'i4'],
+      },
+    ]);
+    expect(find.text('Terraza 1 cerrada'), findsOneWidget);
+  });
+
+  testWidgets('a poll does not change what is being accepted', (tester) async {
+    server.detail = detailJson(allServed: true);
+    await openTable(tester);
+    await tapOn(tester, button('Cerrar mesa'));
+    final polls = server.count('GET /sessions/session-1');
+    server.detail = detailJson();
+    await tester.pump(const Duration(seconds: 5));
+    await settle(tester);
+    expect(server.count('GET /sessions/session-1'), greaterThan(polls));
+    expect(find.text('¿Cerrar Terraza 1?'), findsOneWidget);
+    server.reply(
+      close,
+      () => apiError(409, 'unserved_items', unservedJson(['i1', 'i4'])),
+    );
+    await tapOn(tester, button('Cerrar mesa').last);
+    expect(find.text('Quedan cosas sin servir'), findsOneWidget);
+    expect(find.text('1 × Artículo i1'), findsOneWidget);
+    expect(server.bodies(close), [
+      {'cancel_item_ids': <String>[]},
+    ]);
+  });
+
+  testWidgets('something served meanwhile does not get in the way', (
+    tester,
+  ) async {
+    await openTable(tester);
+    await tapOn(tester, button('Cerrar mesa'));
+    server.detail = detailJson(allServed: true);
+    await tester.pump(const Duration(seconds: 5));
+    await settle(tester);
+    // Still what was read. The API ignores what is already served.
+    expect(inDialog(find.text('2 × Bocadillo de tortilla')), findsNWidgets(2));
+    await tapOn(tester, button('Cancelarlo y cerrar'));
+    await tester.pumpAndSettle();
+    expect(server.bodies(close), [
+      {
+        'cancel_item_ids': ['i1', 'i4'],
+      },
+    ]);
+    expect(find.text('Terraza 1 cerrada'), findsOneWidget);
+  });
+
+  testWidgets('cancels only what has been seen, even if the list changes', (
+    tester,
+  ) async {
+    server.reply(
+      close,
+      () => apiError(409, 'unserved_items', unservedJson(['i4', 'b'])),
+    );
+    server.reply(close, offline);
+    await openTable(tester);
+    await tapOn(tester, button('Cerrar mesa'));
+    expect(find.text('La lista ha cambiado'), findsNothing);
+    await tapOn(tester, button('Cancelarlo y cerrar'));
+    expect(find.text('La lista ha cambiado'), findsOneWidget);
+    expect(find.text('1 × Artículo b'), findsOneWidget);
+    await tapOn(tester, button('Cancelarlo y cerrar'));
+    expect(find.text('Sin conexión'), findsOneWidget);
+    await tapOn(tester, button('Reintentar'));
+    await tester.pumpAndSettle();
+    expect(server.bodies(close), [
+      {
+        'cancel_item_ids': ['i1', 'i4'],
+      },
+      for (var i = 0; i < 2; i++)
+        {
+          'cancel_item_ids': ['i4', 'b'],
+        },
+    ]);
+    expect(find.text('Terraza 1 cerrada'), findsOneWidget);
+  });
+
+  testWidgets('a double tap does not accept a list nobody has read', (
+    tester,
+  ) async {
+    server.reply(
+      close,
+      () => apiError(409, 'unserved_items', unservedJson(['a'])),
+    );
+    await openTable(tester);
+    await tester.tap(button('Cerrar mesa'));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(button('Cancelarlo y cerrar'), warnIfMissed: false);
+    await settle(tester);
+    expect(server.count(close), 0, reason: 'the dialog had just appeared');
+    await tester.tap(button('Cancelarlo y cerrar'));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(button('Cancelarlo y cerrar'), warnIfMissed: false);
+    await settle(tester);
+    expect(server.count(close), 1);
+    await tapOn(tester, button('Cancelarlo y cerrar'));
+    expect(server.count(close), 2);
+  });
+
+  testWidgets('going back from the list cancels nothing', (tester) async {
+    await openTable(tester);
+    await tapOn(tester, button('Cerrar mesa'));
+    await tapOn(tester, button('Volver'));
+    await tester.pumpAndSettle();
+    expect(server.count(close), 0);
+    expect(button('Cerrar mesa'), findsOneWidget);
+  });
+}

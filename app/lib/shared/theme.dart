@@ -44,6 +44,12 @@ bool _keyboardFocus(Set<WidgetState> states) =>
     states.contains(WidgetState.focused) &&
     FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
 
+/// For the button that does what cannot be undone. Only in the last step.
+final dangerButton = FilledButton.styleFrom(
+  backgroundColor: AppColors.danger,
+  foregroundColor: AppColors.paper,
+);
+
 ThemeData buildAppTheme() {
   const scheme = ColorScheme.light(
     primary: AppColors.ink,
@@ -142,6 +148,14 @@ ThemeData buildAppTheme() {
         ),
       ),
     ),
+    navigationRailTheme: NavigationRailThemeData(
+      backgroundColor: AppColors.paper,
+      indicatorColor: AppColors.ink,
+      selectedLabelTextStyle: text.labelMedium,
+      unselectedLabelTextStyle: text.labelMedium,
+      selectedIconTheme: const IconThemeData(color: AppColors.paper),
+      unselectedIconTheme: const IconThemeData(color: AppColors.ink),
+    ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: minimumSize,
@@ -209,6 +223,12 @@ ThemeData buildAppTheme() {
         borderRadius: BorderRadius.circular(AppSizes.radius),
         borderSide: const BorderSide(color: AppColors.outline),
       ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: AppColors.paper,
+      shape: shape,
+      titleTextStyle: text.headlineSmall,
+      contentTextStyle: text.bodyLarge,
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,

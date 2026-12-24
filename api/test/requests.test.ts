@@ -110,7 +110,7 @@ describe('CORS', () => {
       const res = await preflight(origin)
       expect(res.status).toBe(204)
       expect(res.headers.get('Access-Control-Allow-Origin')).toBe(origin)
-      expect(res.headers.get('Access-Control-Allow-Methods')).toBe('GET,POST')
+      expect(res.headers.get('Access-Control-Allow-Methods')).toBe('GET,POST,PUT')
       expect(res.headers.get('Access-Control-Allow-Headers')).toBe('Authorization,Content-Type')
     }
     const other = await preflight('https://evil.example')

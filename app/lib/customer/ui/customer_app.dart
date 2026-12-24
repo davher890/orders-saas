@@ -1,10 +1,8 @@
 import 'dart:async';
 
-import 'package:cupertino_ui/cupertino_ui.dart'
-    show CupertinoLocalizations, DefaultCupertinoLocalizations;
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../shared/spanish.dart';
 import '../../shared/theme.dart';
 import '../customer_api.dart';
 import '../customer_controller.dart';
@@ -91,66 +89,9 @@ class _CustomerAppState extends State<CustomerApp> {
     theme: buildAppTheme(),
     locale: const Locale('es'),
     supportedLocales: const [Locale('es')],
-    localizationsDelegates: const [_SpanishDelegate(), _CupertinoDelegate()],
+    localizationsDelegates: spanishDelegates,
     // One route for the whole path. By default `/t/x` opens `/`, `/t` and `/t/x`.
     onGenerateInitialRoutes: (name) => [_route(RouteSettings(name: name))],
     onGenerateRoute: _route,
   );
-}
-
-/// The few framework texts this app can show. The complete translations of
-/// material_ui bring every language and make the download bigger.
-class _SpanishLocalizations extends DefaultMaterialLocalizations {
-  const _SpanishLocalizations();
-
-  @override
-  String get backButtonTooltip => 'Volver';
-  @override
-  String get closeButtonTooltip => 'Cerrar';
-  @override
-  String get cutButtonLabel => 'Cortar';
-  @override
-  String get copyButtonLabel => 'Copiar';
-  @override
-  String get pasteButtonLabel => 'Pegar';
-  @override
-  String get selectAllButtonLabel => 'Seleccionar todo';
-  @override
-  String get modalBarrierDismissLabel => 'Cerrar';
-  @override
-  String tabLabel({required int tabIndex, required int tabCount}) =>
-      'Pestaña $tabIndex de $tabCount';
-  @override
-  String remainingTextFieldCharacterCount(int remaining) =>
-      'Quedan $remaining caracteres';
-}
-
-class _SpanishDelegate extends LocalizationsDelegate<MaterialLocalizations> {
-  const _SpanishDelegate();
-
-  @override
-  bool isSupported(Locale locale) => locale.languageCode == 'es';
-
-  @override
-  Future<MaterialLocalizations> load(Locale locale) =>
-      SynchronousFuture(const _SpanishLocalizations());
-
-  @override
-  bool shouldReload(_SpanishDelegate old) => false;
-}
-
-/// This app uses no Cupertino widgets, but the framework asks for their texts in
-/// every supported language.
-class _CupertinoDelegate extends LocalizationsDelegate<CupertinoLocalizations> {
-  const _CupertinoDelegate();
-
-  @override
-  bool isSupported(Locale locale) => locale.languageCode == 'es';
-
-  @override
-  Future<CupertinoLocalizations> load(Locale locale) =>
-      DefaultCupertinoLocalizations.load(locale);
-
-  @override
-  bool shouldReload(_CupertinoDelegate old) => false;
 }
