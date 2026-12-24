@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
-import { bodyLimit } from 'hono/body-limit'
 import { withDb } from '../db/client'
 import { ApiError } from '../errors'
+import { limitBody } from '../validation'
 import { readMenu } from './menu'
 import { createOrder, joinSession } from './orders'
 import { readSessionView } from './session-view'
@@ -16,15 +16,7 @@ customerRoutes.get('/t/:qr_token/menu', async (c) => {
   return c.json(menu, 200, { 'Cache-Control': 'public, max-age=30' })
 })
 
-// Twice the size of the largest valid order.
-const orderBodyLimit = bodyLimit({
-  maxSize: 64 * 1024,
-  onError: () => {
-    throw new ApiError(400, 'invalid_request')
-  },
-})
-
-customerRoutes.post('/t/:qr_token/orders', orderBodyLimit, async (c) => {
+customerRoutes.post('/t/:qr_token/orders', limitBody, async (c) => {
   const tokenHash = await parseTokenHash(c)
   const qrToken = parseQrToken(c)
   const request = await parseOrderRequest(c)

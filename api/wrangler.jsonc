@@ -15,8 +15,14 @@
       "localConnectionString": "postgresql://postgres:unused@127.0.0.1:55432/orders_dev"
     }
   ],
+  // Taken from .dev.vars in development, and set with `wrangler secret put` elsewhere. Only
+  // these are passed to the Worker: any other key in .dev.vars stays out of it.
+  "secrets": {
+    "required": ["SUPABASE_URL", "SUPABASE_ANON_KEY"]
+  },
   "vars": {
-    // Comma-separated origins allowed to call the API from a browser.
-    "ALLOWED_ORIGINS": "http://localhost:8080"
+    // Comma-separated origins allowed to call the API from a browser. Here, those of the README:
+    // the customer web and the staff web.
+    "ALLOWED_ORIGINS": "http://localhost:8080,http://localhost:8081"
   }
 }

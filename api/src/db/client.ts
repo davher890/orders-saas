@@ -1,4 +1,4 @@
-import { DrizzleQueryError } from 'drizzle-orm'
+import { DrizzleQueryError, sql, type SQL } from 'drizzle-orm'
 import { drizzle, type NodePgQueryResultHKT } from 'drizzle-orm/node-postgres'
 import type { PgDatabase } from 'drizzle-orm/pg-core'
 import type { Context } from 'hono'
@@ -44,6 +44,36 @@ export async function withDb<T>(
     closing = true
     c.executionCtx.waitUntil(client.end().catch(() => {}))
   }
+}
+
+/**
+ * Runs `work` in a transaction. READ COMMITTED gives each statement a fresh snapshot, so a
+ * statement that follows a lock sees what the previous holder committed. A lock that is not
+ * released soon ends in 503 instead of leaving the phone waiting.
+ */
+export function inTransaction<T>(db: Db, work: (tx: Db) => Promise<T>): Promise<T> {
+  return db.transaction(
+    async (tx) => {
+      await tx.execute(sql`set local lock_timeout = '3s'`)
+      return work(tx)
+    },
+    { isolationLevel: 'read committed' },
+  )
+}
+
+/** Runs one SQL statement. Dates arrive as text, and sums as text too: see `isoDate`. */
+export async function queryRows<T extends Record<string, unknown>>(
+  db: Db,
+  query: SQL,
+): Promise<T[]> {
+  return (await db.execute(query)).rows as T[]
+}
+
+/** Turns a timestamptz read by `queryRows` into ISO 8601. */
+export function isoDate(value: string): string
+export function isoDate(value: string | null): string | null
+export function isoDate(value: string | null): string | null {
+  return value === null ? null : new Date(value).toISOString()
 }
 
 const TEMPORARY_SQLSTATES = new Set([

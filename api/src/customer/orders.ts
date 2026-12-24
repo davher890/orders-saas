@@ -1,6 +1,6 @@
-import { and, eq, ne, sql } from 'drizzle-orm'
+import { and, eq, ne } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
-import type { Db } from '../db/client'
+import { inTransaction, type Db } from '../db/client'
 import {
   diningTables,
   orderItemOptions,
@@ -82,19 +82,15 @@ function withLockedTable<T>(
   qrToken: string,
   work: (tx: Db, table: Table) => Promise<T>,
 ): Promise<T> {
-  return db.transaction(
-    async (tx) => {
-      await tx.execute(sql`set local lock_timeout = '3s'`)
-      const [table] = await tx
-        .select({ id: diningTables.id, merchantId: diningTables.merchantId })
-        .from(diningTables)
-        .where(and(eq(diningTables.qrToken, qrToken), eq(diningTables.isActive, true)))
-        .for('no key update')
-      if (!table) throw new ApiError(404, 'table_not_found')
-      return work(tx, table)
-    },
-    { isolationLevel: 'read committed' },
-  )
+  return inTransaction(db, async (tx) => {
+    const [table] = await tx
+      .select({ id: diningTables.id, merchantId: diningTables.merchantId })
+      .from(diningTables)
+      .where(and(eq(diningTables.qrToken, qrToken), eq(diningTables.isActive, true)))
+      .for('no key update')
+    if (!table) throw new ApiError(404, 'table_not_found')
+    return work(tx, table)
+  })
 }
 
 type KnownGuest = NonNullable<Awaited<ReturnType<typeof lockSessionOfGuest>>>

@@ -17,7 +17,7 @@ export const tableId = (n: number) => seedId('2', n)
 export const sectionId = (n: number) => seedId('3', n)
 export const productId = (n: number) => seedId('4', n)
 export const optionId = (n: number) => seedId('6', n)
-/** Tables 1 to 3 belong to merchant 1; table 4 to merchant 2, which has no staff. */
+/** Tables 1 to 3 belong to merchant 1; table 4 to merchant 2, which has nobody on shift. */
 export const qr = (n: number) => seedId('a', n)
 
 export const newToken = () => randomBytes(32).toString('base64url')
@@ -39,8 +39,9 @@ export const orderBody = (total: number, ...items: ReturnType<typeof line>[]) =>
 /**
  * Gives the test file its own database in the local development cluster, with the same
  * structure and seed as orders_dev, and drops it at the end. orders_dev is never touched.
+ * `env` adds bindings to every call; it is read each time, so it can be filled in later.
  */
-export function useTestDatabase() {
+export function useTestDatabase(env: Partial<Env> = {}) {
   const name = `orders_test_${randomUUID().replaceAll('-', '')}`
   const pending: Promise<unknown>[] = []
   let url = ''
@@ -81,7 +82,7 @@ export function useTestDatabase() {
     },
     /** Sends a request to the API as a browser would. */
     call: (method: string, path: string, token?: string, body?: unknown) =>
-      callApi(url, pending, method, path, token, body),
+      callApi(url, pending, method, path, token, body, env),
   }
 }
 
@@ -92,6 +93,7 @@ export async function callApi(
   path: string,
   token?: string,
   body?: unknown,
+  env: Partial<Env> = {},
 ) {
   const res = await app.request(
     path,
@@ -100,13 +102,18 @@ export async function callApi(
       headers: { Origin: ORIGIN, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: body === undefined || typeof body === 'string' ? body : JSON.stringify(body),
     },
-    { ALLOWED_ORIGINS: ORIGIN, HYPERDRIVE: { connectionString: databaseUrl } },
+    { ALLOWED_ORIGINS: ORIGIN, HYPERDRIVE: { connectionString: databaseUrl }, ...env },
     {
       waitUntil: (promise: Promise<unknown>) => pending.push(promise),
       passThroughOnException: () => {},
     } as unknown as ExecutionContext,
   )
-  return { status: res.status, headers: res.headers, body: (await res.json()) as any }
+  const text = await res.text()
+  return {
+    status: res.status,
+    headers: res.headers,
+    body: (text === '' ? undefined : JSON.parse(text)) as any,
+  }
 }
 
 async function asAdmin(databaseUrl: string, statement: string) {
