@@ -12,7 +12,7 @@ El objetivo es validar la idea en locales con terraza: primero en uno y, cuando 
 - Web del cliente, que se abre al escanear el QR, en español e inglés: carta, alérgenos, agotados, pedido, estado y petición de cuenta.
 - App del camarero instalada en Android o iPhone: avisos, mesas y cobro.
 - Pantalla web para cocina y barra.
-- Panel web del local: carta, mesas, QR y personal.
+- Panel web del local: carta, mesas, QR, personal y pedidos.
 - Varios locales con datos aislados.
 
 **Fuera**
@@ -182,7 +182,9 @@ Reglas:
 | Pedir y pedir la cuenta | Su sesión | No | No | No |
 | Cancelar un artículo `pending` | Los de su móvil | Sí | Sí | Sí |
 | Cancelar un artículo empezado | No | Sí | Sí | Sí |
-| Cambiar preparación y agotados | No | Sí | Sí | Sí |
+| Preparar artículos de cocina | No | Sí | No | Sí |
+| Preparar artículos de barra | No | Sí | Sí | Sí |
+| Marcar agotados | No | Sí | Sí | Sí |
 | Aceptar avisos, confirmar y cerrar mesas | No | No | Sí | Sí |
 | Editar carta, mesas y personal | No | No | No | Sí |
 
@@ -190,7 +192,8 @@ Reglas:
 - **Personal:** inicia sesión a través de la API, que usa Supabase Auth. En cada petición, la API comprueba la sesión, el rol y el comercio.
 - **Base de datos:** solo se conecta la API. RLS está activado sin políticas, así que cualquier otro acceso queda bloqueado.
 - **Aislamiento:** la API obtiene el comercio de la sesión, nunca de lo que envía el front. Las claves foráneas impiden además mezclar comercios al guardar. Habrá pruebas de acceso cruzado en todas las rutas.
-- **Altas de comercios:** las hacemos nosotros durante el piloto.
+- **Altas de comercios:** cualquiera puede crear una cuenta y su propio local, del que queda como encargado. Ver «Entrada al panel».
+- **Varios locales:** una persona puede pertenecer a varios. La app indica en cada petición con cuál trabaja y la API comprueba siempre que tiene acceso.
 
 ## 8. Arquitectura
 
@@ -277,20 +280,16 @@ Ejemplo de creación de pedido:
 
 ### Rutas del personal
 
+Las de acceso, turno, avisos, mesas, cocina y barra están detalladas en [api-personal.md](api-personal.md). En fases posteriores se añaden:
+
 | Método y ruta | Uso |
 |---|---|
-| `POST /v1/staff/login`, `/refresh`, `/logout` | Sesión del personal |
-| `PUT /v1/staff/shift` | Empezar o terminar el turno |
 | `PUT /v1/staff/device` | Registrar el teléfono para recibir avisos |
-| `GET /v1/staff/tables` | Mesas, sesiones y artículos |
-| `POST /v1/staff/sessions/{id}/confirm`, `/reject`, `/move`, `/close` | Gestionar una mesa |
+| `POST /v1/staff/sessions/{id}/move` | Cambiar un grupo de mesa |
 | `GET /v1/staff/sessions/{id}/summary` | Resumen para el TPV |
-| `GET /v1/staff/tasks` | Avisos activos |
-| `POST /v1/staff/tasks/{id}/claim`, `/release`, `/complete` | Atender un aviso |
-| `GET /v1/staff/stations/{station}/items` | Cola de cocina o barra |
-| `POST /v1/staff/items/start`, `/ready`, `/cancel` | Cambiar uno o varios artículos |
+| `POST /v1/staff/items/cancel` | Cancelar artículos |
 | `PUT /v1/staff/products/{id}/availability` | Marcar como agotado |
-| `/v1/manager/...` | Carta, mesas, renovación de QR y personal |
+| `/v1/manager/...` | Carta, mesas, renovación de QR, pedidos y personal |
 | `GET /v1/staff/live` | WebSocket con los cambios del local |
 
 Cada cambio de estado es una transacción condicionada al estado anterior.
@@ -315,7 +314,7 @@ Un evento solo indica que algo ha cambiado. La base de datos siempre tiene la ve
 
 **Cocina y barra:** elegir puesto · cola de artículos · agotados.
 
-**Panel:** carta y opciones · mesas y QR para imprimir · personal · actividad del día.
+**Panel:** carta y opciones · mesas y QR para imprimir · personal · pedidos en curso e historial.
 
 Criterios comunes: botones grandes, uso con una mano para el camarero, contraste para leer al sol, y estados que no dependan solo del color.
 
@@ -358,6 +357,13 @@ La última decide si la idea queda validada. El tiempo del TPV se cronometra en 
 
 ## 13. Plan por fases
 
+**Orden acordado el 23 de diciembre de 2026.** El panel del local se adelanta a las notificaciones:
+1. Pedido del cliente (hecho).
+2. Trabajo del personal, con consulta cada 5 segundos.
+3. Panel del local (fase 4, salvo el inglés en la web del cliente).
+4. Conexión en vivo y notificaciones, que completan la fase 1.
+5. Fases 2, 3, 5 y 6.
+
 ### Fase 1. Recorrido completo
 Escanear, pedir, confirmar, preparar, avisar, servir y cerrar, con un local y una carta cargados por nosotros. Incluye permisos, protección contra duplicados y aceptación única. También mide la carga de la web del cliente.
 
@@ -374,9 +380,21 @@ Petición de cuenta, tarjeta o efectivo, resumen para el TPV y cierre completo.
 **Se prueba:** cobrando mesas con varios pedidos, cancelaciones y suplementos, y comparando el total con el TPV.
 
 ### Fase 4. Panel del local
-Carta, opciones, mesas, impresión de QR, personal, e inglés en la web del cliente.
+Alta de cuentas y locales, invitaciones, carta, opciones, mesas, impresión de QR, personal, pedidos en curso e historial, e inglés en la web del cliente.
 
-**Se prueba:** un encargado configura un local desde cero sin nuestra ayuda.
+**Entrada al panel** (acordado el 23 de diciembre de 2026)
+1. `/`: acceso con correo y contraseña, y enlace para crear una cuenta. Las mesas de los clientes siguen en `/t/{qr_token}`.
+2. Crear cuenta: correo, nombre de usuario y contraseña. Se entra al momento.
+3. Elegir local, entre los de esa persona. Si no tiene ninguno, se le ofrece crear uno. Con uno solo, camareros y tablets entran directamente.
+4. Dentro del local, el encargado accede a Mesas y a Carta. En Carta crea las secciones y los productos de cada una.
+
+**Personal:** el encargado genera un enlace de invitación con el puesto. Quien lo abre crea su cuenta o entra, y queda añadido. El enlace caduca y sirve una sola vez.
+
+**Cuentas:** se guardan en un proyecto de Supabase compartido con otra aplicación. Quien ya tenga cuenta allí entra con su misma contraseña. El nombre de usuario se guarda en nuestra base de datos, y no se cambia ningún ajuste ni usuario ajeno.
+
+**Antes del piloto:** verificar el correo de las cuentas nuevas, lo que requiere un servicio de envío, y limitar los intentos de acceso y de alta.
+
+**Se prueba:** una persona sin cuenta crea su local, sus mesas y su carta, invita a un camarero y recibe un pedido, sin nuestra ayuda.
 
 ### Fase 5. Piloto en un local
 Métricas, registro de errores, copias de seguridad, guía de una página y formación.
