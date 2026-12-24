@@ -7,3 +7,6 @@
 
 # Local Postgres created by scripts/dev-db.sh
 /.dev-db/
+
+# Passwords of the test staff created by scripts/dev-auth-users.mjs
+/.dev-staff-users.json
