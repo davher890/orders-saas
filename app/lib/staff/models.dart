@@ -1,0 +1,448 @@
+import '../shared/item_status.dart';
+
+/// The shapes of docs/api-personal.md. A `fromJson` fails if the JSON is another.
+
+typedef Json = Map<String, dynamic>;
+
+List<T> _list<T>(Object? json, T Function(Json) parse) => [
+  for (final item in json as List) parse(item as Json),
+];
+
+DateTime _date(Object? json) => DateTime.parse(json as String);
+DateTime? _dateOrNull(Object? json) => json == null ? null : _date(json);
+
+enum StaffRole {
+  station('Cocina y barra'),
+  waiter('Camarero/a'),
+  manager('Encargado/a');
+
+  const StaffRole(this.label);
+  final String label;
+}
+
+class StaffMember {
+  const StaffMember({
+    required this.id,
+    required this.name,
+    required this.role,
+    required this.merchantName,
+    required this.onShiftSince,
+  });
+
+  factory StaffMember.fromJson(Json json) => StaffMember(
+    id: json['id'] as String,
+    name: json['name'] as String,
+    role: StaffRole.values.byName(json['role'] as String),
+    merchantName: json['merchant_name'] as String,
+    onShiftSince: _dateOrNull(json['on_shift_since']),
+  );
+
+  final String id;
+  final String name;
+  final StaffRole role;
+  final String merchantName;
+  final DateTime? onShiftSince;
+
+  bool get onShift => onShiftSince != null;
+
+  StaffMember withShift(DateTime? since) => StaffMember(
+    id: id,
+    name: name,
+    role: role,
+    merchantName: merchantName,
+    onShiftSince: since,
+  );
+
+  Json toJson() => {
+    'id': id,
+    'name': name,
+    'role': role.name,
+    'merchant_name': merchantName,
+    'on_shift_since': onShiftSince?.toIso8601String(),
+  };
+}
+
+/// Something the API returned whole, with the time of its clock.
+abstract interface class Snapshot {
+  DateTime get serverTime;
+}
+
+enum Station {
+  kitchen('Cocina'),
+  bar('Barra');
+
+  const Station(this.label);
+  final String label;
+}
+
+enum TaskKind {
+  confirmSession('confirm_session'),
+  deliver('deliver');
+
+  const TaskKind(this.code);
+  final String code;
+}
+
+class Claimant {
+  const Claimant({required this.name, required this.me});
+
+  factory Claimant.fromJson(Json json) =>
+      Claimant(name: json['name'] as String, me: json['me'] as bool? ?? false);
+
+  final String name;
+  final bool me;
+}
+
+class TaskItem {
+  TaskItem.fromJson(Json json)
+    : id = json['id'] as String,
+      name = json['name'] as String,
+      quantity = json['quantity'] as int,
+      options = (json['options'] as List).cast<String>(),
+      notes = json['notes'] as String?,
+      firstOrderOfNewPhone = json['first_order_of_new_phone'] as bool? ?? false;
+
+  final String id;
+  final String name;
+  final int quantity;
+  final List<String> options;
+  final String? notes;
+
+  /// Its phone joined once the table was already confirmed.
+  final bool firstOrderOfNewPhone;
+}
+
+class StaffTask {
+  const StaffTask({
+    required this.id,
+    required this.kind,
+    required this.station,
+    required this.sessionId,
+    required this.tableLabel,
+    required this.createdAt,
+    required this.claimedBy,
+    required this.items,
+  });
+
+  factory StaffTask.fromJson(Json json) => StaffTask(
+    id: json['id'] as String,
+    kind: TaskKind.values.firstWhere((kind) => kind.code == json['kind']),
+    station: json['station'] == null
+        ? null
+        : Station.values.byName(json['station'] as String),
+    sessionId: json['session_id'] as String,
+    tableLabel: json['table_label'] as String,
+    createdAt: _date(json['created_at']),
+    claimedBy: json['claimed_by'] == null
+        ? null
+        : Claimant.fromJson(json['claimed_by'] as Json),
+    items: _list(json['items'], TaskItem.fromJson),
+  );
+
+  final String id;
+  final TaskKind kind;
+  final Station? station;
+  final String sessionId;
+  final String tableLabel;
+  final DateTime createdAt;
+
+  /// Null while it is open.
+  final Claimant? claimedBy;
+  final List<TaskItem> items;
+
+  bool get isOpen => claimedBy == null;
+  bool get isMine => claimedBy?.me ?? false;
+
+  StaffTask claimedAs(Claimant? claimant) => StaffTask(
+    id: id,
+    kind: kind,
+    station: station,
+    sessionId: sessionId,
+    tableLabel: tableLabel,
+    createdAt: createdAt,
+    claimedBy: claimant,
+    items: items,
+  );
+}
+
+class TaskList implements Snapshot {
+  const TaskList({required this.serverTime, required this.tasks});
+
+  factory TaskList.fromJson(Json json) => TaskList(
+    serverTime: _date(json['server_time']),
+    tasks: [
+      for (final task in json['tasks'] as List)
+        // Kinds added to the API later are of no use to this version.
+        if (TaskKind.values.any((kind) => kind.code == task['kind']))
+          StaffTask.fromJson(task as Json),
+    ],
+  );
+
+  @override
+  final DateTime serverTime;
+  final List<StaffTask> tasks;
+
+  StaffTask? byId(String id) =>
+      tasks.where((task) => task.id == id).firstOrNull;
+
+  TaskList without(bool Function(StaffTask) test) => TaskList(
+    serverTime: serverTime,
+    tasks: [
+      for (final task in tasks)
+        if (!test(task)) task,
+    ],
+  );
+
+  TaskList replacing(String id, StaffTask Function(StaffTask) change) =>
+      TaskList(
+        serverTime: serverTime,
+        tasks: [for (final task in tasks) task.id == id ? change(task) : task],
+      );
+}
+
+class TableSession {
+  TableSession.fromJson(Json json)
+    : id = json['id'] as String,
+      isPending = json['status'] == 'pending',
+      lastOrderAt = _dateOrNull(json['last_order_at']),
+      counts = {
+        for (final status in ItemStatus.values)
+          status: json['counts'][status.name] as int? ?? 0,
+      },
+      totalCents = json['total_cents'] as int,
+      hasNewPhoneOrder = json['has_new_phone_order'] as bool,
+      waitingTasks = json['waiting_tasks'] as int;
+
+  final String id;
+
+  /// Its first order is waiting for a waiter.
+  final bool isPending;
+  final DateTime? lastOrderAt;
+  final Map<ItemStatus, int> counts;
+  final int totalCents;
+  final bool hasNewPhoneOrder;
+  final int waitingTasks;
+}
+
+class DiningTable {
+  DiningTable.fromJson(Json json)
+    : id = json['id'] as String,
+      label = json['label'] as String,
+      session = json['session'] == null
+          ? null
+          : TableSession.fromJson(json['session'] as Json);
+
+  final String id;
+  final String label;
+
+  /// Null when the table is free.
+  final TableSession? session;
+}
+
+class TableList implements Snapshot {
+  TableList.fromJson(Json json)
+    : serverTime = _date(json['server_time']),
+      tables = _list(json['tables'], DiningTable.fromJson);
+
+  @override
+  final DateTime serverTime;
+  final List<DiningTable> tables;
+}
+
+class TableItem {
+  TableItem.fromJson(Json json)
+    : id = json['id'] as String,
+      orderId = json['order_id'] as String,
+      orderedAt = _date(json['ordered_at']),
+      name = json['name'] as String,
+      quantity = json['quantity'] as int,
+      unitPriceCents = json['unit_price_cents'] as int,
+      status = ItemStatus.values.byName(json['status'] as String),
+      options = _optionNames(json['options']),
+      notes = json['notes'] as String?,
+      firstOrderOfNewPhone = json['first_order_of_new_phone'] as bool;
+
+  final String id;
+  final String orderId;
+  final DateTime orderedAt;
+  final String name;
+  final int quantity;
+  final int unitPriceCents;
+  final ItemStatus status;
+  final List<String> options;
+  final String? notes;
+
+  /// Its phone joined once the table was already confirmed.
+  final bool firstOrderOfNewPhone;
+
+  int get totalCents => unitPriceCents * quantity;
+
+  bool get isUnserved => switch (status) {
+    ItemStatus.pending || ItemStatus.preparing || ItemStatus.ready => true,
+    ItemStatus.served || ItemStatus.cancelled => false,
+  };
+}
+
+List<String> _optionNames(Object? json) => [
+  for (final option in json as List) option['name'] as String,
+];
+
+enum TableStatus { pending, open, closed }
+
+class TableDetail implements Snapshot {
+  const TableDetail({
+    required this.serverTime,
+    required this.sessionId,
+    required this.label,
+    required this.status,
+    required this.items,
+    required this.totalCents,
+  });
+
+  factory TableDetail.fromJson(Json json) => TableDetail(
+    serverTime: _date(json['server_time']),
+    sessionId: json['session']['id'] as String,
+    label: json['session']['table_label'] as String,
+    status: switch (json['session']['status']) {
+      'pending' => TableStatus.pending,
+      'closed' => TableStatus.closed,
+      _ => TableStatus.open,
+    },
+    items: _list(json['items'], TableItem.fromJson),
+    totalCents: json['total_cents'] as int,
+  );
+
+  @override
+  final DateTime serverTime;
+  final String sessionId;
+  final String label;
+  final TableStatus status;
+  final List<TableItem> items;
+  final int totalCents;
+
+  /// The items by order, both as the API sorted them.
+  List<List<TableItem>> get orders {
+    final orders = <String, List<TableItem>>{};
+    for (final item in items) {
+      (orders[item.orderId] ??= []).add(item);
+    }
+    return [...orders.values];
+  }
+
+  /// What closing the table now would cancel.
+  List<UnservedItem> get unserved => [
+    for (final item in items)
+      if (item.isUnserved)
+        UnservedItem(
+          id: item.id,
+          name: item.name,
+          quantity: item.quantity,
+          status: item.status,
+        ),
+  ];
+
+  TableDetail withStatus(TableStatus status) => TableDetail(
+    serverTime: serverTime,
+    sessionId: sessionId,
+    label: label,
+    status: status,
+    items: items,
+    totalCents: totalCents,
+  );
+}
+
+/// What closing a table would cancel.
+class UnservedItem {
+  const UnservedItem({
+    required this.id,
+    required this.name,
+    required this.quantity,
+    required this.status,
+  });
+
+  UnservedItem.fromJson(Json json)
+    : id = json['id'] as String,
+      name = json['name'] as String,
+      quantity = json['quantity'] as int,
+      status = ItemStatus.values.byName(json['status'] as String);
+
+  final String id;
+  final String name;
+  final int quantity;
+  final ItemStatus status;
+}
+
+class StationItem {
+  const StationItem({
+    required this.id,
+    required this.orderId,
+    required this.tableLabel,
+    required this.arrivedAt,
+    required this.status,
+    required this.name,
+    required this.quantity,
+    required this.options,
+    required this.notes,
+  });
+
+  factory StationItem.fromJson(Json json) => StationItem(
+    id: json['id'] as String,
+    orderId: json['order_id'] as String,
+    tableLabel: json['table_label'] as String,
+    arrivedAt: _date(json['arrived_at']),
+    status: ItemStatus.values.byName(json['status'] as String),
+    name: json['name'] as String,
+    quantity: json['quantity'] as int,
+    options: _optionNames(json['options']),
+    notes: json['notes'] as String?,
+  );
+
+  final String id;
+  final String orderId;
+  final String tableLabel;
+  final DateTime arrivedAt;
+  final ItemStatus status;
+  final String name;
+  final int quantity;
+  final List<String> options;
+  final String? notes;
+
+  StationItem withStatus(ItemStatus status) => StationItem(
+    id: id,
+    orderId: orderId,
+    tableLabel: tableLabel,
+    arrivedAt: arrivedAt,
+    status: status,
+    name: name,
+    quantity: quantity,
+    options: options,
+    notes: notes,
+  );
+}
+
+class StationItems implements Snapshot {
+  const StationItems({required this.serverTime, required this.items});
+
+  factory StationItems.fromJson(Json json) => StationItems(
+    serverTime: _date(json['server_time']),
+    items: _list(json['items'], StationItem.fromJson),
+  );
+
+  @override
+  final DateTime serverTime;
+  final List<StationItem> items;
+
+  /// With the statuses the API has just returned. What is served or cancelled is
+  /// no longer in the queue.
+  StationItems applying(Map<String, ItemStatus> statuses) => StationItems(
+    serverTime: serverTime,
+    items: [
+      for (final item in items)
+        if (statuses[item.id] case final status?) ...[
+          if (status != ItemStatus.served && status != ItemStatus.cancelled)
+            item.withStatus(status),
+        ] else
+          item,
+    ],
+  );
+}

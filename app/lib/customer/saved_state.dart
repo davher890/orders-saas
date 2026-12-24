@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:shared_preferences/shared_preferences.dart';
+import '../shared/key_value_store.dart';
+
+export '../shared/key_value_store.dart';
 
 /// A product in the cart. The name, options and price are those the customer
 /// last saw, to be able to tell what changed when the menu does.
@@ -157,25 +159,6 @@ class SavedState {
     'joined': joined,
     'closed': closed,
   };
-}
-
-/// Text storage that survives a page reload.
-abstract interface class KeyValueStore {
-  Future<String?> read(String key);
-  Future<void> write(String key, String value);
-}
-
-/// localStorage. It reads through on purpose: scanning the QR again opens a
-/// second tab, and both must see the same cart and pending order.
-class BrowserStore implements KeyValueStore {
-  final _preferences = SharedPreferencesAsync();
-
-  @override
-  Future<String?> read(String key) => _preferences.getString(key);
-
-  @override
-  Future<void> write(String key, String value) =>
-      _preferences.setString(key, value);
 }
 
 /// Saves one [SavedState] per QR, as a single value so it is never half written.

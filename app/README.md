@@ -3,7 +3,7 @@
 Proyecto Flutter con dos entradas:
 
 - `lib/main_customer.dart`: web del cliente, que se abre desde el QR de la mesa en `/t/{qr_token}`. Para ponerla en marcha, ver el [README principal](../README.md#ponerlo-en-marcha).
-- `lib/main.dart`: personal, en Android, iOS y web. Por ahora solo comprueba si la API responde: `flutter run -d chrome --web-port 8080`.
+- `lib/main.dart`: personal, en Android, iOS y web. En el navegador: `flutter run -d chrome --web-port 8081`.
 
 `lib/customer/` es solo del cliente y `lib/shared/` es de los dos. El código del personal nunca importa `lib/customer/`, ni al revés.
 
@@ -14,7 +14,36 @@ Proyecto Flutter con dos entradas:
 - **Aspecto:** colores, letra y tamaños están en `lib/shared/theme.dart`. `web/index.html` repite algunos colores para el mensaje de carga.
 - **Privacidad:** la dirección de la mesa contiene el código del QR. Por eso `web/index.html` y `web/_headers` (lo lee Cloudflare) piden no indexar y no enviar `Referer`. `web/robots.txt` no debe bloquear nada, o los buscadores no verían el `noindex`.
 
+## App del personal
+
+- **Estado:** `staff_controller.dart` reúne turno, avisos y mesas; `station_queue.dart`, la cola de cocina o barra. Cada lista es un `Feed` (`feed.dart`): consulta cada 5 segundos solo si está a la vista, nunca dos veces a la vez, y descarta lo que se pidió antes de la última acción.
+- **Sesión:** `staff_session.dart` renueva la clave una sola vez aunque fallen varias peticiones. Perder la conexión no cierra la sesión. Se guarda cifrada en Android y en el llavero en iOS. En la web va en localStorage sin cifrar: usa solo navegadores del local.
+- **«Listo» y «Entregado»:** esperan 5 segundos por si hay que deshacerlos, porque la API no permite volver atrás (`undo_window.dart`). Se envían antes si se cambia de pantalla, se cierra la sesión o la app pasa a segundo plano. «Entregado», también antes de terminar el turno; si no llega, el turno sigue abierto.
+- **Avisos:** suenan y vibran solo con la app abierta. En el navegador, solo después de tocar la página una vez; en iPhone, el navegador no vibra. La pantalla no se apaga en las tablets de cocina y barra (en la web hace falta HTTPS o localhost).
+- **Código nativo:** sonido, vibración y pantalla encendida están en `MainActivity.kt` y `AppDelegate.swift`.
+
+### En un móvil Android, contra la API local
+
+Con la depuración USB activada y el móvil conectado, o con el emulador en marcha:
+
+```bash
+adb reverse tcp:8787 tcp:8787
+flutter run
+```
+
+`adb reverse` hace que `localhost:8787` del móvil llegue a la API de este ordenador. Se pierde al desconectar el móvil. Todavía no se ha probado en un móvil real.
+
+En el emulador también vale `flutter run --dart-define=API_URL=http://10.0.2.2:8787`.
+
+Android e iOS no aplican sus reglas de HTTP sin cifrar a las conexiones de Flutter. Por eso lo comprueba la app: una versión `release` para móvil sin `API_URL` con `https://` no se conecta y lo dice en pantalla.
+
+```bash
+flutter build apk --release --dart-define=API_URL=https://...
+```
+
 ## Compilar y publicar
+
+La web del personal se compila igual, con `-t lib/main.dart -o build/web_staff`. La del cliente:
 
 ```bash
 flutter build web --release --no-web-resources-cdn -t lib/main_customer.dart \

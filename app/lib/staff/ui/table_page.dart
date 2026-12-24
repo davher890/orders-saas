@@ -1,0 +1,376 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../shared/format.dart';
+import '../../shared/item_status.dart';
+import '../../shared/theme.dart';
+import '../../shared/widgets.dart';
+import '../close_table.dart';
+import '../models.dart';
+import '../staff_controller.dart';
+import 'parts.dart';
+
+/// One table: its orders, and confirming, rejecting or closing it.
+class TablePage extends StatelessWidget {
+  const TablePage({super.key, required this.controller});
+
+  final StaffController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final feed = controller.openedTable!;
+    final table = feed.data;
+    final gone = feed.refusal?.code == 'session_not_found';
+    final buttons = !gone && table != null && table.status != TableStatus.closed
+        ? _Buttons(controller: controller, table: table)
+        : null;
+    return LayoutBuilder(
+      builder: (context, constraints) => _build(
+        context,
+        gone: gone,
+        buttons: buttons,
+        // Always at hand, unless there would be no room left for the order.
+        fixedButtons: constraints.maxHeight > 260 * _scaleOf(context),
+      ),
+    );
+  }
+
+  double _scaleOf(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(1);
+
+  Widget _build(
+    BuildContext context, {
+    required bool gone,
+    required Widget? buttons,
+    required bool fixedButtons,
+  }) {
+    final feed = controller.openedTable!;
+    final table = feed.data;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+            child: ContentWidth(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: controller.closeTableDetail,
+                      icon: const Icon(Icons.arrow_back),
+                      label: const Text('Todas las mesas'),
+                    ),
+                  ),
+                  if (gone)
+                    const Notice(
+                      tone: Tone.info,
+                      icon: Icons.search_off,
+                      title: 'Esta mesa ya no está activa',
+                      body: 'Vuelve a la lista para ver cómo está ahora.',
+                    )
+                  else if (table == null)
+                    SizedBox(
+                      height: 320,
+                      child: FeedPlaceholder(feed: feed, what: 'la mesa'),
+                    )
+                  else
+                    ..._details(context, table),
+                  if (buttons != null && !fixedButtons) ...[
+                    const SizedBox(height: 18),
+                    buttons,
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (buttons != null && fixedButtons)
+          DecoratedBox(
+            decoration: const BoxDecoration(
+              color: AppColors.paper,
+              border: Border(top: BorderSide(color: AppColors.line)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: ContentWidth(child: buttons),
+            ),
+          ),
+      ],
+    );
+  }
+
+  List<Widget> _details(BuildContext context, TableDetail table) {
+    final text = Theme.of(context).textTheme;
+    return [
+      const SizedBox(height: 4),
+      Heading.page(table.label),
+      const SizedBox(height: 14),
+      switch (table.status) {
+        TableStatus.pending => const Notice(
+          tone: Tone.waiting,
+          icon: Icons.hourglass_top,
+          title: 'Por confirmar',
+          body:
+              'Comprueba que hay alguien en la mesa y que el pedido es suyo. '
+              'Hasta que la confirmes, no se prepara nada.',
+        ),
+        TableStatus.closed => const Notice(
+          tone: Tone.info,
+          icon: Icons.lock_outline,
+          title: 'Mesa cerrada',
+          body: 'Su pedido ya no está activo.',
+        ),
+        TableStatus.open => const Align(
+          alignment: Alignment.centerLeft,
+          child: Tag(
+            icon: Icons.groups_outlined,
+            label: 'Abierta',
+            color: AppColors.ink,
+          ),
+        ),
+      },
+      for (final order in table.orders) ...[
+        const SizedBox(height: 20),
+        Heading(
+          'Pedido de las ${formatTime(order.first.orderedAt)}',
+          style: text.titleLarge,
+        ),
+        const SizedBox(height: 8),
+        if (order.any(
+          (item) => item.firstOrderOfNewPhone && item.isUnserved,
+        )) ...[
+          const Notice(
+            tone: Tone.info,
+            icon: Icons.smartphone,
+            title: newPhoneTitle,
+            body:
+                'Suele ser alguien que ha llegado más tarde. Antes de servirlo, '
+                'pregunta en la mesa si es suyo.',
+          ),
+          const SizedBox(height: 8),
+        ],
+        Sheet(
+          children: [
+            for (final item in order)
+              _ItemRow(
+                item: item,
+                unconfirmed: table.status == TableStatus.pending,
+              ),
+          ],
+        ),
+      ],
+      const SizedBox(height: 18),
+      NameAndPrice(
+        name: 'Total de la mesa',
+        price: formatEuros(table.totalCents),
+        style: text.headlineSmall,
+      ),
+    ];
+  }
+}
+
+class _ItemRow extends StatelessWidget {
+  const _ItemRow({required this.item, required this.unconfirmed});
+
+  final TableItem item;
+  final bool unconfirmed;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          OrderedItem(
+            quantity: item.quantity,
+            name: item.name,
+            options: item.options,
+            notes: item.notes,
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 14,
+              children: [
+                ItemStatusTag(item.status, unconfirmed: unconfirmed),
+                // A cancelled item is not part of the total.
+                if (item.status != ItemStatus.cancelled)
+                  Text(
+                    formatEuros(item.totalCents),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _Buttons extends StatelessWidget {
+  const _Buttons({required this.controller, required this.table});
+
+  final StaffController controller;
+  final TableDetail table;
+
+  Future<void> _reject(BuildContext context) async {
+    if (await askReject(context, table.label)) {
+      await controller.rejectTable(table.sessionId, table.label);
+    }
+  }
+
+  Future<void> _close(BuildContext context) async {
+    final flow = controller.closeTable(table);
+    final closed = await showDialog<bool>(
+      context: context,
+      builder: (_) => CloseTableDialog(flow: flow, table: table),
+    );
+    flow.dispose();
+    // Unless they have moved on to another one meanwhile.
+    if ((closed ?? false) &&
+        controller.openedTable?.data?.sessionId == table.sessionId) {
+      controller.closeTableDetail();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final busy = controller.isTableBusy(table.sessionId);
+    return Wrap(
+      spacing: 16,
+      runSpacing: 8,
+      children: table.status == TableStatus.pending
+          ? [
+              FilledButton.icon(
+                onPressed: busy
+                    ? null
+                    : () =>
+                          controller.confirmTable(table.sessionId, table.label),
+                icon: const Icon(Icons.check),
+                label: const Text('Confirmar mesa'),
+              ),
+              OutlinedButton(
+                onPressed: busy ? null : () => _reject(context),
+                child: const Text('Rechazar'),
+              ),
+            ]
+          : [
+              OutlinedButton.icon(
+                onPressed: busy ? null : () => _close(context),
+                icon: const Icon(Icons.lock_outline),
+                label: const Text('Cerrar mesa'),
+              ),
+            ],
+    );
+  }
+}
+
+/// Follows [CloseTableFlow]. Pops with true once the table is closed.
+class CloseTableDialog extends StatefulWidget {
+  const CloseTableDialog({super.key, required this.flow, required this.table});
+
+  final CloseTableFlow flow;
+  final TableDetail table;
+
+  @override
+  State<CloseTableDialog> createState() => _CloseTableDialogState();
+}
+
+class _CloseTableDialogState extends State<CloseTableDialog> {
+  Future<void> _submit() async {
+    await widget.flow.submit();
+    if (mounted && widget.flow.done) Navigator.pop(context, true);
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.flow,
+    builder: (context, _) {
+      final flow = widget.flow;
+      final unserved = flow.unserved;
+      final label = widget.table.label;
+      // Leaving in the middle would hide whether it was closed.
+      return PopScope(
+        canPop: !flow.sending,
+        child: AlertDialog(
+          scrollable: true,
+          actionsOverflowButtonSpacing: 8,
+          title: Text(
+            unserved.isEmpty ? '¿Cerrar $label?' : 'Quedan cosas sin servir',
+          ),
+          content: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (unserved.isEmpty)
+                Text(
+                  'Total: ${formatEuros(widget.table.totalCents)}. Desde sus '
+                  'móviles ya no podrán ver ni añadir nada a este pedido.',
+                )
+              else ...[
+                if (flow.listChanged) ...[
+                  const Notice(
+                    tone: Tone.waiting,
+                    icon: Icons.update,
+                    title: 'La lista ha cambiado',
+                    body: 'No se ha cerrado nada. Revísala otra vez.',
+                  ),
+                  const SizedBox(height: 14),
+                ],
+                Text('Si cierras $label, se cancelará:'),
+                for (final item in unserved) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    '${item.quantity} × ${item.name}',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  ItemStatusTag(item.status),
+                ],
+              ],
+              if (flow.problem case final problem?) ...[
+                const SizedBox(height: 16),
+                ProblemNotice(problem),
+              ],
+            ],
+          ),
+          actions: [
+            OutlinedButton(
+              onPressed: flow.sending
+                  ? null
+                  : () => Navigator.pop(context, false),
+              child: const Text('Volver'),
+            ),
+            // The second tap of a double tap would accept a list nobody has read.
+            SteadyTaps(
+              fromStart: true,
+              order: [
+                [for (final item in unserved) item.id].join(' '),
+              ],
+              child: FilledButton(
+                onPressed: flow.sending ? null : _submit,
+                style: unserved.isEmpty ? null : dangerButton,
+                child: Text(
+                  flow.sending
+                      ? 'Cerrando…'
+                      : flow.problem != null
+                      ? 'Reintentar'
+                      : unserved.isEmpty
+                      ? 'Cerrar mesa'
+                      : 'Cancelarlo y cerrar',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}

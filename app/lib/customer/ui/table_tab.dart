@@ -207,9 +207,9 @@ class _ItemRow extends StatelessWidget {
               spacing: 14,
               runSpacing: 4,
               children: [
-                _Tag(icon: icon, label: label, color: color),
+                Tag(icon: icon, label: label, color: color),
                 if (item.mine)
-                  const _Tag(
+                  const Tag(
                     icon: Icons.smartphone,
                     label: 'Pedido desde este móvil',
                     color: AppColors.inkSoft,
@@ -221,29 +221,4 @@ class _ItemRow extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Tag extends StatelessWidget {
-  const _Tag({required this.icon, required this.label, required this.color});
-
-  final IconData icon;
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Text.rich(
-    TextSpan(
-      children: [
-        WidgetSpan(
-          alignment: PlaceholderAlignment.middle,
-          child: Padding(
-            padding: const EdgeInsets.only(right: 5),
-            child: Icon(icon, size: 20, color: color),
-          ),
-        ),
-        TextSpan(text: label),
-      ],
-    ),
-    style: Theme.of(context).textTheme.titleSmall?.copyWith(color: color),
-  );
 }

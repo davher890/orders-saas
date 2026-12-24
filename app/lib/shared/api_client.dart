@@ -12,10 +12,13 @@ const apiUrl = String.fromEnvironment(
 /// The API gave no usable answer, so the outcome of the request is unknown.
 /// Safe to try again with exactly the same data.
 class ApiUnavailable implements Exception {
-  const ApiUnavailable({this.reached = false});
+  const ApiUnavailable({this.reached = false, this.status});
 
   /// True when a server did answer (503, 429, 5xx...), false when nothing did.
   final bool reached;
+
+  /// The HTTP status, when it says something: 429, 503...
+  final int? status;
 
   @override
   String toString() => 'ApiUnavailable(reached: $reached)';
@@ -45,19 +48,6 @@ class ApiClient {
   final String baseUrl;
   final Duration timeout;
 
-  Future<bool> isHealthy() async {
-    try {
-      final response = await _client
-          .get(Uri.parse('$baseUrl/health'))
-          .timeout(const Duration(seconds: 10));
-      if (response.statusCode != 200) return false;
-      final body = jsonDecode(response.body);
-      return body is Map && body['status'] == 'ok';
-    } on Exception {
-      return false;
-    }
-  }
-
   Future<Map<String, dynamic>> get(String path, {String? token}) =>
       _run(() => _client.get(_uri(path), headers: _headers(token)));
 
@@ -73,6 +63,18 @@ class ApiClient {
         ..._headers(token),
         if (body != null) 'Content-Type': 'application/json',
       },
+      body: body,
+    ),
+  );
+
+  Future<Map<String, dynamic>> put(
+    String path, {
+    String? token,
+    required String body,
+  }) => _run(
+    () => _client.put(
+      _uri(path),
+      headers: {..._headers(token), 'Content-Type': 'application/json'},
       body: body,
     ),
   );
@@ -95,8 +97,9 @@ class ApiClient {
 
     final status = response.statusCode;
     if (status >= 500 || status == 429 || status == 408) {
-      throw const ApiUnavailable(reached: true);
+      throw ApiUnavailable(reached: true, status: status);
     }
+    if (status == 204) return const {};
 
     Object? body;
     try {

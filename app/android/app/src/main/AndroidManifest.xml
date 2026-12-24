@@ -1,7 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- To call attention to new orders. -->
+    <uses-permission android:name="android.permission.VIBRATE"/>
+    <!-- No backups: the saved session is encrypted with a key of this phone. -->
     <application
-        android:label="orders_app"
+        android:label="Pedidos"
+        android:allowBackup="false"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

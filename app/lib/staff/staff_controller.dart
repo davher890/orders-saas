@@ -1,0 +1,664 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../shared/api_client.dart';
+import '../shared/key_value_store.dart';
+import 'actions.dart';
+import 'arrivals.dart';
+import 'close_table.dart';
+import 'device.dart';
+import 'feed.dart';
+import 'models.dart';
+import 'staff_api.dart';
+import 'staff_session.dart';
+import 'station_queue.dart';
+import 'undo_window.dart';
+
+enum StaffView { tasks, tables, kitchen, bar }
+
+enum Connection {
+  /// Nothing recent to show yet.
+  connecting,
+  online,
+  offline,
+
+  /// There is a connection, but the server fails.
+  serverDown,
+}
+
+/// All the state of the app for one signed-in person.
+class StaffController extends ChangeNotifier {
+  StaffController({
+    required this._session,
+    required this._api,
+    required this._device,
+    required this._preferences,
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now,
+       staffId = _session.staff!.id,
+       role = _session.staff!.role {
+    _session.addListener(notifyListeners);
+    actions.addListener(notifyListeners);
+    for (final feed in _feeds) {
+      feed.addListener(notifyListeners);
+    }
+    for (final queue in queues.values) {
+      queue.addListener(notifyListeners);
+    }
+  }
+
+  static const _stationKey = 'staff.station';
+
+  final StaffSession _session;
+  final StaffApi _api;
+  final Device _device;
+  final KeyValueStore _preferences;
+  final DateTime Function() _now;
+  final String staffId;
+  final StaffRole role;
+
+  bool _disposed = false;
+  bool _visible = true;
+  bool _started = false;
+
+  late final actions = StaffActions(onFinished: _onActionFinished);
+  late final tasks = Feed<TaskList>(
+    _api.tasks,
+    now: _now,
+    onLoaded: _onTasks,
+    onRefused: _onFeedRefused,
+  );
+  late final tables = Feed<TableList>(
+    _api.tables,
+    now: _now,
+    onLoaded: (_) => _onAnswer(),
+    onRefused: _onFeedRefused,
+  );
+
+  /// The queues this role can see.
+  late final Map<Station, StationQueue> queues = {
+    for (final station in switch (role) {
+      StaffRole.waiter => const [Station.bar],
+      _ => Station.values,
+    })
+      station: StationQueue(
+        station: station,
+        api: _api,
+        actions: actions,
+        now: _now,
+        onRefused: _onFeedRefused,
+        onArrival: () => _alert(ifOnShift: false),
+      ),
+  };
+
+  /// The open table, if any.
+  Feed<TableDetail>? _table;
+  String? _tableSessionId;
+
+  List<Feed> get _feeds => [
+    tasks,
+    tables,
+    ?_table,
+    for (final queue in queues.values) queue.feed,
+  ];
+
+  StaffMember get staff => _session.staff ?? _lastStaff;
+  late StaffMember _lastStaff = _session.staff!;
+
+  // ------------------------------------------------------------------ Life cycle
+
+  List<StaffView> get views => switch (role) {
+    StaffRole.waiter => const [
+      StaffView.tasks,
+      StaffView.tables,
+      StaffView.bar,
+    ],
+    StaffRole.manager => StaffView.values,
+    StaffRole.station => const [StaffView.kitchen, StaffView.bar],
+  };
+
+  /// Null while a station has not been chosen on this device.
+  StaffView? _view;
+  StaffView? get view => _view;
+  bool get started => _started;
+
+  Future<void> start() async {
+    if (role == StaffRole.station) {
+      final saved = await _readStation();
+      if (_disposed) return;
+      _view = views.where((view) => view.name == saved).firstOrNull;
+    } else {
+      _view = StaffView.tasks;
+    }
+    _started = true;
+    _syncFeeds();
+    notifyListeners();
+    unawaited(refreshMe());
+  }
+
+  Future<String?> _readStation() async {
+    try {
+      return await _preferences.read(_stationKey);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void show(StaffView view) {
+    if (view == _view) return;
+    _view = view;
+    _leaveTable();
+    _sendWaiting();
+    _syncFeeds();
+    notifyListeners();
+    if (role == StaffRole.station) {
+      unawaited(
+        // If it cannot be saved, it asks again next time.
+        _preferences.write(_stationKey, view.name).catchError((Object _) {}),
+      );
+    }
+  }
+
+  /// Nothing is polled while the app is hidden.
+  void setVisible(bool visible) {
+    if (visible == _visible) return;
+    _visible = visible;
+    if (!visible) _sendWaiting();
+    _syncFeeds();
+    notifyListeners();
+    if (visible && _started) unawaited(refreshMe());
+  }
+
+  /// Sends what could still be undone, because nobody can see it to undo it.
+  void _sendWaiting() {
+    unawaited(_deliveries.flush());
+    for (final queue in queues.values) {
+      unawaited(queue.flush());
+    }
+  }
+
+  void _syncFeeds() {
+    final on = _visible && _started && !_disposed;
+    // On every tab, or a waiter looking at the tables would miss new tasks.
+    tasks.active = on && role != StaffRole.station;
+    tables.active = on && _view == StaffView.tables && _table == null;
+    _table?.active = on;
+    queues[Station.kitchen]?.feed.active = on && _view == StaffView.kitchen;
+    queues[Station.bar]?.feed.active = on && _view == StaffView.bar;
+    unawaited(
+      _device.keepAwake(on && role == StaffRole.station && _view != null),
+    );
+  }
+
+  void _onActionFinished() {
+    if (_disposed) return;
+    for (final feed in _feeds) {
+      feed.invalidate();
+    }
+  }
+
+  void _onFeedRefused(ApiError error) {
+    // The manager may have changed the role of this person.
+    if (error.code == 'forbidden') unawaited(refreshMe());
+  }
+
+  void _onAnswer() {
+    actions.dropSettled();
+    if (_meOutdated) unawaited(refreshMe());
+  }
+
+  void _alert({bool ifOnShift = true}) {
+    if (_visible && (!ifOnShift || staff.onShift)) unawaited(_device.alert());
+  }
+
+  @override
+  void notifyListeners() {
+    if (_disposed) return;
+    _lastStaff = _session.staff ?? _lastStaff;
+    super.notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _session.removeListener(notifyListeners);
+    // Before the actions: they send what was waiting.
+    unawaited(_deliveries.flush());
+    for (final queue in queues.values) {
+      queue.dispose();
+    }
+    _table?.dispose();
+    tasks.dispose();
+    tables.dispose();
+    actions.dispose();
+    unawaited(_device.keepAwake(false));
+    super.dispose();
+  }
+
+  // ------------------------------------------------------------------ Connection
+
+  Iterable<Feed> get _shown => _feeds.where((feed) => feed.active);
+
+  /// The worst of what is on screen.
+  Connection get connection {
+    final failures = [for (final feed in _shown) ?feed.failure];
+    if (failures.any((failure) => !failure.reached)) return Connection.offline;
+    if (failures.isNotEmpty) return Connection.serverDown;
+    return _shown.any((feed) => feed.outdated && feed.refusal == null)
+        ? Connection.connecting
+        : Connection.online;
+  }
+
+  /// When the oldest data on screen arrived. Null if some has not arrived.
+  DateTime? get dataFrom {
+    DateTime? oldest;
+    for (final feed in _shown) {
+      final loadedAt = feed.loadedAt;
+      if (loadedAt == null) return null;
+      if (oldest == null || loadedAt.isBefore(oldest)) oldest = loadedAt;
+    }
+    return oldest;
+  }
+
+  bool get refreshing => _shown.any((feed) => feed.loading);
+
+  void refresh() {
+    for (final feed in _shown.toList()) {
+      unawaited(feed.refresh());
+    }
+  }
+
+  // ----------------------------------------------------------- Person and shift
+
+  bool _meOutdated = false;
+  bool _loadingMe = false;
+  int _shiftVersion = 0;
+
+  /// The shift may have changed on another phone, and the role in the office.
+  Future<void> refreshMe() async {
+    if (_loadingMe || _disposed) return;
+    _loadingMe = true;
+    final version = _shiftVersion;
+    try {
+      final staff = await _api.me();
+      _meOutdated = false;
+      if (version == _shiftVersion && !_disposed) {
+        await _session.updateStaff(staff);
+      }
+    } on ApiUnavailable {
+      _meOutdated = true;
+    } on ApiError {
+      // If the session has ended, the session itself says so.
+      _meOutdated = false;
+    } finally {
+      _loadingMe = false;
+    }
+  }
+
+  bool _endingShift = false;
+  bool get changingShift => _endingShift || actions.isBusy('shift');
+
+  /// Tasks that will be free for the others if this shift ends.
+  List<StaffTask> get myTasks => [
+    ...?tasks.data?.tasks.where((task) => task.isMine && !isDelivering(task)),
+  ];
+
+  Future<bool> setShift(bool onShift) async {
+    if (changingShift) return false;
+    if (!onShift) {
+      _endingShift = true;
+      notifyListeners();
+      final sent = await _sendDeliveriesFirst();
+      _endingShift = false;
+      if (_disposed) return false;
+      notifyListeners();
+      if (!sent) return false;
+    }
+    return _changeShift(onShift);
+  }
+
+  /// Ending the shift releases the tasks: one that is delivered but not sent
+  /// would be offered to the others. Returns whether they have all arrived.
+  Future<bool> _sendDeliveriesFirst() async {
+    final ids = {..._deliveries.held, ..._sendingDelivery};
+    await _deliveries.flush();
+    final unsent = ids.intersection(_unsentDeliveries.keys.toSet());
+    if (unsent.isEmpty) return true;
+    final waiting = [for (final id in unsent) _unsentDeliveries[id]!];
+    actions.show(
+      'shift',
+      ActionNotice(
+        kind: NoticeKind.problem,
+        offline: true,
+        title: 'Sigues en turno',
+        body:
+            'Falta enviar lo entregado en '
+            '${{for (final task in waiting) task.tableLabel}.join(', ')}. '
+            'Envíalo y termina después el turno.',
+        settled: () => unsent.every((id) => tasks.data?.byId(id) == null),
+        action: (
+          label: 'Reintentar',
+          run: () {
+            for (final task in waiting) {
+              unawaited(_deliver(task));
+            }
+          },
+        ),
+      ),
+    );
+    return false;
+  }
+
+  Future<bool> _changeShift(bool onShift) => actions.run(
+    'shift',
+    () async {
+      final result = await _api.setShift(onShift);
+      _shiftVersion++;
+      await _session.updateStaff(staff.withShift(result.since));
+      if (result.released > 0) {
+        actions.show(
+          'released',
+          ActionNotice(
+            kind: NoticeKind.done,
+            title: 'Turno terminado',
+            body: result.released == 1
+                ? 'Tu aviso sin terminar vuelve a estar por aceptar.'
+                : 'Tus ${result.released} avisos sin terminar vuelven a estar '
+                      'por aceptar.',
+          ),
+        );
+      }
+    },
+    failure: onShift ? 'empezar el turno' : 'terminar el turno',
+    onRefused: (_) => null,
+    settled: () => staff.onShift == onShift,
+  );
+
+  /// Sends what is waiting, so that signing out does not lose it.
+  Future<void> signOut() async {
+    await Future.wait([
+      _deliveries.flush(),
+      for (final queue in queues.values) queue.flush(),
+    ]);
+    await _session.signOut();
+  }
+
+  // ----------------------------------------------------------------------- Tasks
+
+  late final _taskArrivals = Arrivals(_now);
+
+  void _onTasks(TaskList list) {
+    final open = {
+      for (final task in list.tasks)
+        if (_isFree(task)) task.id,
+    };
+    if (_taskArrivals.update(open)) _alert();
+    _onAnswer();
+  }
+
+  bool isNewTask(StaffTask task) => _taskArrivals.isNew(task.id);
+
+  int get openTasks => tasks.data?.tasks.where(_isFree).length ?? 0;
+
+  bool _isFree(StaffTask task) => task.isOpen && !isDelivering(task);
+
+  bool isTaskBusy(StaffTask task) =>
+      actions.isBusy('task:${task.id}') || isTableBusy(task.sessionId);
+
+  Future<bool> claim(StaffTask task) => actions.run(
+    'task:${task.id}',
+    () async {
+      final claimed = await _api.claim(task.id);
+      tasks.update((list) => list.replacing(task.id, (_) => claimed));
+    },
+    failure: 'aceptar el aviso de ${task.tableLabel}',
+    onRefused: (error) => _taskRefusal(task, error),
+    settled: () => !(tasks.data?.byId(task.id)?.isOpen ?? false),
+  );
+
+  Future<bool> release(StaffTask task) => actions.run(
+    'task:${task.id}',
+    () async {
+      final remaining = await _api.release(task.id);
+      _taskArrivals.expect(remaining ?? task.id);
+      tasks.update(
+        (list) => remaining == null || remaining == task.id
+            ? list.replacing(task.id, (task) => task.claimedAs(null))
+            : list.without((other) => other.id == task.id),
+      );
+    },
+    failure: 'devolver el aviso de ${task.tableLabel}',
+    onRefused: (error) => _taskRefusal(task, error),
+    settled: () => tasks.data?.byId(task.id)?.isOpen ?? true,
+  );
+
+  /// The API cannot take back a delivery, so it waits before leaving.
+  late final _deliveries = UndoWindow(
+    now: _now,
+    send: (ids) =>
+        Future.wait([for (final id in ids) _deliver(_delivered.remove(id)!)]),
+    onChanged: notifyListeners,
+  );
+
+  /// The tasks in [_deliveries], as they were.
+  final _delivered = <String, StaffTask>{};
+  final _sendingDelivery = <String>{};
+
+  /// Those whose last attempt had no answer.
+  final _unsentDeliveries = <String, StaffTask>{};
+
+  bool canUndoDelivery(StaffTask task) => _deliveries.holds(task.id);
+
+  /// Delivered as far as this person knows, whatever the API still says.
+  bool isDelivering(StaffTask task) =>
+      canUndoDelivery(task) || _sendingDelivery.contains(task.id);
+
+  /// Marks a task as delivered, once it can no longer be undone.
+  void complete(StaffTask task) {
+    if (_disposed || isTaskBusy(task) || isDelivering(task)) return;
+    _delivered[task.id] = task;
+    _deliveries.hold([task.id]);
+  }
+
+  void undoDelivery(StaffTask task) => _deliveries.undo([task.id]);
+
+  Future<bool> _deliver(StaffTask task) => actions.run(
+    'task:${task.id}',
+    // Tracked here too, so that trying again from the notice is also waited for.
+    () => _deliveries.track(_sendDelivery(task)),
+    failure: 'marcar como entregado lo de ${task.tableLabel}',
+    onRefused: (error) => _taskRefusal(task, error),
+    settled: () => tasks.data?.byId(task.id) == null,
+  );
+
+  Future<void> _sendDelivery(StaffTask task) async {
+    _unsentDeliveries.remove(task.id);
+    _sendingDelivery.add(task.id);
+    notifyListeners();
+    try {
+      await _api.complete(task.id);
+      tasks.update((list) => list.without((other) => other.id == task.id));
+    } on ApiUnavailable {
+      _unsentDeliveries[task.id] = task;
+      rethrow;
+    } finally {
+      _sendingDelivery.remove(task.id);
+      notifyListeners();
+    }
+  }
+
+  ActionNotice? _taskRefusal(StaffTask task, ApiError error) {
+    final table = task.tableLabel;
+    switch (error.code) {
+      case 'already_claimed':
+        final by = error.body['claimed_by'];
+        final name = by is Map ? by['name'] : null;
+        if (name is String) {
+          tasks.update(
+            (list) => list.replacing(
+              task.id,
+              (task) => task.claimedAs(Claimant(name: name, me: false)),
+            ),
+          );
+        }
+        return ActionNotice(
+          kind: NoticeKind.info,
+          title: name is String
+              ? 'Lo ha aceptado $name'
+              : 'Lo ha aceptado otra persona',
+          body: 'No hace falta que atiendas el aviso de $table.',
+        );
+      case 'not_on_shift':
+        // It ended on another phone.
+        _shiftVersion++;
+        unawaited(_session.updateStaff(staff.withShift(null)));
+        return ActionNotice(
+          kind: NoticeKind.info,
+          title: 'No estás en turno',
+          body: 'Empieza tu turno para aceptar avisos.',
+          action: (label: 'Empezar turno', run: () => setShift(true)),
+          settled: () => staff.onShift,
+        );
+      case 'task_finished' || 'task_not_found':
+        tasks.update((list) => list.without((other) => other.id == task.id));
+        return ActionNotice(
+          kind: NoticeKind.info,
+          title: 'Ese aviso ya no está activo',
+          body: '$table: alguien lo ha terminado o se ha cancelado.',
+        );
+      case 'claimed_by_other':
+        return ActionNotice(
+          kind: NoticeKind.info,
+          title: 'Ahora lo tiene otra persona',
+          body: 'El aviso de $table ya no es tuyo.',
+        );
+      case 'not_claimed':
+        return ActionNotice(
+          kind: NoticeKind.info,
+          title: 'El aviso vuelve a estar por aceptar',
+          body: 'Acepta otra vez el de $table para poder terminarlo.',
+        );
+    }
+    return null;
+  }
+
+  // ---------------------------------------------------------------------- Tables
+
+  Feed<TableDetail>? get openedTable => _table;
+
+  void openTable(String sessionId) {
+    _leaveTable();
+    _tableSessionId = sessionId;
+    _table = Feed(
+      () => _api.table(sessionId),
+      now: _now,
+      onLoaded: (_) => _onAnswer(),
+      onRefused: _onFeedRefused,
+    )..addListener(notifyListeners);
+    _syncFeeds();
+    notifyListeners();
+  }
+
+  void closeTableDetail() {
+    _leaveTable();
+    _syncFeeds();
+    notifyListeners();
+  }
+
+  void _leaveTable() {
+    _table?.dispose();
+    _table = null;
+    _tableSessionId = null;
+  }
+
+  bool isTableBusy(String sessionId) => actions.isBusy('table:$sessionId');
+
+  Future<bool> confirmTable(String sessionId, String label) => actions.run(
+    'table:$sessionId',
+    () async {
+      await _api.confirmTable(sessionId);
+      _dropConfirmTask(sessionId);
+      _setTableStatus(sessionId, TableStatus.open);
+      _say('$label confirmada', 'Cocina y barra ya ven el pedido.');
+    },
+    failure: 'confirmar $label',
+    onRefused: (error) => _tableRefusal(label, error),
+    settled: () => !_isPending(sessionId),
+  );
+
+  Future<bool> rejectTable(String sessionId, String label) => actions.run(
+    'table:$sessionId',
+    () async {
+      await _api.rejectTable(sessionId);
+      _dropConfirmTask(sessionId);
+      _setTableStatus(sessionId, TableStatus.closed);
+      _say('Pedido rechazado', '$label vuelve a estar libre.');
+    },
+    failure: 'rechazar $label',
+    onRefused: (error) => _tableRefusal(label, error),
+    settled: () => !_isPending(sessionId),
+  );
+
+  void _say(String title, String body) => actions.show(
+    'done',
+    ActionNotice(kind: NoticeKind.done, title: title, body: body),
+  );
+
+  CloseTableFlow closeTable(TableDetail table) {
+    final TableDetail(:sessionId, :label) = table;
+    return CloseTableFlow(unserved: table.unserved, (ids) async {
+      try {
+        await _api.closeTable(sessionId, ids);
+        _setTableStatus(sessionId, TableStatus.closed);
+        tasks.update(
+          (list) => list.without((task) => task.sessionId == sessionId),
+        );
+        _say('$label cerrada', 'Ya está libre para otro grupo.');
+      } finally {
+        _onActionFinished();
+      }
+    });
+  }
+
+  /// As far as this device knows.
+  bool _isPending(String sessionId) =>
+      (tasks.data?.tasks.any(
+            (task) =>
+                task.sessionId == sessionId &&
+                task.kind == TaskKind.confirmSession,
+          ) ??
+          false) ||
+      (_tableSessionId == sessionId &&
+          _table?.data?.status == TableStatus.pending);
+
+  void _dropConfirmTask(String sessionId) => tasks.update(
+    (list) => list.without(
+      (task) =>
+          task.sessionId == sessionId && task.kind == TaskKind.confirmSession,
+    ),
+  );
+
+  void _setTableStatus(String sessionId, TableStatus status) {
+    if (_tableSessionId == sessionId) {
+      _table?.update((table) => table.withStatus(status));
+    }
+  }
+
+  ActionNotice? _tableRefusal(String label, ApiError error) =>
+      switch (error.code) {
+        'session_closed' || 'session_not_found' => ActionNotice(
+          kind: NoticeKind.info,
+          title: '$label ya está cerrada',
+          body: 'Alguien la ha rechazado o cerrado antes.',
+        ),
+        'not_pending' => ActionNotice(
+          kind: NoticeKind.info,
+          title: '$label ya estaba confirmada',
+          body:
+              'No se ha rechazado y su pedido está en marcha. Si no es '
+              'correcto, puedes cerrarla desde Mesas.',
+        ),
+        _ => null,
+      };
+}
