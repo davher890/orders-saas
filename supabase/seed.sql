@@ -6,7 +6,7 @@
 --
 -- IDs are valid v4 UUIDs. The first digit says the table:
 --   1 merchants, 2 dining_tables, 3 menu_sections, 4 products, 5 option_groups,
---   6 options, 7 staff_members, 9 auth.users, a QR tokens
+--   6 options, 7 staff_members, 9 auth.users and accounts, a QR tokens
 
 begin;
 
@@ -15,9 +15,20 @@ insert into orders.merchants (id, name) values
   ('10000000-0000-4000-8000-000000000002', 'Cafetería Luna Ficticia')
 on conflict (id) do update set name = excluded.name;
 
+-- Their names, which staff_members copies. A rerun undoes any change of name.
+insert into orders.accounts (user_id, display_name) values
+  ('90000000-0000-4000-8000-000000000001', 'Camarera de prueba'),
+  ('90000000-0000-4000-8000-000000000002', 'Encargada de prueba'),
+  ('90000000-0000-4000-8000-000000000003', 'Camarero de prueba'),
+  ('90000000-0000-4000-8000-000000000004', 'Tablet de prueba'),
+  ('90000000-0000-4000-8000-000000000005', 'Camarero de otro local'),
+  ('90000000-0000-4000-8000-000000000006', 'Tablet de otro local')
+on conflict (user_id) do update set display_name = excluded.display_name;
+
 -- Only one waiter is on shift, so the second merchant does not accept orders. A rerun goes
 -- back to that on purpose: tests rely on it, and it lets the first merchant take orders again.
--- Tablets have no shift.
+-- Tablets have no shift. The waiter off shift also manages the second merchant, to try choosing
+-- between two.
 insert into orders.staff_members (id, merchant_id, user_id, display_name, role, is_active, on_shift_since) values
   ('70000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001',
    '90000000-0000-4000-8000-000000000001', 'Camarera de prueba', 'waiter', true, now()),
@@ -30,10 +41,20 @@ insert into orders.staff_members (id, merchant_id, user_id, display_name, role, 
   ('70000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000002',
    '90000000-0000-4000-8000-000000000005', 'Camarero de otro local', 'waiter', true, null),
   ('70000000-0000-4000-8000-000000000006', '10000000-0000-4000-8000-000000000002',
-   '90000000-0000-4000-8000-000000000006', 'Tablet de otro local', 'station', true, null)
+   '90000000-0000-4000-8000-000000000006', 'Tablet de otro local', 'station', true, null),
+  ('70000000-0000-4000-8000-000000000007', '10000000-0000-4000-8000-000000000002',
+   '90000000-0000-4000-8000-000000000003', 'Camarero de prueba', 'manager', true, null)
 on conflict (id) do update set
-  display_name = excluded.display_name, role = excluded.role,
+  user_id = excluded.user_id, display_name = excluded.display_name, role = excluded.role,
   is_active = excluded.is_active, on_shift_since = excluded.on_shift_since;
+
+-- Whatever table has one of these labels gives it up, or restoring the rows below would fail.
+update orders.dining_tables set is_active = false
+where is_active and (merchant_id, label) in (
+    ('10000000-0000-4000-8000-000000000001', 'Terraza 1'),
+    ('10000000-0000-4000-8000-000000000001', 'Terraza 2'),
+    ('10000000-0000-4000-8000-000000000001', 'Terraza 3'),
+    ('10000000-0000-4000-8000-000000000002', 'Mesa 1'));
 
 insert into orders.dining_tables (id, merchant_id, label, qr_token) values
   ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'Terraza 1', 'a0000000-0000-4000-8000-000000000001'),
