@@ -1,66 +1,47 @@
 {
-	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "orders-api",
-	"main": "src/index.ts",
-	"compatibility_date": "2026-12-01",
-	"compatibility_flags": [
-		"nodejs_compat"
-	],
-	"observability": {
-		"enabled": true
-	},
-	"hyperdrive": [
-		{
-			"binding": "HYPERDRIVE",
-			// Not used in development. The one that is published is below.
-			"id": "58fa20797d904067b4bb99711ddf6442",
-			// Database of scripts/dev-db.sh. It has no password, but Wrangler requires one.
-			"localConnectionString": "postgresql://postgres:unused@127.0.0.1:55432/orders_dev"
-		}
-	],
-	// Taken from .dev.vars in development, and set with `wrangler secret put` elsewhere. Only
-	// these are passed to the Worker: any other key in .dev.vars stays out of it.
-	"secrets": {
-		"required": [
-			"SUPABASE_URL",
-			"SUPABASE_ANON_KEY"
-		]
-	},
-	"vars": {
-		// Comma-separated origins allowed to call the API from a browser. Here, the web of the README.
-		"ALLOWED_ORIGINS": "http://localhost:8080"
-	},
-	// What is published: the API and the web at the same address. Everything above is for
-	// development. Hyperdrive, secrets and vars are not inherited, so they are here again.
-	"env": {
-		"production": {
-			"name": "orders-api",
-			// Built by scripts/build-web.sh. A path without a file is a page of the app.
-			"assets": {
-				"directory": "../app/build/web",
-				"not_found_handling": "single-page-application",
-				"run_worker_first": [
-					"/v1/*",
-					"/health"
-				]
-			},
-			"hyperdrive": [
-				// Until the real id is here, deploying fails.
-				{
-					"binding": "HYPERDRIVE",
-					"id": "REPLACE_WITH_HYPERDRIVE_ID"
-				}
-			],
-			"secrets": {
-				"required": [
-					"SUPABASE_URL",
-					"SUPABASE_ANON_KEY"
-				]
-			},
-			// The web is at the same address, so no other origin is allowed.
-			"vars": {
-				"ALLOWED_ORIGINS": ""
-			}
-		}
-	}
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "orders-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      // Not used in development. The one that is published is below.
+      "id": "REPLACE_WITH_HYPERDRIVE_ID",
+      // Database of scripts/dev-db.sh. It has no password, but Wrangler requires one.
+      "localConnectionString": "postgresql://postgres:unused@127.0.0.1:55432/orders_dev"
+    }
+  ],
+  // Taken from .dev.vars in development, and set with `wrangler secret put` elsewhere. Only
+  // these are passed to the Worker: any other key in .dev.vars stays out of it.
+  "secrets": {
+    "required": ["SUPABASE_URL", "SUPABASE_ANON_KEY"]
+  },
+  "vars": {
+    // Comma-separated origins allowed to call the API from a browser. Here, the web of the README.
+    "ALLOWED_ORIGINS": "http://localhost:8080"
+  },
+  // What is published: the API and the web at the same address. Everything above is for
+  // development. Hyperdrive, secrets and vars are not inherited, so they are here again.
+  "env": {
+    "production": {
+      "name": "orders-api",
+      // Built by scripts/build-web.sh. A path without a file is a page of the app.
+      "assets": {
+        "directory": "../app/build/web",
+        "not_found_handling": "single-page-application",
+        "run_worker_first": ["/v1/*", "/health"]
+      },
+      "hyperdrive": [
+        // Not a secret. Created without query caching (see README.md): a cached session or
+        // staff check would be stale.
+        { "binding": "HYPERDRIVE", "id": "58fa20797d904067b4bb99711ddf6442" }
+      ],
+      "secrets": { "required": ["SUPABASE_URL", "SUPABASE_ANON_KEY"] },
+      // The web is at the same address, so no other origin is allowed.
+      "vars": { "ALLOWED_ORIGINS": "" }
+    }
+  }
 }

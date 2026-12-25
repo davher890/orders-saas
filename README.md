@@ -166,7 +166,7 @@ Un solo Worker, `orders-api`, publica la web y la API en la misma dirección: `/
 **Una sola vez, antes del primer despliegue**
 
 1. Instalar el schema en Supabase. Ver [api/README.md](api/README.md#conectar-con-supabase).
-2. Crear Hyperdrive y poner su `id` en `env.production` de `api/wrangler.jsonc`. Ver [api/README.md](api/README.md#hyperdrive).
+2. Crear Hyperdrive y poner su `id` en `env.production` de `api/wrangler.jsonc`. Hecho el 25 de diciembre de 2026. Ver [api/README.md](api/README.md#hyperdrive).
 3. En Cloudflare, conectar el repositorio con estos valores:
 
    | Campo | Valor |
