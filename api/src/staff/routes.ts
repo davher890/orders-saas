@@ -1,7 +1,7 @@
-import { Hono, type Context } from 'hono'
-import { withDb } from '../db/client'
-import { limitBody } from '../validation'
-import { addStaffRoute, findStaff, parseAccessToken, type Role, type Staff } from './access'
+import { Hono } from 'hono'
+import { addStaffRoute, type Role } from '../auth/access'
+import { leaveMerchant } from '../manager/staff'
+import { parseId } from '../validation'
 import { markItemsReady, readStationQueue, startItems } from './items'
 import {
   closeSession,
@@ -11,74 +11,28 @@ import {
   rejectSession,
 } from './sessions'
 import { endShift, startShift } from './shift'
-import { refreshSession, signIn, signOut, type Session } from './supabase-auth'
 import { claimTask, completeTask, readTaskList, releaseTask } from './tasks'
-import {
-  parseClose,
-  parseId,
-  parseItemIds,
-  parseLogin,
-  parseRefresh,
-  parseShift,
-  parseStation,
-} from './validation'
+import { parseClose, parseItemIds, parseShift, parseStation } from './validation'
 
 /** Routes for the staff app. The contract is docs/api-personal.md. */
 export const staffRoutes = new Hono<{ Bindings: Env }>()
-
-staffRoutes.use('/staff/*', async (c, next) => {
-  c.header('Cache-Control', 'no-store')
-  await next()
-})
-
-// The only three routes without a staff member: the first two are how to become one, and a
-// person who has been deactivated must still be able to sign out.
-staffRoutes.post('/staff/login', limitBody, async (c) => {
-  const { email, password } = await parseLogin(c)
-  const session = await signIn(c.env, email, password)
-  try {
-    return await sendSession(c, session)
-  } catch (err) {
-    // Do not leave behind a session that nobody received.
-    c.executionCtx.waitUntil(signOut(c.env, session.accessToken).catch(() => {}))
-    throw err
-  }
-})
-
-staffRoutes.post('/staff/refresh', limitBody, async (c) => {
-  const { refresh_token } = await parseRefresh(c)
-  return sendSession(c, await refreshSession(c.env, refresh_token))
-})
-
-staffRoutes.post('/staff/logout', async (c) => {
-  await signOut(c.env, parseAccessToken(c))
-  return c.body(null, 204)
-})
-
-async function sendSession(c: Context<{ Bindings: Env }>, session: Session) {
-  const staff = await withDb(c, (db) => findStaff(db, session.userId))
-  return c.json({
-    access_token: session.accessToken,
-    refresh_token: session.refreshToken,
-    expires_in: session.expiresIn,
-    staff: toStaffMember(staff),
-  })
-}
-
-const toStaffMember = (staff: Staff) => ({
-  id: staff.id,
-  name: staff.name,
-  role: staff.role,
-  merchant_name: staff.merchantName,
-  on_shift_since: staff.onShiftSince,
-})
 
 const everyone: Role[] = ['station', 'waiter', 'manager']
 const floor: Role[] = ['waiter', 'manager']
 
 addStaffRoute(staffRoutes, 'GET', '/staff/me', {
   roles: everyone,
-  run: ({ staff }) => toStaffMember(staff),
+  run: ({ staff }) => ({
+    id: staff.id,
+    name: staff.name,
+    role: staff.role,
+    merchant_name: staff.merchantName,
+    on_shift_since: staff.onShiftSince,
+  }),
+})
+addStaffRoute(staffRoutes, 'POST', '/staff/leave', {
+  roles: everyone,
+  run: ({ db, staff }) => leaveMerchant(db, staff),
 })
 addStaffRoute(staffRoutes, 'PUT', '/staff/shift', {
   roles: floor,

@@ -19,6 +19,27 @@ class Menu {
   final bool acceptingOrders;
   final List<MenuSection> sections;
 
+  /// Food and drinks apart, in the order in which the menu first has them. A section
+  /// with both is in the two, each time with its own products.
+  late final Map<ProductKind, List<MenuSection>> byKind = {
+    for (final kind in {
+      for (final section in sections)
+        for (final product in section.products) product.kind,
+    })
+      kind: [
+        for (final section in sections)
+          if (section.products.any((product) => product.kind == kind))
+            MenuSection(
+              id: section.id,
+              name: section.name,
+              products: [
+                for (final product in section.products)
+                  if (product.kind == kind) product,
+              ],
+            ),
+      ],
+  };
+
   Product? product(String id) {
     for (final section in sections) {
       for (final product in section.products) {
@@ -27,6 +48,15 @@ class Menu {
     }
     return null;
   }
+}
+
+enum ProductKind {
+  food('Comida'),
+  drink('Bebida'),
+  other('Otros');
+
+  const ProductKind(this.label);
+  final String label;
 }
 
 class MenuSection {
@@ -46,6 +76,7 @@ class MenuSection {
 class Product {
   Product({
     required this.id,
+    required this.kind,
     required this.name,
     required this.description,
     required this.priceCents,
@@ -56,6 +87,7 @@ class Product {
 
   factory Product.fromJson(Map<String, dynamic> json) => Product(
     id: json['id'] as String,
+    kind: ProductKind.values.byName(json['category'] as String),
     name: json['name']['es'] as String,
     description: json['description']['es'] as String?,
     priceCents: json['price_cents'] as int,
@@ -65,6 +97,7 @@ class Product {
   );
 
   final String id;
+  final ProductKind kind;
   final String name;
   final String? description;
   final int priceCents;

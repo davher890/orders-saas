@@ -68,6 +68,11 @@ class StationQueue extends ChangeNotifier {
   );
   final _starting = <String>{};
   final _sending = <String>{};
+
+  /// Those whose last attempt had no answer.
+  final _unsent = <String>{};
+  bool get hasUnsent =>
+      _items(_unsent).any((item) => item.status != ItemStatus.ready);
   bool _disposed = false;
 
   void _onLoaded(StationItems data) {
@@ -176,9 +181,13 @@ class StationQueue extends ChangeNotifier {
       'ready:${ids.join()}',
       () async {
         _sending.addAll(ids);
+        _unsent.removeAll(ids);
         notifyListeners();
         try {
           _apply(await _api.ready(ids));
+        } on ApiUnavailable {
+          _unsent.addAll(ids);
+          rethrow;
         } finally {
           _sending.removeAll(ids);
           notifyListeners();

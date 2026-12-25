@@ -1,8 +1,9 @@
 import 'dart:convert';
-import 'dart:math';
 
+import '../shared/ids.dart';
 import '../shared/key_value_store.dart';
 
+export '../shared/ids.dart' show newUuid;
 export '../shared/key_value_store.dart';
 
 /// A product in the cart. The name, options and price are those the customer
@@ -183,21 +184,5 @@ class SavedStateRepository {
       _store.write(_key, jsonEncode(state.toJson()));
 }
 
-List<int> _randomBytes(int length) {
-  final random = Random.secure();
-  return List.generate(length, (_) => random.nextInt(256));
-}
-
 /// 32 random bytes in base64url without padding: 43 characters.
-String newGuestToken() => base64UrlEncode(_randomBytes(32)).replaceAll('=', '');
-
-/// A random (version 4) UUID.
-String newUuid() {
-  final bytes = _randomBytes(16);
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  final hex = [for (final byte in bytes) byte.toRadixString(16).padLeft(2, '0')]
-      .join();
-  return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
-      '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
-}
+String newGuestToken() => base64UrlEncode(randomBytes(32)).replaceAll('=', '');

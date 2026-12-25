@@ -1,9 +1,15 @@
 # App
 
-Proyecto Flutter con dos entradas:
+Una sola web para todos, con una única entrada, `lib/main.dart`:
 
-- `lib/main_customer.dart`: web del cliente, que se abre desde el QR de la mesa en `/t/{qr_token}`. Para ponerla en marcha, ver el [README principal](../README.md#ponerlo-en-marcha).
-- `lib/main.dart`: personal, en Android, iOS y web. En el navegador: `flutter run -d chrome --web-port 8081`.
+- `/t/{qr_token}`: cliente. Es a donde lleva el QR de la mesa.
+- Cualquier otra dirección: personal, que entra en `/`.
+
+```bash
+flutter run -d chrome --web-port 8080
+```
+
+`lib/start_web.dart` mira la dirección y descarga solo la parte que hace falta. En Android e iOS (`lib/start_phone.dart`) solo está la app del personal.
 
 `lib/customer/` es solo del cliente y `lib/shared/` es de los dos. El código del personal nunca importa `lib/customer/`, ni al revés.
 
@@ -16,11 +22,33 @@ Proyecto Flutter con dos entradas:
 
 ## App del personal
 
+- **Entrada:** `entry.dart` decide qué se ve antes de trabajar: entrar, crear cuenta, dar el nombre, aceptar una invitación o elegir bar. Al entrar en un bar crea un `MerchantAccess`, que añade `X-Merchant-Id` a cada petición, y un `StaffController`. Al cambiar de bar se tiran los dos: lo que llegue tarde del anterior no se muestra.
+- **Bar elegido:** no va en la dirección. Se recuerda en el dispositivo y, en el navegador, también en cada pestaña.
 - **Estado:** `staff_controller.dart` reúne turno, avisos y mesas; `station_queue.dart`, la cola de cocina o barra. Cada lista es un `Feed` (`feed.dart`): consulta cada 5 segundos solo si está a la vista, nunca dos veces a la vez, y descarta lo que se pidió antes de la última acción.
 - **Sesión:** `staff_session.dart` renueva la clave una sola vez aunque fallen varias peticiones. Perder la conexión no cierra la sesión. Se guarda cifrada en Android y en el llavero en iOS. En la web va en localStorage sin cifrar: usa solo navegadores del local.
 - **«Listo» y «Entregado»:** esperan 5 segundos por si hay que deshacerlos, porque la API no permite volver atrás (`undo_window.dart`). Se envían antes si se cambia de pantalla, se cierra la sesión o la app pasa a segundo plano. «Entregado», también antes de terminar el turno; si no llega, el turno sigue abierto.
 - **Avisos:** suenan y vibran solo con la app abierta. En el navegador, solo después de tocar la página una vez; en iPhone, el navegador no vibra. La pantalla no se apaga en las tablets de cocina y barra (en la web hace falta HTTPS o localhost).
-- **Código nativo:** sonido, vibración y pantalla encendida están en `MainActivity.kt` y `AppDelegate.swift`.
+- **Código nativo:** sonido, vibración, pantalla encendida, compartir e imprimir están en `MainActivity.kt` y `AppDelegate.swift`.
+
+### Panel de gestión
+
+Está en `lib/staff/manager/` y solo lo ven los encargados. `manager_controller.dart` tiene sus datos y acciones, y `ui/`, las pantallas.
+
+| Dirección | Pantalla |
+|---|---|
+| `/`, `/sign-up` | Entrar y crear cuenta |
+| `/invite#<token>` | Invitación. El token se quita de la barra al aceptarla o dejarla |
+| `/merchants`, `/merchants/new` | Elegir y crear bar |
+| `/tasks`, `/tables`, `/kitchen`, `/bar` | Servicio |
+| `/manage` | Resumen, y lo que falta en un bar nuevo |
+| `/manage/tables`, `/manage/staff` | Mesas y QR, y personal |
+| `/manage/menu/<sección>/<producto>` | Carta. `new` en lugar del producto crea uno |
+| `/manage/orders`, `/manage/orders/history?day=2026-12-24` | Pedidos en curso e historial |
+
+- **Enlaces:** los QR y las invitaciones llevan a la misma dirección desde la que se abre el panel. En la app de Android e iOS, a la de `--dart-define=WEB_URL=https://...` (por defecto, `http://localhost:8080`). Mientras apunten a este ordenador, la app avisa. **Los QR definitivos se imprimen desde la web ya publicada:** uno impreso con otra dirección no sirve.
+- **Imprimir:** `table_qr.dart` crea una página HTML y la imprime el navegador, Android o iOS.
+- **Guardar un producto:** los identificadores se crean una vez por formulario, así que reintentar no duplica. Si otra persona lo ha guardado antes, se enseñan las diferencias y no se pierde lo escrito.
+- **Falta:** recuperar la contraseña, verificar el correo y borrar la cuenta.
 
 ### En un móvil Android, contra la API local
 
@@ -43,15 +71,15 @@ flutter build apk --release --dart-define=API_URL=https://...
 
 ## Compilar y publicar
 
-La web del personal se compila igual, con `-t lib/main.dart -o build/web_staff`. La del cliente:
-
 ```bash
-flutter build web --release --no-web-resources-cdn -t lib/main_customer.dart \
-  -o build/web_customer --dart-define=API_URL=https://...
+scripts/build-web.sh
 ```
 
-- **`--no-web-resources-cdn`:** sirve el motor gráfico desde nuestro dominio y no desde gstatic.com. Ahorra una conexión y no envía a Google la IP del cliente. Para comprobarlo, `build/web_customer/index.html` debe contener `"useLocalCanvasKit":true`.
-- **Alojamiento:** cualquier ruta sin archivo debe devolver `index.html`, y el origen de la web debe estar en `ALLOWED_ORIGINS` de la API.
+Desde la raíz. Deja en `build/web` la web que se publica junto a la API. Ver [Desplegar en Cloudflare](../README.md#desplegar-en-cloudflare).
+
+- **`API_URL` vacía:** la API está en la misma dirección que la web.
+- **`--no-web-resources-cdn`:** sirve el motor gráfico desde nuestro dominio y no desde gstatic.com. Ahorra una conexión y no envía a Google la IP del cliente. Para comprobarlo, `build/web/index.html` debe contener `"useLocalCanvasKit":true`.
+- **Alojamiento:** cualquier ruta sin archivo devuelve `index.html`. Está en `api/wrangler.jsonc`.
 - **Caché del navegador:** dejar la de Cloudflare por defecto, que comprueba cada archivo en cada visita. No marcar archivos como `immutable`: su nombre no cambia entre versiones. `--web-content-hash` (Flutter 3.50) lo cambia en `main.dart.js` y `assets/`, pero no en `canvaskit/`. Antes de usarlo con `immutable`, un archivo que falte debe devolver 404 y no `index.html`, o el navegador podría guardar el equivocado durante un año.
 
 ## Fuentes

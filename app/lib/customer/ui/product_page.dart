@@ -158,7 +158,7 @@ class _ProductPageState extends State<ProductPage> {
         children: [
           Heading(group.name, style: text.titleLarge),
           Text(
-            _rule(group),
+            choiceRule(group.minChoices, group.maxChoices),
             style: missing
                 ? text.titleMedium?.copyWith(color: AppColors.waiting)
                 : text.bodyMedium,
@@ -190,15 +190,6 @@ class _ProductPageState extends State<ProductPage> {
       ),
     );
   }
-
-  static String _rule(OptionGroup group) =>
-      switch ((group.minChoices, group.maxChoices)) {
-        (0, 1) => 'Opcional. Puedes elegir una.',
-        (0, final max) => 'Opcional. Puedes elegir hasta $max.',
-        (1, 1) => 'Obligatorio. Elige una.',
-        (final min, final max) when min == max => 'Obligatorio. Elige $min.',
-        (final min, final max) => 'Obligatorio. Elige entre $min y $max.',
-      };
 
   Widget _allergens(Product product, TextTheme text) {
     final decided =

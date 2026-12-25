@@ -131,11 +131,13 @@ Después se repite cada 2 minutos (*). Un aviso aceptado pero sin terminar en 5 
 
 ## 6. Modelo de datos
 
-La fuente de verdad es la [migración](../supabase/migrations/20261223143000_create_orders_schema.sql). Todo está en el schema `orders`.
+La fuente de verdad son las [migraciones](../supabase/migrations/). Todo está en el schema `orders`.
 
 ```mermaid
 erDiagram
     merchants ||--o{ staff_members : emplea
+    accounts ||--o{ staff_members : pertenece
+    merchants ||--o{ staff_invitations : invita
     staff_members ||--o{ staff_devices : usa
     merchants ||--o{ dining_tables : tiene
     merchants ||--o{ menu_sections : tiene
@@ -156,6 +158,8 @@ erDiagram
 | Tabla | Contenido |
 |---|---|
 | `merchants` | Comercio |
+| `accounts` | Nombre visible de cada cuenta |
+| `staff_invitations` | Enlaces para unirse al personal |
 | `staff_members` | Personal: rol, si está activo y si está en turno |
 | `staff_devices` | Teléfonos que reciben avisos |
 | `dining_tables` | Mesas y código del QR |
@@ -172,7 +176,7 @@ Reglas:
 - Los importes son enteros en céntimos e incluyen impuestos. `unit_price_cents` ya incluye los suplementos.
 - `category` dice qué es el producto y `station` dónde se prepara.
 - Los alérgenos son obligatorios. Una lista vacía significa «declarado sin alérgenos».
-- Los productos se desactivan, no se borran.
+- Los productos, secciones y mesas se retiran, no se borran. Los grupos de opciones sí se borran, porque cada pedido guarda su copia.
 
 ## 7. Permisos
 
@@ -191,7 +195,7 @@ Reglas:
 - **Cliente:** nunca accede a la base de datos. Habla con la API usando la clave de su sesión, de la que solo se guarda el hash.
 - **Personal:** inicia sesión a través de la API, que usa Supabase Auth. En cada petición, la API comprueba la sesión, el rol y el comercio.
 - **Base de datos:** solo se conecta la API. RLS está activado sin políticas, así que cualquier otro acceso queda bloqueado.
-- **Aislamiento:** la API obtiene el comercio de la sesión, nunca de lo que envía el front. Las claves foráneas impiden además mezclar comercios al guardar. Habrá pruebas de acceso cruzado en todas las rutas.
+- **Aislamiento:** para el personal, la app indica el comercio y la API comprueba en cada petición que esa persona trabaja en él. Para el cliente, sale del QR o de su sesión. Las claves foráneas impiden además mezclar comercios al guardar. Habrá pruebas de acceso cruzado en todas las rutas.
 - **Altas de comercios:** cualquiera puede crear una cuenta y su propio local, del que queda como encargado. Ver «Entrada al panel».
 - **Varios locales:** una persona puede pertenecer a varios. La app indica en cada petición con cuál trabaja y la API comprueba siempre que tiene acceso.
 
@@ -211,6 +215,8 @@ flowchart LR
 
 El front nunca se conecta a Supabase: todas las peticiones pasan por la API.
 
+Un solo Worker publica la web y la API en la misma dirección. `/v1/...` es la API y el resto, la web.
+
 | Carpeta | Contenido | Tecnología |
 |---|---|---|
 | `api/` | API, tiempo real y avisos | TypeScript y Hono en Cloudflare Workers |
@@ -224,9 +230,11 @@ El front nunca se conecta a Supabase: todas las peticiones pasan por la API.
 | Tiempo real y reenvío de avisos | Un Durable Object por local, con WebSockets y alarmas |
 | Notificaciones | Firebase Cloud Messaging |
 
-`app/` tiene dos entradas que se compilan por separado, para que el cliente no descargue el código del personal:
-- `lib/main_customer.dart`: web del cliente.
-- `lib/main.dart`: camarero, cocina, barra y panel.
+Hay **una sola web**, con una única dirección (acordado el 24 de diciembre de 2026):
+- `/t/{qr_token}`: cliente, sin registro. Es a donde lleva el QR.
+- `/`: personal y panel, con acceso por correo y contraseña.
+
+La parte del cliente y la del personal se descargan por separado, según la dirección, para que el cliente no cargue el código del personal. En Android e iOS solo está la app del personal.
 
 **Mala cobertura del cliente**
 - Flutter Web descarga su motor gráfico antes de mostrar nada. La base, aún sin pantallas, ocupa unos 2,7 MB comprimidos en Chrome y 3,5 MB en otros navegadores. A 1 Mbit/s son más de 20 segundos la primera vez.
@@ -280,7 +288,7 @@ Ejemplo de creación de pedido:
 
 ### Rutas del personal
 
-Las de acceso, turno, avisos, mesas, cocina y barra están detalladas en [api-personal.md](api-personal.md). En fases posteriores se añaden:
+Las de acceso, turno, avisos, mesas, cocina y barra están detalladas en [api-personal.md](api-personal.md), y las de cuentas y panel, en [api-panel.md](api-panel.md). En fases posteriores se añaden:
 
 | Método y ruta | Uso |
 |---|---|
@@ -289,7 +297,6 @@ Las de acceso, turno, avisos, mesas, cocina y barra están detalladas en [api-pe
 | `GET /v1/staff/sessions/{id}/summary` | Resumen para el TPV |
 | `POST /v1/staff/items/cancel` | Cancelar artículos |
 | `PUT /v1/staff/products/{id}/availability` | Marcar como agotado |
-| `/v1/manager/...` | Carta, mesas, renovación de QR, pedidos y personal |
 | `GET /v1/staff/live` | WebSocket con los cambios del local |
 
 Cada cambio de estado es una transacción condicionada al estado anterior.
@@ -308,7 +315,7 @@ Un evento solo indica que algo ha cambiado. La base de datos siempre tiene la ve
 
 ## 10. Pantallas
 
-**Cliente:** carta · producto y opciones · carrito · mesa (artículos, estado y total) · pedir la cuenta · sesión cerrada.
+**Cliente:** carta, con comida y bebida separadas · producto y opciones · carrito · mesa (artículos, estado y total) · pedir la cuenta · sesión cerrada.
 
 **Camarero:** inicio de sesión · avisos (principal, con turno y conexión visibles) · mesas · detalle de mesa · resumen para el TPV.
 
@@ -324,7 +331,7 @@ Criterios comunes: botones grandes, uso con una mano para el camarero, contraste
 |---|---|
 | **El doble registro en el TPV cansa al personal** | Un único resumen ordenado por producto; medir el tiempo y los errores |
 | **La web del cliente tarda en abrir por el peso de Flutter** | Medirla en la fase 1, con un límite acordado para cambiar de tecnología |
-| Un error en la API expone datos de otro local | Comercio tomado siempre de la sesión y pruebas de acceso cruzado |
+| Un error en la API expone datos de otro local | Un único punto que comprueba el acceso al comercio y pruebas de acceso cruzado |
 | La revisión de Apple retrasa iOS | Repartir la app del piloto con TestFlight y pedir la cuenta de Apple cuanto antes |
 | Un iPhone en silencio no suena con los avisos | Comprobar el modo silencio al iniciar turno, usar vibración y escalar al encargado |
 | El camarero tarda en confirmar la primera ronda | Avisos repetidos y encargado; medir la espera |
@@ -359,7 +366,7 @@ La última decide si la idea queda validada. El tiempo del TPV se cronometra en 
 
 **Orden acordado el 23 de diciembre de 2026.** El panel del local se adelanta a las notificaciones:
 1. Pedido del cliente (hecho).
-2. Trabajo del personal, con consulta cada 5 segundos.
+2. Trabajo del personal, con consulta cada 5 segundos (hecho).
 3. Panel del local (fase 4, salvo el inglés en la web del cliente).
 4. Conexión en vivo y notificaciones, que completan la fase 1.
 5. Fases 2, 3, 5 y 6.
@@ -384,15 +391,17 @@ Alta de cuentas y locales, invitaciones, carta, opciones, mesas, impresión de Q
 
 **Entrada al panel** (acordado el 23 de diciembre de 2026)
 1. `/`: acceso con correo y contraseña, y enlace para crear una cuenta. Las mesas de los clientes siguen en `/t/{qr_token}`.
-2. Crear cuenta: correo, nombre de usuario y contraseña. Se entra al momento.
+2. Crear cuenta: correo, nombre de usuario y contraseña. Se entra al momento. El nombre es el que ven los compañeros y puede repetirse; se entra siempre con el correo.
 3. Elegir local, entre los de esa persona. Si no tiene ninguno, se le ofrece crear uno. Con uno solo, camareros y tablets entran directamente.
 4. Dentro del local, el encargado accede a Mesas y a Carta. En Carta crea las secciones y los productos de cada una.
 
-**Personal:** el encargado genera un enlace de invitación con el puesto. Quien lo abre crea su cuenta o entra, y queda añadido. El enlace caduca y sirve una sola vez.
+**Personal:** el encargado genera un enlace de invitación con el puesto. Quien lo abre crea su cuenta o entra, y queda añadido. El enlace caduca a los 7 días y sirve una sola vez.
 
 **Cuentas:** se guardan en un proyecto de Supabase compartido con otra aplicación. Quien ya tenga cuenta allí entra con su misma contraseña. El nombre de usuario se guarda en nuestra base de datos, y no se cambia ningún ajuste ni usuario ajeno.
 
 **Antes del piloto:** verificar el correo de las cuentas nuevas, lo que requiere un servicio de envío, y limitar los intentos de acceso y de alta.
+
+**Apuntado para más adelante:** guardar un producto en borrador mientras no se conocen sus alérgenos, duplicar productos, poner un nombre a cada invitación y recuperar la contraseña.
 
 **Se prueba:** una persona sin cuenta crea su local, sus mesas y su carta, invita a un camarero y recibe un pedido, sin nuestra ayuda.
 

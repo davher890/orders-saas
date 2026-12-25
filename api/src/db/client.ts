@@ -95,6 +95,15 @@ function isTemporary(err: unknown): boolean {
   return TEMPORARY_SQLSTATES.has(code) || code.startsWith('08')
 }
 
+/** Whether a query failed because of this constraint or unique index. */
+export function violates(err: unknown, constraint: string): boolean {
+  return (
+    err instanceof DrizzleQueryError &&
+    err.cause instanceof pg.DatabaseError &&
+    err.cause.constraint === constraint
+  )
+}
+
 /**
  * Logs an error without customer data. Drizzle puts the query parameters (token hashes, notes)
  * in its message, and Postgres puts row values in `detail`, so neither is logged.

@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
+import type { Staff } from '../auth/access'
 import { inTransaction, isoDate, queryRows, type Db } from '../db/client'
 import { ApiError } from '../errors'
-import type { Staff } from './access'
 import { lockSessions } from './locks'
 
 export type Station = 'kitchen' | 'bar'

@@ -1,8 +1,10 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
+import { accountRoutes } from './account/routes'
 import { customerRoutes } from './customer/routes'
 import { logError } from './db/client'
 import { ApiError } from './errors'
+import { managerRoutes } from './manager/routes'
 import { staffRoutes } from './staff/routes'
 
 const app = new Hono<{ Bindings: Env }>()
@@ -10,15 +12,17 @@ const app = new Hono<{ Bindings: Env }>()
 app.use('*', (c, next) =>
   cors({
     origin: c.env.ALLOWED_ORIGINS.split(','),
-    allowMethods: ['GET', 'POST', 'PUT'],
-    allowHeaders: ['Authorization', 'Content-Type'],
+    allowMethods: ['GET', 'POST', 'PUT', 'DELETE'],
+    allowHeaders: ['Authorization', 'Content-Type', 'X-Merchant-Id'],
     maxAge: 86400,
   })(c, next),
 )
 
 app.get('/health', (c) => c.json({ status: 'ok' }))
 app.route('/v1', customerRoutes)
+app.route('/v1', accountRoutes)
 app.route('/v1', staffRoutes)
+app.route('/v1', managerRoutes)
 
 app.notFound((c) => c.json({ error: 'not_found' }, 404))
 

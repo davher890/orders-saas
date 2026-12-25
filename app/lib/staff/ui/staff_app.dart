@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/api_client.dart';
@@ -8,11 +9,15 @@ import '../../shared/spanish.dart';
 import '../../shared/theme.dart';
 import '../../shared/widgets.dart';
 import '../device.dart';
-import '../staff_api.dart';
+import '../entry.dart';
 import '../staff_controller.dart';
 import '../staff_session.dart';
 import 'home_page.dart';
+import 'invitation_page.dart';
+import 'merchants_page.dart';
 import 'sign_in_page.dart';
+import 'sign_up_page.dart';
+import 'staff_spanish.dart';
 
 bool isSecureUrl(String url) => Uri.tryParse(url)?.scheme == 'https';
 
@@ -21,6 +26,7 @@ class StaffApp extends StatefulWidget {
     super.key,
     required this.client,
     required this.session,
+    required this.store,
     required this.device,
     required this.preferences,
     this.now,
@@ -28,6 +34,9 @@ class StaffApp extends StatefulWidget {
 
   final ApiClient client;
   final StaffSession session;
+
+  /// Where [session] is kept.
+  final KeyValueStore store;
   final Device device;
   final KeyValueStore preferences;
   final DateTime Function()? now;
@@ -37,12 +46,17 @@ class StaffApp extends StatefulWidget {
 }
 
 class _StaffAppState extends State<StaffApp> {
-  final _navigator = GlobalKey<NavigatorState>();
   late final AppLifecycleListener _lifecycle;
-  StaffController? _controller;
-  bool _visible = true;
-
-  StaffSession get _session => widget.session;
+  late final _entry = Entry(
+    client: widget.client,
+    session: widget.session,
+    store: widget.store,
+    device: widget.device,
+    preferences: widget.preferences,
+    now: widget.now,
+  );
+  late final _addresses = _Addresses();
+  late final _router = _Router(_entry);
 
   @override
   void initState() {
@@ -50,57 +64,173 @@ class _StaffAppState extends State<StaffApp> {
     // On the web, `inactive` is a visible page without focus. On a phone, it is
     // the moment before `hidden`, or a call on top.
     _lifecycle = AppLifecycleListener(
-      onStateChange: (state) {
-        _visible =
-            state == AppLifecycleState.resumed ||
-            state == AppLifecycleState.inactive;
-        _controller?.setVisible(_visible);
-      },
+      onStateChange: (state) => _entry.setVisible(
+        state == AppLifecycleState.resumed ||
+            state == AppLifecycleState.inactive,
+      ),
     );
-    _session.addListener(_followSession);
-    unawaited(_session.restore());
+    unawaited(_entry.start());
   }
 
   @override
   void dispose() {
-    _session.removeListener(_followSession);
     _lifecycle.dispose();
-    _controller?.dispose();
+    _router.dispose();
+    _entry.dispose();
+    _addresses.dispose();
     super.dispose();
   }
 
-  /// One controller per person and role.
-  void _followSession() {
-    final staff = _session.staff;
-    final current = _controller;
-    if (staff?.id != current?.staffId || staff?.role != current?.role) {
-      current?.dispose();
-      _controller = staff == null
-          ? null
-          : (StaffController(
-                session: _session,
-                api: StaffApi(widget.client, _session),
-                device: widget.device,
-                preferences: widget.preferences,
-                now: widget.now,
-              )
-              ..setVisible(_visible)
-              ..start());
-      // A dialog of the previous person must not stay on top.
-      _navigator.currentState?.popUntil((route) => route.isFirst);
+  @override
+  Widget build(BuildContext context) => MaterialApp.router(
+    title: _title,
+    debugShowCheckedModeBanner: false,
+    theme: buildAppTheme(),
+    locale: const Locale('es'),
+    supportedLocales: const [Locale('es')],
+    localizationsDelegates: staffDelegates,
+    routeInformationProvider: _addresses,
+    routeInformationParser: const _AddressParser(),
+    routerDelegate: _router,
+    backButtonDispatcher: RootBackButtonDispatcher(),
+  );
+}
+
+const _title = 'Pedidos';
+
+/// Tells the browser where the app is.
+class _Addresses extends PlatformRouteInformationProvider {
+  _Addresses()
+    : super(
+        initialRouteInformation: RouteInformation(
+          uri: Uri.parse(
+            WidgetsBinding.instance.platformDispatcher.defaultRouteName,
+          ),
+        ),
+      );
+
+  @override
+  void routerReportsNewRouteInformation(
+    RouteInformation routeInformation, {
+    RouteInformationReportingType type = RouteInformationReportingType.none,
+  }) {
+    final from = value.uri, to = routeInformation.uri;
+    // The app says where it is every time something changes.
+    if (from == to) return;
+    super.routerReportsNewRouteInformation(
+      routeInformation,
+      type: _replaces(from, to) ? RouteInformationReportingType.neglect : type,
+    );
+  }
+
+  /// "Back" must not return to a sign-in form, to the choice of a venue or to a
+  /// form that has been sent. An invitation must not stay in the history.
+  static bool _replaces(Uri from, Uri to) =>
+      _part(from) != _part(to) ||
+      _part(from) == 'invite' ||
+      from.pathSegments.lastOrNull == 'new';
+
+  static String _part(Uri uri) => switch (uri.pathSegments.firstOrNull) {
+    null || '' || 'sign-up' => 'sign-in',
+    final part && ('invite' || 'merchants') => part,
+    _ => 'inside',
+  };
+}
+
+class _AddressParser extends RouteInformationParser<Uri> {
+  const _AddressParser();
+
+  @override
+  Future<Uri> parseRouteInformation(RouteInformation routeInformation) =>
+      SynchronousFuture(routeInformation.uri);
+
+  @override
+  RouteInformation restoreRouteInformation(Uri configuration) =>
+      RouteInformation(uri: configuration);
+}
+
+/// Shows the step of [Entry]. There is a single page: dialogs go on top.
+class _Router extends RouterDelegate<Uri>
+    with ChangeNotifier, PopNavigatorRouterDelegateMixin<Uri> {
+  _Router(this._entry) {
+    _entry.addListener(_follow);
+  }
+
+  final Entry _entry;
+  EntryStep? _step;
+  StaffController? _controller;
+
+  @override
+  final GlobalKey<NavigatorState> navigatorKey = GlobalKey();
+
+  @override
+  Uri get currentConfiguration => _entry.address;
+
+  void _follow() {
+    // A dialog of the previous person, or venue, must not stay on top.
+    if (_entry.controller != _controller || _entry.step != _step) {
+      _closeDialogs();
     }
-    setState(() {});
+    _controller = _entry.controller;
+    _step = _entry.step;
+    notifyListeners();
+  }
+
+  void _closeDialogs() =>
+      navigatorKey.currentState?.popUntil((route) => route.isFirst);
+
+  @override
+  Future<void> setInitialRoutePath(Uri configuration) {
+    _entry.open(configuration);
+    return SynchronousFuture(null);
   }
 
   @override
-  Widget build(BuildContext context) => _App(
-    navigatorKey: _navigator,
-    home: switch (_controller) {
-      final controller? => HomePage(
-        key: ObjectKey(controller),
-        controller: controller,
+  Future<void> setNewRoutePath(Uri configuration) {
+    unawaited(_goTo(configuration));
+    return SynchronousFuture(null);
+  }
+
+  Future<void> _goTo(Uri uri) async {
+    _closeDialogs();
+    final manager = _entry.controller?.manager;
+    if (manager != null) {
+      // Until it is decided, the address is still the one of the form.
+      notifyListeners();
+      if (!await manager.mayLeave()) return;
+    }
+    _entry.open(uri);
+  }
+
+  @override
+  void dispose() {
+    _entry.removeListener(_follow);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Navigator(
+    key: navigatorKey,
+    pages: [MaterialPage(child: _Page(_entry))],
+    onDidRemovePage: (_) {},
+  );
+}
+
+class _Page extends StatelessWidget {
+  const _Page(this.entry);
+
+  final Entry entry;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: entry,
+    builder: (context, _) => switch (entry.step) {
+      EntryStep.inside => HomePage(
+        key: ObjectKey(entry.controller),
+        controller: entry.controller!,
+        entry: entry,
       ),
-      null when !_session.restored => const Scaffold(
+      EntryStep.opening => const Scaffold(
         body: MessageScreen(
           icon: Icons.hourglass_top,
           busy: true,
@@ -108,27 +238,17 @@ class _StaffAppState extends State<StaffApp> {
           body: 'Un momento.',
         ),
       ),
-      null => SignInPage(session: _session),
+      EntryStep.signIn => SignInPage(entry: entry),
+      EntryStep.signUp => SignUpPage(entry: entry),
+      EntryStep.name => NamePage(entry: entry),
+      EntryStep.invitation => InvitationPage(
+        key: ValueKey(entry.invitation),
+        entry: entry,
+      ),
+      EntryStep.merchants => MerchantsPage(entry: entry),
+      EntryStep.newMerchant => NewMerchantPage(entry: entry),
+      EntryStep.entering => EnteringPage(entry: entry),
     },
-  );
-}
-
-class _App extends StatelessWidget {
-  const _App({required this.home, this.navigatorKey});
-
-  final Widget home;
-  final GlobalKey<NavigatorState>? navigatorKey;
-
-  @override
-  Widget build(BuildContext context) => MaterialApp(
-    navigatorKey: navigatorKey,
-    title: 'Pedidos',
-    debugShowCheckedModeBanner: false,
-    theme: buildAppTheme(),
-    locale: const Locale('es'),
-    supportedLocales: const [Locale('es')],
-    localizationsDelegates: spanishDelegates,
-    home: home,
   );
 }
 
@@ -138,8 +258,14 @@ class MisconfiguredApp extends StatelessWidget {
   const MisconfiguredApp({super.key});
 
   @override
-  Widget build(BuildContext context) => const _App(
-    home: Scaffold(
+  Widget build(BuildContext context) => MaterialApp(
+    title: _title,
+    debugShowCheckedModeBanner: false,
+    theme: buildAppTheme(),
+    locale: const Locale('es'),
+    supportedLocales: const [Locale('es')],
+    localizationsDelegates: spanishDelegates,
+    home: const Scaffold(
       body: SafeArea(
         child: MessageScreen(
           icon: Icons.lock_open,

@@ -4,10 +4,14 @@ import '../../shared/format.dart';
 import '../../shared/theme.dart';
 import '../../shared/widgets.dart';
 import '../actions.dart';
+import '../entry.dart';
+import '../manager/manager_place.dart';
+import '../manager/ui/manager_view.dart';
 import '../models.dart';
 import '../staff_controller.dart';
 import 'account_dialog.dart';
 import 'parts.dart';
+import 'side_menu.dart';
 import 'station_view.dart';
 import 'table_page.dart';
 import 'tables_tab.dart';
@@ -15,9 +19,30 @@ import 'tasks_tab.dart';
 
 /// The screens of each role, with the shift and the connection always in sight.
 class HomePage extends StatelessWidget {
-  const HomePage({super.key, required this.controller});
+  const HomePage({super.key, required this.controller, required this.entry});
 
   final StaffController controller;
+  final Entry entry;
+
+  /// Asks first if a form of the panel would be lost.
+  Future<void> _leaveForm(VoidCallback go) async {
+    if (await controller.manager?.mayLeave() ?? true) go();
+  }
+
+  void _show(StaffView view) => _leaveForm(() {
+    // The way back to the start of the panel, from wherever in it.
+    if (view == StaffView.manage) controller.manager!.go(ManagerPlace.home);
+    controller.show(view);
+  });
+
+  /// Where the back button of the phone goes instead of closing the app.
+  VoidCallback? get _back {
+    if (controller.openedTable != null) return controller.closeTableDetail;
+    if (controller.view != StaffView.manage) return null;
+    final manager = controller.manager!;
+    final parent = manager.place.parent;
+    return parent == null ? null : () => _leaveForm(() => manager.go(parent));
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -27,27 +52,46 @@ class HomePage extends StatelessWidget {
       final hasTabs = controller.role != StaffRole.station && view != null;
       // A phone on its side has no height to spare for a bar at the bottom.
       final low = MediaQuery.sizeOf(context).height < 480;
+      final sideMenu = controller.manager != null && SideMenu.fits(context);
+      final back = _back;
       // The back button of the phone returns to the list before leaving.
       return PopScope(
-        canPop: controller.openedTable == null,
+        canPop: back == null,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) controller.closeTableDetail();
+          if (!didPop) back?.call();
         },
         child: Scaffold(
           body: SafeArea(
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (hasTabs && low) ...[
+                if (sideMenu) ...[
+                  SideMenu(
+                    controller: controller,
+                    onShow: _show,
+                    onGo: (place) => _leaveForm(() {
+                      controller.manager!.go(place);
+                      controller.show(StaffView.manage);
+                    }),
+                  ),
+                  const VerticalDivider(width: 1),
+                ] else if (hasTabs && low) ...[
                   _sideNavigation(),
                   const VerticalDivider(width: 1),
                 ],
                 Expanded(
                   child: Column(
                     children: [
-                      _Header(controller: controller),
+                      _Header(
+                        controller: controller,
+                        entry: entry,
+                        showsName: !sideMenu,
+                      ),
                       if (view != null && !_Header.showsConnection(context))
                         _ConnectionBar(controller: controller),
-                      Expanded(child: _content(view)),
+                      Expanded(
+                        child: FocusTraversalGroup(child: _content(view)),
+                      ),
                       _NoticeArea(actions: controller.actions),
                     ],
                   ),
@@ -55,7 +99,9 @@ class HomePage extends StatelessWidget {
               ],
             ),
           ),
-          bottomNavigationBar: hasTabs && !low ? _navigation() : null,
+          bottomNavigationBar: hasTabs && !low && !sideMenu
+              ? _navigation()
+              : null,
         ),
       );
     },
@@ -71,6 +117,10 @@ class HomePage extends StatelessWidget {
           : TablePage(controller: controller),
     StaffView.kitchen => _station(Station.kitchen),
     StaffView.bar => _station(Station.bar),
+    StaffView.manage => ManagerView(
+      controller: controller,
+      manager: controller.manager!,
+    ),
   };
 
   Widget _station(Station station) =>
@@ -78,14 +128,18 @@ class HomePage extends StatelessWidget {
 
   Widget _navigation() => NavigationBar(
     selectedIndex: controller.views.indexOf(controller.view!),
-    onDestinationSelected: (index) => controller.show(controller.views[index]),
+    onDestinationSelected: (index) => _show(controller.views[index]),
     destinations: [
       for (final view in controller.views)
         FocusRing(
           child: NavigationDestination(
-            icon: _icon(view),
-            selectedIcon: _icon(view, selected: true),
-            label: _tabs[view]!.label,
+            icon: StaffViewIcon(view, openTasks: controller.openTasks),
+            selectedIcon: StaffViewIcon(
+              view,
+              openTasks: controller.openTasks,
+              selected: true,
+            ),
+            label: staffTabs[view]!.label,
           ),
         ),
     ],
@@ -93,69 +147,36 @@ class HomePage extends StatelessWidget {
 
   Widget _sideNavigation() => NavigationRail(
     selectedIndex: controller.views.indexOf(controller.view!),
-    onDestinationSelected: (index) => controller.show(controller.views[index]),
+    onDestinationSelected: (index) => _show(controller.views[index]),
     labelType: NavigationRailLabelType.all,
     scrollable: true,
     destinations: [
       for (final view in controller.views)
         NavigationRailDestination(
-          icon: _icon(view),
-          selectedIcon: _icon(view, selected: true),
-          label: Text(_tabs[view]!.label),
+          icon: StaffViewIcon(view, openTasks: controller.openTasks),
+          selectedIcon: StaffViewIcon(
+            view,
+            openTasks: controller.openTasks,
+            selected: true,
+          ),
+          label: Text(staffTabs[view]!.label),
         ),
     ],
   );
-
-  static const _tabs = {
-    StaffView.tasks: (
-      label: 'Avisos',
-      icon: Icons.notifications_none,
-      selected: Icons.notifications,
-    ),
-    StaffView.tables: (
-      label: 'Mesas',
-      icon: Icons.table_bar_outlined,
-      selected: Icons.table_bar,
-    ),
-    StaffView.kitchen: (
-      label: 'Cocina',
-      icon: Icons.soup_kitchen_outlined,
-      selected: Icons.soup_kitchen,
-    ),
-    StaffView.bar: (
-      label: 'Barra',
-      icon: Icons.local_bar_outlined,
-      selected: Icons.local_bar,
-    ),
-  };
-
-  Widget _icon(StaffView view, {bool selected = false}) {
-    final tab = _tabs[view]!;
-    final icon = Icon(selected ? tab.selected : tab.icon);
-    final open = controller.openTasks;
-    if (view != StaffView.tasks || open == 0) return icon;
-    return Builder(
-      builder: (context) => Badge(
-        backgroundColor: selected ? AppColors.accentSoft : AppColors.accent,
-        textColor: selected ? AppColors.ink : AppColors.paper,
-        // Beside the icon, not on top of it.
-        offset: const Offset(13, -5),
-        label: Text(
-          '$open',
-          textScaler: MediaQuery.textScalerOf(context)
-              .clamp(maxScaleFactor: 1.3),
-          semanticsLabel: '$open por aceptar',
-        ),
-        child: icon,
-      ),
-    );
-  }
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.controller});
+  const _Header({
+    required this.controller,
+    required this.entry,
+    required this.showsName,
+  });
 
   final StaffController controller;
+  final Entry entry;
+
+  /// Whether the name of the venue is nowhere else.
+  final bool showsName;
 
   /// With room for it, the connection goes here: what is below never moves.
   static bool showsConnection(BuildContext context) =>
@@ -163,49 +184,64 @@ class _Header extends StatelessWidget {
       800 * MediaQuery.textScalerOf(context).scale(1);
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: AppColors.paper,
-      border: showsConnection(context)
-          ? const Border(bottom: BorderSide(color: AppColors.line))
-          : null,
-    ),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: Row(
-        children: [
-          Expanded(
-            child: controller.role == StaffRole.station
-                ? _StationTitle(controller: controller)
-                : _ShiftSwitch(controller: controller),
-          ),
-          if (controller.view != null && showsConnection(context))
-            Expanded(
-              flex: 2,
-              child: Align(
-                alignment: Alignment.centerRight,
-                heightFactor: 1,
-                child: _ConnectionBar(controller: controller, inline: true),
-              ),
-            ),
-          IconButton(
-            onPressed: () => showDialog<void>(
-              context: context,
-              builder: (_) => AccountDialog(controller: controller),
-            ),
-            tooltip: 'Tu cuenta',
-            icon: const Icon(Icons.account_circle_outlined),
-          ),
-        ],
+  Widget build(BuildContext context) {
+    // With only one, there is nothing to mix up.
+    final several = (entry.session.account?.merchants.length ?? 0) > 1;
+    final merchantName = showsName && several
+        ? controller.staff.merchantName
+        : null;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.paper,
+        border: showsConnection(context)
+            ? const Border(bottom: BorderSide(color: AppColors.line))
+            : null,
       ),
-    ),
-  );
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: controller.role == StaffRole.station
+                  ? _StationTitle(
+                      controller: controller,
+                      merchantName: merchantName,
+                    )
+                  : _ShiftSwitch(
+                      controller: controller,
+                      merchantName: merchantName,
+                    ),
+            ),
+            if (controller.view != null && showsConnection(context))
+              Expanded(
+                flex: 2,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  heightFactor: 1,
+                  child: _ConnectionBar(controller: controller, inline: true),
+                ),
+              ),
+            IconButton(
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) =>
+                    AccountDialog(controller: controller, entry: entry),
+              ),
+              tooltip: 'Tu cuenta',
+              icon: const Icon(Icons.account_circle_outlined),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _ShiftSwitch extends StatelessWidget {
-  const _ShiftSwitch({required this.controller});
+  const _ShiftSwitch({required this.controller, this.merchantName});
 
   final StaffController controller;
+  final String? merchantName;
 
   Future<void> _toggle(BuildContext context) async {
     final onShift = controller.staff.onShift;
@@ -263,18 +299,30 @@ class _ShiftSwitch extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       Flexible(
-                        child: Text(
-                          busy
-                              ? 'Cambiando turno…'
-                              : onShift
-                              ? 'En turno'
-                              : 'Fuera de turno',
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(
-                                color: onShift || busy
-                                    ? AppColors.ink
-                                    : AppColors.waiting,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              busy
+                                  ? 'Cambiando turno…'
+                                  : onShift
+                                  ? 'En turno'
+                                  : 'Fuera de turno',
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(
+                                    color: onShift || busy
+                                        ? AppColors.ink
+                                        : AppColors.waiting,
+                                  ),
+                            ),
+                            if (merchantName case final name?)
+                              Text(
+                                name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall,
                               ),
+                          ],
                         ),
                       ),
                     ],
@@ -290,9 +338,10 @@ class _ShiftSwitch extends StatelessWidget {
 }
 
 class _StationTitle extends StatelessWidget {
-  const _StationTitle({required this.controller});
+  const _StationTitle({required this.controller, this.merchantName});
 
   final StaffController controller;
+  final String? merchantName;
 
   @override
   Widget build(BuildContext context) {
@@ -310,7 +359,15 @@ class _StationTitle extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 12,
         children: [
-          Heading(title, style: text.headlineSmall),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Heading(title, style: text.headlineSmall),
+              // Before choosing the station, it is the title.
+              if (merchantName case final name? when other != null)
+                Text(name, style: text.bodySmall),
+            ],
+          ),
           if (other != null)
             OutlinedButton.icon(
               onPressed: () => controller.show(other),

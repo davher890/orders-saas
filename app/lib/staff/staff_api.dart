@@ -1,29 +1,23 @@
-import 'dart:convert';
-
 import '../shared/api_client.dart';
 import '../shared/item_status.dart';
+import 'merchant_access.dart';
 import 'models.dart';
-import 'staff_session.dart';
 
 /// Staff endpoints of docs/api-personal.md. Every method throws
 /// [ApiUnavailable] or [ApiError], and nothing else. All can be repeated.
 class StaffApi {
-  StaffApi(this._client, this._session);
+  StaffApi(this._access);
 
-  final ApiClient _client;
-  final StaffSession _session;
+  final MerchantAccess _access;
 
-  Future<StaffMember> me() => _get('/me', StaffMember.fromJson);
+  Future<StaffMember> me() => _access.loadMember();
+
+  /// Stops being part of the staff.
+  Future<void> leave() => _post('/leave');
 
   /// Returns since when the shift runs and how many tasks were released.
   Future<({DateTime? since, int released})> setShift(bool onShift) async {
-    final json = await _session.send(
-      (token) => _client.put(
-        '/v1/staff/shift',
-        token: token,
-        body: jsonEncode({'on_shift': onShift}),
-      ),
-    );
+    final json = await _access.put('/v1/staff/shift', {'on_shift': onShift});
     return _parse(
       () => (
         since: json['on_shift_since'] == null
@@ -87,19 +81,12 @@ class StaffApi {
   }
 
   Future<T> _get<T>(String path, T Function(Json) parse) async {
-    final json = await _session.send(
-      (token) => _client.get('/v1/staff$path', token: token),
-    );
+    final json = await _access.get('/v1/staff$path');
     return _parse(() => parse(json));
   }
 
-  Future<Json> _post(String path, [Json? body]) => _session.send(
-    (token) => _client.post(
-      '/v1/staff$path',
-      token: token,
-      body: body == null ? null : jsonEncode(body),
-    ),
-  );
+  Future<Json> _post(String path, [Json? body]) =>
+      _access.post('/v1/staff$path', body);
 
   T _parse<T>(T Function() parse) {
     try {

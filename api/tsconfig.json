@@ -5,6 +5,8 @@
     "moduleResolution": "Bundler",
     "lib": ["ES2024"],
     "types": ["./worker-configuration.d.ts", "node"],
+    // For the scripts shared with the tests.
+    "allowJs": true,
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "skipLibCheck": true,

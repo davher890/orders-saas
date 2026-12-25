@@ -1,0 +1,137 @@
+import type { Context } from 'hono'
+import { z } from 'zod'
+import { merchantName } from '../account/validation'
+import { id, parse, parseBody, parseId, text } from '../validation'
+
+const areUnique = (values: unknown[]) => new Set(values).size === values.length
+const role = z.enum(['manager', 'waiter', 'station'])
+
+const merchantRequest = z.strictObject({ name: merchantName })
+const invitationRequest = z.strictObject({ role })
+const staffRequest = z.strictObject({ role, is_active: z.boolean() })
+
+const label = text(1, 40)
+const tablesRequest = z.strictObject({
+  labels: z
+    .array(label)
+    .min(1)
+    .max(100)
+    .transform((labels) => [...new Set(labels)]),
+})
+const tableRequest = z.strictObject({ label })
+const renewRequest = z.strictObject({ current_qr_token: id })
+
+const menuName = text(1, 80)
+const cents = z.int().min(0).max(100_000)
+const allergens = z
+  .array(
+    z.enum([
+      'gluten',
+      'crustaceans',
+      'eggs',
+      'fish',
+      'peanuts',
+      'soybeans',
+      'milk',
+      'nuts',
+      'celery',
+      'mustard',
+      'sesame',
+      'sulphites',
+      'lupin',
+      'molluscs',
+    ]),
+  )
+  .refine(areUnique)
+
+const optionGroup = z
+  .strictObject({
+    id,
+    name: menuName,
+    min_choices: z.int().min(0),
+    max_choices: z.int().min(1),
+    options: z
+      .array(z.strictObject({ id, name: menuName, price_delta_cents: cents, allergens }))
+      .max(30),
+  })
+  .refine((group) => group.min_choices <= group.max_choices)
+  .refine((group) => group.max_choices <= group.options.length)
+
+const productRequest = z.strictObject({
+  // Required, even if null: leaving it out must not look like a new product.
+  version: z.int().min(1).max(2_147_483_647).nullable(),
+  section_id: id,
+  name: menuName,
+  description: text(0, 500)
+    .nullable()
+    .transform((description) => description || null),
+  category: z.enum(['food', 'drink', 'other']),
+  station: z.enum(['kitchen', 'bar']),
+  price_cents: cents,
+  allergens,
+  option_groups: z
+    .array(optionGroup)
+    .max(10)
+    .refine((groups) => areUnique(groups.map((group) => group.id)))
+    .refine((groups) => areUnique(groups.flatMap((group) => group.options.map((o) => o.id)))),
+})
+export type ProductInput = z.output<typeof productRequest>
+
+const sectionRequest = z.strictObject({ name: menuName })
+const orderRequest = z.strictObject({ ids: z.array(id).max(500).refine(areUnique) })
+const availabilityRequest = z.strictObject({ is_available: z.boolean() })
+
+// Postgres has no year 0.
+const cursor = z.tuple([z.iso.datetime({ precision: 6 }).refine((at) => at > '0001'), id])
+const historyRequest = z.strictObject({
+  day: z.iso
+    .date()
+    .refine((day) => day > '0001')
+    .optional(),
+  cursor: z
+    .string()
+    .max(200)
+    .transform((value) => Buffer.from(value, 'base64url').toString().split('|'))
+    .pipe(cursor)
+    .optional(),
+})
+export type HistoryQuery = ReturnType<typeof parseHistory>
+
+export const parseMerchantName = async (c: Context) => (await parseBody(c, merchantRequest)).name
+export const parseRole = async (c: Context) => (await parseBody(c, invitationRequest)).role
+export const parseLabels = async (c: Context) => (await parseBody(c, tablesRequest)).labels
+export const parseTable = async (c: Context) => ({
+  id: parseId(c),
+  ...(await parseBody(c, tableRequest)),
+})
+export const parseRenewal = async (c: Context) => ({
+  id: parseId(c),
+  current: (await parseBody(c, renewRequest)).current_qr_token,
+})
+export const parseSection = async (c: Context) => ({
+  id: parseId(c),
+  ...(await parseBody(c, sectionRequest)),
+})
+export const parseSectionOrder = async (c: Context) => (await parseBody(c, orderRequest)).ids
+export const parseProductOrder = async (c: Context) => ({
+  sectionId: parseId(c),
+  ...(await parseBody(c, orderRequest)),
+})
+export const parseProduct = async (c: Context) => ({
+  id: parseId(c),
+  ...(await parseBody(c, productRequest)),
+})
+export const parseAvailability = async (c: Context) => ({
+  id: parseId(c),
+  isAvailable: (await parseBody(c, availabilityRequest)).is_available,
+})
+export const parseStaffChange = async (c: Context) => {
+  const id = parseId(c)
+  const { role, is_active } = await parseBody(c, staffRequest)
+  return { id, role, isActive: is_active }
+}
+
+export function parseHistory(c: Context) {
+  const { day = null, cursor } = parse(historyRequest, c.req.query())
+  return { day, cursor: cursor ? { closedAt: cursor[0], id: cursor[1] } : null }
+}

@@ -5,8 +5,8 @@ Contrato entre `api/` y la app del personal en `app/`. Las reglas comunes (JSON,
 ## Acceso
 
 - El personal entra con correo y contraseña a través de la API, que usa Supabase Auth. La app nunca llama a Supabase.
-- Todas las rutas salvo `login` y `refresh` llevan `Authorization: Bearer <access_token>`.
-- **Tener cuenta en Supabase no da acceso.** En cada petición se busca a la persona en `staff_members`, activa. De ahí salen su local y su rol; nunca de la petición.
+- Todas las rutas llevan `Authorization: Bearer <access_token>` y `X-Merchant-Id` con el local elegido.
+- **Tener cuenta en Supabase no da acceso.** En cada petición se comprueba que la persona es personal activo del local indicado. De ahí sale su rol, nunca de la petición.
 - La API valida la clave con Supabase y puede guardar el resultado hasta 60 segundos. Desactivar a alguien en `staff_members` surte efecto al momento.
 - Todas las respuestas llevan `Cache-Control: no-store`.
 - Un recurso de otro local responde igual que uno que no existe: `404`.
@@ -17,25 +17,7 @@ Contrato entre `api/` y la app del personal en `app/`. Las reglas comunes (JSON,
 | `waiter` | Turno, avisos, mesas, y ver y preparar la cola de barra |
 | `manager` | Todo lo anterior, y completar o liberar avisos de otros |
 
-### `POST /v1/staff/login`
-`{ "email", "password" }` → `200`:
-
-```json
-{
-  "access_token": "…", "refresh_token": "…", "expires_in": 3600,
-  "staff": StaffMember
-}
-```
-
-Errores: `401 invalid_credentials`, `403 not_staff` (cuenta válida sin acceso), `409 multiple_merchants`, `429 too_many_requests`, `503 try_again`.
-
-### `POST /v1/staff/refresh`
-`{ "refresh_token" }` → igual que `login`. `401 session_expired` obliga a entrar de nuevo. La clave de renovación cambia en cada uso: se renueva de una en una y se guarda la nueva antes de usarla. Si se pierde la respuesta, se puede repetir con la anterior.
-
-También puede responder `403 not_staff`, `409 multiple_merchants`, `429 too_many_requests` y `503 try_again`. Solo `session_expired` obliga a entrar de nuevo; con `429` y `503` se conservan las claves.
-
-### `POST /v1/staff/logout`
-`204`, también si se repite. Cierra solo esta sesión. No cambia el turno. Con la clave caducada responde `401 session_expired`: se renueva y se repite.
+Entrar, renovar la clave, salir, crear cuenta y elegir local están en [api-panel.md](api-panel.md).
 
 ### `GET /v1/staff/me`
 `200` con `StaffMember`:
@@ -71,7 +53,7 @@ Solo `waiter` y `manager`. Verlos no exige estar en turno; aceptarlos, sí.
 ```
 
 - `kind` es `confirm_session` o `deliver`. `station` es `null` en `confirm_session`.
-- `status` es `open` o `claimed`. `claimed_by` es `{ "id", "name", "me": boolean }` o `null`.
+- `status` es `open` o `claimed`. `claimed_by` es `{ "id", "name", "me": boolean }` o `null`. `name` es `null` si se borró la cuenta.
 - `items` son los artículos por confirmar o por llevar. `first_order_of_new_phone` significa lo mismo que en el detalle de la mesa; en `confirm_session` siempre es `false`.
 - Del más antiguo al más reciente. La antigüedad se calcula con `server_time`, no con el reloj del móvil.
 
@@ -177,8 +159,7 @@ Solo mesas `pending`. Cierra la sesión y cancela sus artículos. `200` con `{ "
 |---|---|
 | `400 invalid_request` | Datos mal formados |
 | `401 session_expired` | Falta la clave, no es válida o ha caducado: la app la renueva una vez y repite |
-| `403 not_staff` | La cuenta no figura como personal activo |
-| `409 multiple_merchants` | La cuenta es personal de varios locales; todavía no se admite |
+| `403 not_staff` | La cuenta no es personal activo de ese local |
 | `403 forbidden` | El rol no permite esa acción |
 | `503 try_again` | Fallo temporal de la base de datos o de Supabase; se puede reintentar |
 

@@ -16,3 +16,28 @@ String formatTime(DateTime time) {
   String two(int value) => value.toString().padLeft(2, '0');
   return '${two(local.hour)}:${two(local.minute)}';
 }
+
+/// The cents of a price as people type it in Spain: `2`, `2,5`, `1.234,50 €`. A
+/// point with one or two digits after it (`2.50`) cannot be thousands, and some
+/// numeric keyboards have no comma. Null if it is not a price.
+int? parseEuros(String text) {
+  final clean = text.replaceAll(RegExp(r'[\s\u00A0€]'), '');
+  final match =
+      RegExp(r'^(\d+|[1-9]\d{0,2}(?:\.\d{3})+)(?:,(\d{1,2}))?$')
+          .firstMatch(clean) ??
+      RegExp(r'^(\d+)\.(\d{1,2})$').firstMatch(clean);
+  if (match == null) return null;
+  final units = match[1]!.replaceAll('.', '');
+  // Beyond any price, and before a browser loses digits.
+  if (units.length > 9) return null;
+  return int.parse(units) * 100 + int.parse((match[2] ?? '').padRight(2, '0'));
+}
+
+/// How many options of a group can be chosen, in plain words.
+String choiceRule(int min, int max) => switch ((min, max)) {
+  (0, 1) => 'Opcional. Puedes elegir una.',
+  (0, final max) => 'Opcional. Puedes elegir hasta $max.',
+  (1, 1) => 'Obligatorio. Elige una.',
+  (final min, final max) when min == max => 'Obligatorio. Elige $min.',
+  (final min, final max) => 'Obligatorio. Elige entre $min y $max.',
+};

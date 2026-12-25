@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:orders_app/shared/api_client.dart';
+import 'package:orders_app/staff/merchant_access.dart';
 import 'package:orders_app/staff/staff_api.dart';
 import 'package:orders_app/staff/staff_session.dart';
 import 'package:orders_app/staff/ui/staff_app.dart';
@@ -13,13 +14,35 @@ void main() {
   late Harness harness;
   late FakeServer server;
   late StaffApi api;
+  var lost = 0;
+
+  MerchantAccess accessOf(StaffSession session) => MerchantAccess(
+    merchant: session.account!.merchants.single,
+    session: session,
+    client: harness.client,
+    store: harness.store,
+    onLost: () => lost++,
+  );
 
   setUp(() async {
+    lost = 0;
     harness = Harness()..signedInAs('waiter');
     server = harness.server;
-    api = StaffApi(harness.client, harness.session);
     await harness.session.restore();
+    api = StaffApi(accessOf(harness.session));
   });
+
+  test(
+    'each request says its venue, and those of the account do not',
+    () async {
+      await api.me();
+      await api.tasks();
+      await harness.session.loadAccount();
+      expect(server.venues('GET /me'), ['m1']);
+      expect(server.venues('GET /tasks'), ['m1']);
+      expect(server.venues('GET /account'), [null]);
+    },
+  );
 
   /// Only the renewed key is valid.
   void expireAccess() {
@@ -75,7 +98,7 @@ void main() {
     ]) {
       server.reply('POST /refresh', lost);
       await expectLater(api.me(), throwsA(isA<ApiUnavailable>()));
-      expect(harness.session.staff, isNotNull);
+      expect(harness.session.account, isNotNull);
     }
     await api.me();
     expect(server.bodies('POST /refresh'), [
@@ -87,8 +110,8 @@ void main() {
     server.reply('GET /me', () => apiError(401, 'session_expired'));
     server.reply('POST /refresh', () => apiError(401, 'session_expired'));
     await expectLater(api.me(), throwsA(isA<ApiError>()));
-    expect(harness.session.staff, isNull);
-    expect(harness.session.signOutReason, SignOutReason.expired);
+    expect(harness.session.account, isNull);
+    expect(harness.session.expired, isTrue);
     expect(harness.store.values[StaffSession.storageKey], isEmpty);
   });
 
@@ -96,36 +119,32 @@ void main() {
     server.always['GET /me'] = () => apiError(401, 'session_expired');
     await expectLater(api.me(), throwsA(isA<ApiUnavailable>()));
     expect(server.count('GET /me'), 2);
-    expect(harness.session.staff, isNotNull);
+    expect(harness.session.account, isNotNull);
   });
 
   test('uses the key that another tab has renewed', () async {
     expireAccess();
     final other = StaffSession(client: harness.client, store: harness.store);
     await other.restore();
-    await StaffApi(harness.client, other).me();
+    await StaffApi(accessOf(other)).me();
     await api.me();
     expect(server.count('POST /refresh'), 1);
   });
 
-  for (final (status, code, reason) in [
-    (403, 'not_staff', SignOutReason.noAccess),
-    (409, 'multiple_merchants', SignOutReason.severalMerchants),
-  ]) {
-    test('$code signs out, on any request and on the renewal', () async {
-      server.reply('GET /me', () => apiError(status, code));
-      await expectLater(api.me(), throwsA(isA<ApiError>()));
-      expect(harness.session.signOutReason, reason);
+  test('without access to the venue, the account stays', () async {
+    server.reply('GET /me', () => apiError(403, 'not_staff'));
+    await expectLater(api.me(), throwsA(isA<ApiError>()));
+    expect(lost, 1);
+    expect(harness.session.account, isNotNull);
+  });
 
-      harness.signedInAs('waiter');
-      await harness.session.restore();
-      server.reply('GET /me', () => apiError(401, 'session_expired'));
-      server.reply('POST /refresh', () => apiError(status, code));
-      await expectLater(api.me(), throwsA(isA<ApiError>()));
-      expect(harness.session.staff, isNull);
-      expect(harness.session.signOutReason, reason);
-    });
-  }
+  test('a tab does not take the session of another person', () async {
+    expireAccess();
+    final other = StaffSession(client: harness.client, store: harness.store);
+    await other.signIn('otra@bar.test', 'x');
+    await api.me();
+    expect(server.count('POST /refresh'), 1);
+  });
 
   test('signing out with an expired key renews it first', () async {
     server.reply('POST /logout', () => apiError(401, 'session_expired'));
@@ -144,7 +163,7 @@ void main() {
     await harness.session.signOut();
     answer.complete(json(sessionJson()));
     await request;
-    expect(harness.session.staff, isNull);
+    expect(harness.session.account, isNull);
     expect(harness.store.values[StaffSession.storageKey], isEmpty);
   });
 
@@ -153,7 +172,7 @@ void main() {
     expireAccess();
     await api.me();
     await api.tasks();
-    expect(harness.session.staff!.name, 'Ana');
+    expect(harness.session.account!.name, 'Ana');
     expect(server.count('POST /refresh'), 1);
   });
 
@@ -176,11 +195,6 @@ void main() {
       (
         () => apiError(401, 'invalid_credentials'),
         'Correo o contraseña incorrectos',
-      ),
-      (() => apiError(403, 'not_staff'), 'Tu cuenta no tiene acceso'),
-      (
-        () => apiError(409, 'multiple_merchants'),
-        'Tu cuenta está en varios locales',
       ),
       (() => apiError(429, 'too_many_requests'), 'Demasiados intentos'),
       (() => apiError(503, 'try_again'), 'El servidor no responde'),

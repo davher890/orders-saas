@@ -3,8 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "dev": "node ../scripts/dev-api-supabase.mjs",
+    "dev:local": "node ../scripts/dev-api-local.mjs",
+    "build:web": "../scripts/build-web.sh",
+    "deploy": "npm run build:web && wrangler deploy --env production",
     "types": "wrangler types",
     "typecheck": "wrangler types && tsc --noEmit",
     "test": "vitest run"

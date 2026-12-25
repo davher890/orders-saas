@@ -1,32 +1,160 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { TokenCache } from '../src/staff/token-cache'
-import { email, staffId, useStaffApi, userId } from './staff-support'
+import { TokenCache } from '../src/auth/token-cache'
+import { answer, email, refusal, staffId, useStaffApi, userId } from './staff-support'
 import { merchantId } from './support'
 
-const { call, query, supabase, env } = useStaffApi()
+const { call, query, supabase, env, newPerson } = useStaffApi()
 
 const login = (address = email('waiter'), password = supabase.password) =>
-  call('POST', '/v1/staff/login', undefined, { email: address, password })
+  call('POST', '/v1/auth/login', undefined, { email: address, password })
 const refresh = (token: string) =>
-  call('POST', '/v1/staff/refresh', undefined, { refresh_token: token })
-const logout = (token: string) => call('POST', '/v1/staff/logout', token)
-const me = (token?: string) => call('GET', '/v1/staff/me', token)
-const answer = ({ status, body }: { status: number; body: any }) => [status, body]
-const EXPIRED = [401, { error: 'session_expired' }]
-const NOT_STAFF = [403, { error: 'not_staff' }]
-const TRY_AGAIN = [503, { error: 'try_again' }]
+  call('POST', '/v1/auth/refresh', undefined, { refresh_token: token })
+const logout = (token: string) => call('POST', '/v1/auth/logout', token)
+const me = (token?: string) => call('GET', '/v1/staff/me', token, undefined, merchantId(1))
+const EXPIRED = refusal(401, 'session_expired')
+const NOT_STAFF = refusal(403, 'not_staff')
+const TRY_AGAIN = refusal(503, 'try_again')
+const gaviota = (role: string) => ({
+  id: merchantId(1),
+  name: 'Bar La Gaviota Inventada',
+  role,
+})
+const luna = (role: string) => ({ id: merchantId(2), name: 'Cafetería Luna Ficticia', role })
+/** Nothing listens there. */
+const NO_DATABASE = { connectionString: 'postgresql://nobody:unused@127.0.0.1:1/none' }
 
 let log: ReturnType<typeof vi.spyOn>
 beforeEach(() => {
   log = vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 afterEach(() => {
+  delete env.HYPERDRIVE
   vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
+describe('sign-up', () => {
+  const person = { email: 'ana@example.com', name: 'Ana 🌊', password: 'a long password' }
+  const signUp = (change: object = {}) =>
+    call('POST', '/v1/auth/sign-up', undefined, { ...person, ...change })
+  const names = async () =>
+    (await query(`select display_name from orders.accounts where user_id::text not like '9000%'`)).map(
+      (row) => row.display_name,
+    )
+  beforeEach(async () => {
+    supabase.users.delete(person.email)
+    await query(`delete from auth.users where id::text not like '9000%'`)
+  })
+
+  it('creates the account with its name and signs in', async () => {
+    const res = await signUp({ email: ` ${person.email} `, name: '  Ana 🌊 ' })
+    expect(answer(res)).toEqual([
+      200,
+      {
+        access_token: expect.any(String),
+        refresh_token: expect.any(String),
+        expires_in: 3600,
+        account: { name: 'Ana 🌊', merchants: [] },
+      },
+    ])
+    expect(res.headers.get('Cache-Control')).toBe('no-store')
+    expect(answer(await call('GET', '/v1/account', res.body.access_token))).toEqual([
+      200,
+      res.body.account,
+    ])
+    expect((await login(person.email, person.password)).body.account).toEqual(res.body.account)
+    expect(log).not.toHaveBeenCalled()
+  })
+
+  it('does not give the name to Supabase', async () => {
+    await signUp()
+    expect(supabase.signUps).toEqual([{ email: person.email, password: person.password }])
+  })
+
+  it.each([true, false])('refuses an email that has an account (autoconfirm: %s)', async (on) => {
+    supabase.autoconfirm = on
+    const sessions = supabase.openSessions
+    expect(answer(await signUp({ email: email('waiter') }))).toEqual(refusal(409, 'email_taken'))
+    expect(await names()).toEqual([])
+    expect(supabase.openSessions).toBe(sessions)
+  })
+
+  it('cannot work while the project verifies emails, and says so in the log', async () => {
+    supabase.autoconfirm = false
+    expect(answer(await signUp())).toEqual(TRY_AGAIN)
+    expect(await names()).toEqual([])
+    const logged = JSON.stringify(log.mock.calls)
+    expect(logged).toContain('email verification')
+    expect(logged).not.toContain('ana@')
+  })
+
+  it('passes on what Supabase thinks of the email and the password', async () => {
+    expect(answer(await signUp({ password: '12345678' }))).toEqual(refusal(400, 'weak_password'))
+    expect(answer(await signUp({ email: 'ana' }))).toEqual(refusal(400, 'invalid_request'))
+    supabase.outage = { status: 400, body: { code: 400, error_code: 'email_address_invalid' } }
+    expect(answer(await signUp())).toEqual(refusal(400, 'invalid_request'))
+    for (const error_code of ['over_request_rate_limit', 'over_email_send_rate_limit']) {
+      supabase.outage = { status: 429, body: { code: 429, error_code } }
+      expect(answer(await signUp())).toEqual(refusal(429, 'too_many_requests'))
+    }
+    expect(log).not.toHaveBeenCalled()
+  })
+
+  it('refuses a password of 72 characters that takes more bytes than Supabase admits', async () => {
+    expect(answer(await signUp({ password: 'ñ'.repeat(72) }))).toEqual(refusal(400, 'weak_password'))
+    expect(supabase.calls).toEqual([])
+    expect((await signUp({ password: 'ñ'.repeat(36) })).status).toBe(200)
+  })
+
+  it.each([
+    ['is down', { status: 502, body: '<html>' }],
+    ['hangs up', 'hang up' as const],
+    ['has sign-up disabled', { status: 422, body: { code: 422, error_code: 'signup_disabled' } }],
+    ['returns something else', { status: 200, body: { hello: 'world' } }],
+  ])('returns 503 when Supabase %s', async (_name, outage) => {
+    supabase.outage = outage
+    expect(answer(await signUp())).toEqual(TRY_AGAIN)
+    expect(log).toHaveBeenCalled()
+  })
+
+  it('still signs in if the name cannot be saved, and the app can send it again', async () => {
+    env.HYPERDRIVE = NO_DATABASE as Env['HYPERDRIVE']
+    const res = await signUp()
+    expect([res.status, res.body.account]).toEqual([200, { name: null, merchants: [] }])
+    delete env.HYPERDRIVE
+    const token = res.body.access_token
+    expect((await call('GET', '/v1/account', token)).body.name).toBeNull()
+    const saved = await call('PUT', '/v1/account', token, { name: person.name })
+    expect(answer(saved)).toEqual([200, { name: person.name, merchants: [] }])
+    for (const secret of ['ana@', 'Ana', person.password, token]) {
+      expect(JSON.stringify(log.mock.calls)).not.toContain(secret)
+    }
+  })
+
+  it.each([
+    undefined,
+    {},
+    { email: undefined },
+    { email: ' ' },
+    { name: undefined },
+    { name: '   ' },
+    { name: 'a'.repeat(61) },
+    { name: 'a\0' },
+    { name: '\ud83e' },
+    { password: '1234567' },
+    { password: 'a'.repeat(73) },
+    { password: undefined },
+    { role: 'manager' },
+  ])('rejects malformed data without asking Supabase: %#', async (change) => {
+    const body = change && Object.keys(change).length > 0 ? { ...person, ...change } : change
+    const res = await call('POST', '/v1/auth/sign-up', undefined, body)
+    expect(answer(res)).toEqual(refusal(400, 'invalid_request'))
+    expect(supabase.calls).toEqual([])
+  })
+})
+
 describe('login', () => {
-  it('returns the tokens and the staff member, never to be stored', async () => {
+  it('returns the tokens and the account, never to be stored', async () => {
     const res = await login(`  ${email('waiter')} `)
     expect(res.status).toBe(200)
     expect(res.headers.get('Cache-Control')).toBe('no-store')
@@ -34,15 +162,32 @@ describe('login', () => {
       access_token: expect.any(String),
       refresh_token: expect.any(String),
       expires_in: 3600,
-      staff: {
-        id: staffId('waiter'),
-        name: 'Camarera de prueba',
-        role: 'waiter',
-        merchant_name: 'Bar La Gaviota Inventada',
-        on_shift_since: expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/),
-      },
+      account: { name: 'Camarera de prueba', merchants: [gaviota('waiter')] },
     })
-    expect((await me(res.body.access_token)).body).toEqual(res.body.staff)
+  })
+
+  it('lists every merchant where the person is active, with the role in each', async () => {
+    expect((await login(email('waiter2'))).body.account).toEqual({
+      name: 'Camarero de prueba',
+      merchants: [gaviota('waiter'), luna('manager')],
+    })
+    await query('update orders.staff_members set is_active = false where merchant_id = $1', [
+      merchantId(1),
+    ])
+    expect((await login(email('waiter2'))).body.account.merchants).toEqual([luna('manager')])
+  })
+
+  it('accepts an account of the other application, still without a name', async () => {
+    const { id } = await newPerson(null)
+    supabase.users.set('customer@example.com', { id })
+    expect((await login('customer@example.com')).body.account).toEqual({ name: null, merchants: [] })
+  })
+
+  it('leaves no session open if it cannot answer', async () => {
+    const before = supabase.openSessions
+    env.HYPERDRIVE = NO_DATABASE as Env['HYPERDRIVE']
+    expect(answer(await login())).toEqual(TRY_AGAIN)
+    await expect.poll(() => supabase.openSessions).toBe(before)
   })
 
   it('gives the same answer to a wrong password, an unknown email and a banned user', async () => {
@@ -58,37 +203,6 @@ describe('login', () => {
     expect(log).not.toHaveBeenCalled()
   })
 
-  it('rejects a valid account that is not active staff, and leaves no session open', async () => {
-    supabase.users.set('customer@example.com', { id: '90000000-0000-4000-8000-0000000000ff' })
-    await query('update orders.staff_members set is_active = false where id = $1', [
-      staffId('manager'),
-    ])
-    const before = supabase.openSessions
-    expect(answer(await login('customer@example.com'))).toEqual(NOT_STAFF)
-    expect(answer(await login(email('manager')))).toEqual(NOT_STAFF)
-    await expect.poll(() => supabase.openSessions).toBe(before)
-  })
-
-  it('refuses to guess the merchant of somebody who works at two', async () => {
-    await query(
-      `insert into orders.staff_members (merchant_id, user_id, display_name, role)
-       values ($1, $2, 'Test', 'manager')`,
-      [merchantId(2), userId('waiter')],
-    )
-    try {
-      const twice = [409, { error: 'multiple_merchants' }]
-      expect(answer(await login())).toEqual(twice)
-      const { access_token } = supabase.openSession(userId('waiter'))
-      expect(answer(await me(access_token))).toEqual(twice)
-      await query('update orders.staff_members set is_active = false where id = $1', [
-        staffId('waiter'),
-      ])
-      expect((await me(access_token)).body.merchant_name).toBe('Cafetería Luna Ficticia')
-    } finally {
-      await query(`delete from orders.staff_members where display_name = 'Test'`)
-    }
-  })
-
   it.each([
     undefined,
     '{"password": "hunter2',
@@ -100,14 +214,14 @@ describe('login', () => {
     { email: 'a@example.com', password: 'x', role: 'manager' },
     { email: 'a@example.com', password: 'x'.repeat(65 * 1024) },
   ])('rejects malformed data without asking Supabase: %#', async (body) => {
-    const res = await call('POST', '/v1/staff/login', undefined, body)
+    const res = await call('POST', '/v1/auth/login', undefined, body)
     expect(answer(res)).toEqual([400, { error: 'invalid_request' }])
     expect(supabase.calls).toEqual([])
   })
 })
 
 describe('refresh', () => {
-  it('returns new tokens and the staff member', async () => {
+  it('returns new tokens and the account', async () => {
     const first = (await login()).body
     const res = await refresh(first.refresh_token)
     expect(res.status).toBe(200)
@@ -133,14 +247,19 @@ describe('refresh', () => {
     expect(answer(await refresh(third.refresh_token))).toEqual(EXPIRED)
   })
 
-  it('rejects unknown tokens, malformed requests and people who no longer work here', async () => {
+  it('rejects unknown tokens and malformed requests', async () => {
     expect(answer(await refresh('abcdefabcdef'))).toEqual(EXPIRED)
     expect(answer(await refresh('x'))).toEqual(EXPIRED)
-    expect((await call('POST', '/v1/staff/refresh', undefined, {})).status).toBe(400)
+    expect((await call('POST', '/v1/auth/refresh', undefined, {})).status).toBe(400)
+  })
 
+  it('works for somebody who no longer belongs to any merchant', async () => {
     const { refresh_token } = (await login()).body
     await query('update orders.staff_members set is_active = false')
-    expect(answer(await refresh(refresh_token))).toEqual(NOT_STAFF)
+    expect((await refresh(refresh_token)).body.account).toEqual({
+      name: 'Camarera de prueba',
+      merchants: [],
+    })
   })
 })
 
@@ -167,7 +286,7 @@ describe('logout', () => {
     expect(answer(await logout(supabase.openSession(userId('waiter'), -1).access_token))).toEqual(
       EXPIRED,
     )
-    expect(answer(await call('POST', '/v1/staff/logout'))).toEqual(EXPIRED)
+    expect(answer(await call('POST', '/v1/auth/logout'))).toEqual(EXPIRED)
   })
 })
 
@@ -273,7 +392,7 @@ describe('Supabase failures', () => {
     const logged = JSON.stringify(log.mock.calls)
     expect(log.mock.calls.length).toBeGreaterThanOrEqual(8)
     for (const secret of [
-      'waiter@',
+      email('waiter'),
       'my password',
       access_token,
       refresh_token,

@@ -306,9 +306,8 @@ describe('tokens', () => {
 
   it('returns 410 to the token of a table of another merchant', async () => {
     await query(
-      `insert into orders.staff_members (merchant_id, user_id, display_name, role, on_shift_since)
-       select $1, user_id, 'Test', 'manager', now() from orders.staff_members
-       on conflict (merchant_id, user_id) do nothing`,
+      `update orders.staff_members set on_shift_since = now()
+       where merchant_id = $1 and role = 'manager'`,
       [merchantId(2)],
     )
     const token = newToken()
@@ -317,6 +316,5 @@ describe('tokens', () => {
     expect([res.status, res.body]).toEqual([410, { error: 'session_closed' }])
     // The transaction had already created the session and its alert: all rolled back.
     expect([await count('table_sessions'), await count('service_tasks')]).toEqual([1, 1])
-    await query('delete from orders.staff_members where merchant_id = $1', [merchantId(2)])
   })
 })

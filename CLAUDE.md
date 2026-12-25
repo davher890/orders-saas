@@ -4,12 +4,12 @@ Diseño completo: [docs/diseno.md](docs/diseno.md). Aprobado el 23 de diciembre 
 
 ## Estructura
 - `api/`: TypeScript y Hono en Cloudflare Workers. Es lo único que se conecta a Supabase.
-- `app/`: Flutter para web, Android e iOS. `lib/main.dart` es el personal y `lib/main_customer.dart`, el cliente. Ninguno importa código del otro; lo común va en `lib/shared/`.
+- `app/`: Flutter. Una sola web para todos: `/t/{qr_token}` es el cliente y `/`, el personal. En Android e iOS solo está la app del personal. `lib/customer/` y `lib/staff/` no se importan entre sí; lo común va en `lib/shared/`. El cliente no debe descargar el código del personal.
 - `supabase/migrations/`: base de datos, schema `orders`.
 
 ## Comandos
 - `api/`: `npm run dev`, `npm run typecheck`, `npm test`.
-- `app/`: `flutter analyze`, `flutter test`, `flutter run -d chrome --web-port 8080 -t lib/main_customer.dart`.
+- `app/`: `flutter analyze`, `flutter test`, `flutter run -d chrome --web-port 8080`.
 
 ## Decisiones que no se deben romper
 - El primer pedido de una mesa lo confirma un camarero. Hasta entonces, cocina y barra no lo ven.
@@ -20,7 +20,7 @@ Diseño completo: [docs/diseno.md](docs/diseno.md). Aprobado el 23 de diciembre 
 - Todo pedido lleva un `client_request_id` generado en el móvil. Reintentar nunca duplica.
 - El servidor recalcula precios y disponibilidad. Nunca se fía del cliente.
 - El front solo habla con la API, nunca con Supabase. RLS sigue activado y sin políticas.
-- La API toma `merchant_id` de la sesión, nunca de la petición, y filtra por él en cada consulta.
+- La app indica el local en cada petición. La API comprueba siempre que esa persona trabaja en él, toma de ahí el rol y filtra por ese `merchant_id` en cada consulta. En la web del cliente, el local sale del QR o de la sesión.
 - Fuera del piloto: pago online, TPV, tickets fiscales, impresoras, zonas y menú del día.
 
 ## Convenciones

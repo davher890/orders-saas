@@ -162,6 +162,26 @@ void main() {
     expect(enabled(tester, 'Enviar pedido'), isTrue);
   });
 
+  testWidgets('food and drinks are shown apart, also from the same section', (
+    tester,
+  ) async {
+    server.menu = () => json(menuJson(drinks: {'spritzer', 'water'}));
+    await open(tester);
+    expect(find.text('Agua mineral'), findsOneWidget);
+    expect(find.text('Café'), findsNothing);
+    expect(find.text('Bocadillo de tortilla'), findsNothing);
+
+    await tester.tap(button('Comida'));
+    await tester.pumpAndSettle();
+    expect(find.text('Agua mineral'), findsNothing);
+    expect(find.text('Café'), findsOneWidget);
+    expect(find.text('Bocadillo de tortilla'), findsOneWidget);
+    expect(
+      tester.getSemantics(button('Comida')),
+      isSemantics(isSelected: true, isButton: true),
+    );
+  });
+
   testWidgets('the index marks the current section and keeps it in sight', (
     tester,
   ) async {

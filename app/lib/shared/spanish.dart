@@ -4,14 +4,19 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 const spanishDelegates = <LocalizationsDelegate<Object>>[
-  _SpanishDelegate(),
+  SpanishDelegate(),
   _CupertinoDelegate(),
 ];
 
+/// With the texts of [material] instead of the few that every app needs.
+List<LocalizationsDelegate<Object>> spanishDelegatesWith(
+  MaterialLocalizations material,
+) => [SpanishDelegate(material), const _CupertinoDelegate()];
+
 /// The few framework texts the apps can show. The complete translations of
 /// material_ui bring every language and make the download bigger.
-class _SpanishLocalizations extends DefaultMaterialLocalizations {
-  const _SpanishLocalizations();
+class SpanishLocalizations extends DefaultMaterialLocalizations {
+  const SpanishLocalizations();
 
   @override
   String get backButtonTooltip => 'Volver';
@@ -35,18 +40,20 @@ class _SpanishLocalizations extends DefaultMaterialLocalizations {
       'Quedan $remaining caracteres';
 }
 
-class _SpanishDelegate extends LocalizationsDelegate<MaterialLocalizations> {
-  const _SpanishDelegate();
+class SpanishDelegate extends LocalizationsDelegate<MaterialLocalizations> {
+  const SpanishDelegate([this._texts = const SpanishLocalizations()]);
+
+  final MaterialLocalizations _texts;
 
   @override
   bool isSupported(Locale locale) => locale.languageCode == 'es';
 
   @override
   Future<MaterialLocalizations> load(Locale locale) =>
-      SynchronousFuture(const _SpanishLocalizations());
+      SynchronousFuture(_texts);
 
   @override
-  bool shouldReload(_SpanishDelegate old) => false;
+  bool shouldReload(SpanishDelegate old) => false;
 }
 
 /// The apps use no Cupertino widgets, but the framework asks for their texts in
