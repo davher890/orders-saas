@@ -11,6 +11,7 @@ import {
   tableSessions,
 } from '../db/schema'
 import { ApiError } from '../errors'
+import { withdrawBill } from './bill'
 import { priceCart, type MenuChange } from './cart'
 import { findProducts, isAcceptingOrders } from './menu'
 import type { OrderRequest } from './validation'
@@ -61,6 +62,7 @@ export function createOrder(
     if (!order) throw new ApiError(409, 'request_conflict')
 
     await insertItems(tx, table, order.id, items)
+    await withdrawBill(tx, table.merchantId, sessionId)
     return { orderId: order.id, created: true }
   })
 }

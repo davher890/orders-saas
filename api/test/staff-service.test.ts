@@ -103,6 +103,8 @@ describe('tasks', () => {
             table_label: 'Terraza 1',
             created_at: ISO,
             claimed_by: null,
+            payment_method: null,
+            total_cents: null,
             items: [
               item(pending.itemIds[0], 'Pimientos de Padrón'),
               item(pending.itemIds[1], 'Agua mineral 50 cl'),
@@ -117,6 +119,8 @@ describe('tasks', () => {
             table_label: 'Terraza 2',
             created_at: ISO,
             claimed_by: null,
+            payment_method: null,
+            total_cents: null,
             items: [
               item(itemIds[0], 'Caña de cerveza'),
             ],
@@ -352,6 +356,7 @@ describe('tables', () => {
       expect(res.body.tables[2].session).toEqual({
         id: sessionId,
         status: 'open',
+        payment_method: null,
         created_at: ISO,
         opened_at: ISO,
         last_order_at: ISO,
@@ -390,6 +395,7 @@ describe('tables', () => {
         session: {
           id: sessionId,
           status: 'open',
+          payment_method: null,
           table_label: 'Terraza 1',
           created_at: ISO,
           opened_at: ISO,

@@ -2,10 +2,11 @@ import { Hono } from 'hono'
 import { withDb } from '../db/client'
 import { ApiError } from '../errors'
 import { limitBody } from '../validation'
+import { requestBill } from './bill'
 import { readMenu } from './menu'
 import { createOrder, joinSession } from './orders'
 import { readSessionView } from './session-view'
-import { parseOrderRequest, parseQrToken, parseTokenHash } from './validation'
+import { parseBillRequest, parseOrderRequest, parseQrToken, parseTokenHash } from './validation'
 
 /** Routes for the customer's phone. The contract is docs/api.md. */
 export const customerRoutes = new Hono<{ Bindings: Env }>()
@@ -42,4 +43,13 @@ customerRoutes.get('/session', async (c) => {
   const view = await withDb(c, (db) => readSessionView(db, tokenHash))
   if (view.session.status === 'closed') throw new ApiError(410, 'session_closed')
   return c.json(view)
+})
+
+customerRoutes.post('/session/bill', limitBody, async (c) => {
+  const tokenHash = await parseTokenHash(c)
+  const { payment_method } = await parseBillRequest(c)
+  return withDb(c, async (db) => {
+    await requestBill(db, tokenHash, payment_method)
+    return c.json(await readSessionView(db, tokenHash))
+  })
 })

@@ -4,14 +4,15 @@ El cliente escanea el QR de su mesa, ve la carta en el navegador, pide y sigue e
 
 ## Estado
 
-En desarrollo, en la fase 1 del [diseño](docs/diseno.md). No hay nada desplegado; está preparado para [Cloudflare](#desplegar-en-cloudflare).
+En desarrollo, en la fase 1 del [diseño](docs/diseno.md). Desplegado para pruebas en [Cloudflare](#desplegar-en-cloudflare) desde el 25 de diciembre de 2026.
 
 **Funciona, en local**
 - Carta de la mesa con opciones, alérgenos y agotados.
 - Carrito y envío del pedido. Con mala cobertura se reintenta solo, sin duplicarlo.
 - Pedido común de la mesa, con el estado de cada artículo, desde varios móviles.
+- Pedir la cuenta desde el móvil, con tarjeta o en efectivo. Cobra el camarero.
 - App del personal, con correo y contraseña:
-  - Camarero: turno, avisos, confirmar o rechazar mesas, preparar bebidas, servir y cerrar.
+  - Camarero: turno, avisos, confirmar o rechazar mesas, preparar bebidas, servir, cobrar y cerrar.
   - Cocina y barra: cola de pedidos, «Empezar» y «Listo».
   - Encargado: todo lo anterior, y terminar o liberar avisos de otras personas.
 - Panel del local, para el encargado:
@@ -24,11 +25,10 @@ En desarrollo, en la fase 1 del [diseño](docs/diseno.md). No hay nada desplegad
 **Todavía no**
 - Notificaciones: la app del personal consulta cada 5 segundos y solo avisa si está abierta.
 - Recuperar la contraseña y verificar el correo.
-- Límites de uso, cancelar artículos sueltos, petición de cuenta e inglés en la web.
+- Límites de uso, cancelar artículos sueltos, resumen de la cuenta para el TPV e inglés en la web.
 
 **Sin comprobar:**
 - La app en un móvil real, y la versión de iOS, que no se ha compilado. En Android solo se ha compilado.
-- El despliegue en Cloudflare: la versión publicable solo se ha probado en local.
 - Escanear un QR impreso en papel.
 
 **Aviso:** la primera carga de la web del cliente tarda unos 15,5 s a 1,6 Mbit/s, y el objetivo es menos de 5 s. Se medirá en una terraza real antes del piloto.
@@ -161,7 +161,7 @@ flutter test
 
 ## Desplegar en Cloudflare
 
-Un solo Worker, `orders-api`, publica la web y la API en la misma dirección: `/v1/...` es la API y el resto, la web. Es el entorno `production` de [`api/wrangler.jsonc`](api/wrangler.jsonc). Todavía no se ha desplegado nunca.
+Un solo Worker, `orders-api`, publica la web y la API en la misma dirección: `/v1/...` es la API y el resto, la web. Es el entorno `production` de [`api/wrangler.jsonc`](api/wrangler.jsonc).
 
 **Una sola vez, antes del primer despliegue**
 

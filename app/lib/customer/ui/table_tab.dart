@@ -24,7 +24,7 @@ class TableTab extends StatelessWidget {
             Heading.page(controller.menu!.tableLabel),
             const SizedBox(height: 14),
             if (controller.joined)
-              ..._order(controller.view, text)
+              ..._order(context, controller.view, text)
             else
               ..._notJoined(text),
           ],
@@ -91,7 +91,19 @@ class TableTab extends StatelessWidget {
     ),
   };
 
-  List<Widget> _order(SessionView? view, TextTheme text) => [
+  Future<void> _askBill(BuildContext context, SessionView view) async {
+    final method = await showDialog<PaymentMethod>(
+      context: context,
+      builder: (_) => _PaymentDialog(view: view),
+    );
+    if (method != null) await controller.requestBill(method);
+  }
+
+  List<Widget> _order(
+    BuildContext context,
+    SessionView? view,
+    TextTheme text,
+  ) => [
     if (controller.tableNotice == TableNotice.offline) ...[
       Notice(
         tone: Tone.waiting,
@@ -131,6 +143,52 @@ class TableTab extends StatelessWidget {
           ),
         ],
       ),
+      // Where the button was, so that whoever has just pressed it sees it.
+      if (view.billRequested) ...[
+        const SizedBox(height: 14),
+        Notice(
+          tone: Tone.success,
+          icon: Icons.receipt_long_outlined,
+          title: 'Cuenta pedida',
+          body: [
+            'Un camarero vendrá a cobrar.',
+            if (view.paymentMethod case final method?)
+              'Forma de pago: ${method.label.toLowerCase()}.',
+            'Si pides algo más, tendrás que volver a pedir la cuenta.',
+          ].join(' '),
+          actions: [
+            OutlinedButton(
+              onPressed: controller.askingBill
+                  ? null
+                  : () => _askBill(context, view),
+              child: Text(
+                controller.askingBill ? 'Enviando…' : 'Cambiar forma de pago',
+              ),
+            ),
+          ],
+        ),
+      ],
+      if (controller.billFailed) ...[
+        const SizedBox(height: 14),
+        const Notice(
+          tone: Tone.waiting,
+          icon: Icons.wifi_off,
+          title: 'No sabemos si ha llegado',
+          body: 'Vuelve a intentarlo o avisa a un camarero. No se repetirá.',
+        ),
+      ],
+      if (view.canRequestBill) ...[
+        const SizedBox(height: 14),
+        FilledButton.icon(
+          onPressed: controller.askingBill
+              ? null
+              : () => _askBill(context, view),
+          icon: const Icon(Icons.receipt_long_outlined),
+          label: Text(
+            controller.askingBill ? 'Pidiendo la cuenta…' : 'Pedir la cuenta',
+          ),
+        ),
+      ],
     ],
     const SizedBox(height: 14),
     Wrap(
@@ -150,6 +208,55 @@ class TableTab extends StatelessWidget {
       ],
     ),
   ];
+}
+
+class _PaymentDialog extends StatelessWidget {
+  const _PaymentDialog({required this.view});
+
+  final SessionView view;
+
+  @override
+  Widget build(BuildContext context) {
+    final unserved = view.items.any(
+      (item) =>
+          item.status != ItemStatus.served &&
+          item.status != ItemStatus.cancelled,
+    );
+    return AlertDialog(
+      scrollable: true,
+      title: const Text('¿Cómo quieres pagar?'),
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Total de la mesa: ${formatEuros(view.totalCents)}. Pagas al '
+            'camarero, no desde el móvil.',
+          ),
+          if (unserved) ...[
+            const SizedBox(height: 10),
+            const Text('Todavía queda algo por servir.'),
+          ],
+          for (final method in PaymentMethod.values) ...[
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: () => Navigator.pop(context, method),
+              icon: Icon(switch (method) {
+                PaymentMethod.card => Icons.credit_card,
+                PaymentMethod.cash => Icons.payments_outlined,
+              }),
+              label: Text(method.label),
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Volver'),
+        ),
+      ],
+    );
+  }
 }
 
 class _ItemRow extends StatelessWidget {

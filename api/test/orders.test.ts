@@ -44,6 +44,7 @@ describe('creating an order', () => {
     expect(res.body.view.session).toEqual({
       id: order.table_session_id,
       status: 'pending',
+      payment_method: null,
       created_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/),
       merchant_name: 'Bar La Gaviota Inventada',
       table_label: 'Terraza 1',

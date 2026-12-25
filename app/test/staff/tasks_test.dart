@@ -317,6 +317,28 @@ void main() {
     expect(find.text('Terraza 1 ya estaba confirmada'), findsOneWidget);
   });
 
+  testWidgets('a bill says what to charge and leads to closing the table', (
+    tester,
+  ) async {
+    server.tasks = [taskJson('t1', kind: 'bill')];
+    server.detail = detailJson(
+      status: 'bill_requested',
+      payment: 'card',
+      allServed: true,
+    );
+    await harness.open(tester);
+    expect(tag('Cobrar'), findsOneWidget);
+    expect(find.text('Con tarjeta'), findsOneWidget);
+    expect(find.text('33,00\u00A0€'), findsOneWidget);
+    await tapOn(tester, button('Aceptar'));
+    await tapOn(tester, button('Ver la mesa y cobrar'));
+    expect(find.text('Cuenta pedida · con tarjeta'), findsOneWidget);
+    await tapOn(tester, button('Cobrada: cerrar mesa'));
+    await tapOn(tester, button('Cerrar mesa'));
+    await tester.pumpAndSettle();
+    expect(server.count('POST /sessions/session-1/close'), 1);
+  });
+
   testWidgets('only a manager acts on the tasks of others', (tester) async {
     server.tasks = [taskJson('t1', by: 'Lucía')];
     await harness.open(tester);

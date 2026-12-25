@@ -24,6 +24,9 @@ async function readLiveTasks(db: Db, staff: Staff, taskId?: string) {
     server_time: string
     session_id: string
     table_label: string
+    /** How they want to pay, and what: only for a bill. */
+    payment_method: 'card' | 'cash' | null
+    total_cents: string | null
     claimed_by: string | null
     /** Null if that account has been deleted. */
     claimed_by_name: string | null
@@ -40,6 +43,12 @@ async function readLiveTasks(db: Db, staff: Staff, taskId?: string) {
     sql`
       select t.id, t.kind, t.station, t.status, t.created_at, now() as server_time,
         s.id as session_id, d.label as table_label,
+        case when t.kind = 'bill' then s.payment_method end as payment_method,
+        case when t.kind = 'bill' then (
+          select coalesce(sum(i.unit_price_cents::bigint * i.quantity), 0) from orders.orders o
+          join orders.order_items i on i.order_id = o.id and i.merchant_id = o.merchant_id
+          where o.table_session_id = s.id and o.merchant_id = s.merchant_id
+            and i.status <> 'cancelled') end as total_cents,
         t.claimed_by, sm.display_name as claimed_by_name, x.items
       from orders.service_tasks t
       join orders.table_sessions s on s.id = t.table_session_id and s.merchant_id = t.merchant_id
@@ -80,6 +89,9 @@ async function readLiveTasks(db: Db, staff: Staff, taskId?: string) {
       claimed_by: task.claimed_by
         ? { id: task.claimed_by, name: task.claimed_by_name, me: task.claimed_by === staff.id }
         : null,
+      payment_method: task.payment_method,
+      // Postgres returns a sum as text.
+      total_cents: task.total_cents === null ? null : Number(task.total_cents),
       items: task.items,
     })),
   }

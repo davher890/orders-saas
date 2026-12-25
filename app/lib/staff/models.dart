@@ -1,4 +1,7 @@
 import '../shared/item_status.dart';
+import '../shared/payment_method.dart';
+
+export '../shared/payment_method.dart';
 
 /// The shapes of docs/api-personal.md, and the account of docs/api-panel.md. A `fromJson` fails if the JSON is another.
 
@@ -124,7 +127,8 @@ enum Station {
 
 enum TaskKind {
   confirmSession('confirm_session'),
-  deliver('deliver');
+  deliver('deliver'),
+  bill('bill');
 
   const TaskKind(this.code);
   final String code;
@@ -170,6 +174,8 @@ class StaffTask {
     required this.createdAt,
     required this.claimedBy,
     required this.items,
+    this.paymentMethod,
+    this.totalCents,
   });
 
   factory StaffTask.fromJson(Json json) => StaffTask(
@@ -185,6 +191,8 @@ class StaffTask {
         ? null
         : Claimant.fromJson(json['claimed_by'] as Json),
     items: _list(json['items'], TaskItem.fromJson),
+    paymentMethod: PaymentMethod.fromJson(json['payment_method']),
+    totalCents: json['total_cents'] as int?,
   );
 
   final String id;
@@ -198,6 +206,10 @@ class StaffTask {
   final Claimant? claimedBy;
   final List<TaskItem> items;
 
+  /// Only for a bill.
+  final PaymentMethod? paymentMethod;
+  final int? totalCents;
+
   bool get isOpen => claimedBy == null;
   bool get isMine => claimedBy?.me ?? false;
 
@@ -210,6 +222,8 @@ class StaffTask {
     createdAt: createdAt,
     claimedBy: claimant,
     items: items,
+    paymentMethod: paymentMethod,
+    totalCents: totalCents,
   );
 }
 
@@ -252,6 +266,8 @@ class TableSession {
   TableSession.fromJson(Json json)
     : id = json['id'] as String,
       isPending = json['status'] == 'pending',
+      billRequested = json['status'] == 'bill_requested',
+      paymentMethod = PaymentMethod.fromJson(json['payment_method']),
       lastOrderAt = _dateOrNull(json['last_order_at']),
       counts = {
         for (final status in ItemStatus.values)
@@ -265,6 +281,8 @@ class TableSession {
 
   /// Its first order is waiting for a waiter.
   final bool isPending;
+  final bool billRequested;
+  final PaymentMethod? paymentMethod;
   final DateTime? lastOrderAt;
   final Map<ItemStatus, int> counts;
   final int totalCents;
@@ -343,6 +361,8 @@ class TableDetail implements Snapshot {
     required this.sessionId,
     required this.label,
     required this.status,
+    required this.billRequested,
+    required this.paymentMethod,
     required this.items,
     required this.totalCents,
   });
@@ -356,6 +376,8 @@ class TableDetail implements Snapshot {
       'closed' => TableStatus.closed,
       _ => TableStatus.open,
     },
+    billRequested: json['session']['status'] == 'bill_requested',
+    paymentMethod: PaymentMethod.fromJson(json['session']['payment_method']),
     items: _list(json['items'], TableItem.fromJson),
     totalCents: json['total_cents'] as int,
   );
@@ -365,6 +387,10 @@ class TableDetail implements Snapshot {
   final String sessionId;
   final String label;
   final TableStatus status;
+
+  /// It is still open: they can order more.
+  final bool billRequested;
+  final PaymentMethod? paymentMethod;
   final List<TableItem> items;
   final int totalCents;
 
@@ -394,6 +420,8 @@ class TableDetail implements Snapshot {
     sessionId: sessionId,
     label: label,
     status: status,
+    billRequested: billRequested && status == TableStatus.open,
+    paymentMethod: paymentMethod,
     items: items,
     totalCents: totalCents,
   );

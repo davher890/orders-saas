@@ -656,6 +656,35 @@ class CustomerController extends ChangeNotifier {
     }
   }
 
+  bool _askingBill = false;
+  bool _billFailed = false;
+  bool get askingBill => _askingBill;
+
+  /// The last attempt to ask for the bill may not have arrived.
+  bool get billFailed => _billFailed;
+
+  Future<void> requestBill(PaymentMethod method) async {
+    final token = _saved.token;
+    if (_askingBill || token == null || !_saved.joined) return;
+    _askingBill = true;
+    _billFailed = false;
+    notifyListeners();
+    try {
+      await _showView(await _api.requestBill(method, token: token), token);
+    } on ApiUnavailable {
+      _billFailed = true;
+    } on ApiError catch (error) {
+      if (error.code == 'session_closed') {
+        await _dropToken(token, closed: true);
+      } else {
+        _billFailed = true;
+      }
+    } finally {
+      _askingBill = false;
+      notifyListeners();
+    }
+  }
+
   /// Shows on this phone what the rest of the table has ordered.
   Future<void> joinTable() async {
     if (_joining) return;
@@ -702,6 +731,7 @@ class CustomerController extends ChangeNotifier {
     _view = view;
     _viewLoadedAt = _now();
     _tableNotice = null;
+    if (view.billRequested) _billFailed = false;
     if (view.isClosed) await _dropToken(token, closed: true);
     notifyListeners();
   }

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../shared/format.dart';
 import '../../shared/theme.dart';
 import '../../shared/widgets.dart';
 import '../models.dart';
@@ -122,6 +123,7 @@ class TasksTab extends StatelessWidget {
     },
     Icons.room_service_outlined,
   ),
+  TaskKind.bill => ('Cobrar', Icons.receipt_long_outlined),
 };
 
 /// How long it has been waiting. It stands out once it is later than the goals
@@ -140,7 +142,7 @@ class _Age extends StatelessWidget {
         age >=
         switch (task.kind) {
           TaskKind.confirmSession => const Duration(minutes: 2),
-          TaskKind.deliver => const Duration(minutes: 3),
+          TaskKind.deliver || TaskKind.bill => const Duration(minutes: 3),
         };
     if (!late) return Text(ageText(age), style: style?.copyWith(color: color));
     return Container(
@@ -243,6 +245,11 @@ class _TaskCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
               child: _item(item),
             ),
+          if (task.kind == TaskKind.bill)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+              child: _Bill(task),
+            ),
           if (_hint(task) case final hint?)
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
@@ -256,6 +263,19 @@ class _TaskCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// What to charge, and how.
+class _Bill extends StatelessWidget {
+  const _Bill(this.task);
+
+  final StaffTask task;
+
+  @override
+  Widget build(BuildContext context) => NameAndPrice(
+    name: task.paymentMethod?.label ?? 'Total',
+    price: formatEuros(task.totalCents ?? 0),
+  );
 }
 
 Widget _item(TaskItem item) => OrderedItem(
@@ -314,6 +334,11 @@ class _OtherTask extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: _item(item),
+              ),
+            if (task.kind == TaskKind.bill)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _Bill(task),
               ),
             if (_hint(task) case final hint?)
               Padding(padding: const EdgeInsets.only(bottom: 10), child: hint),
@@ -400,8 +425,15 @@ class TaskButtons extends StatelessWidget {
         'Confirmar mesa',
         () => controller.confirmTable(task.sessionId, task.tableLabel),
       ),
+      // Closing the table there finishes it.
+      TaskKind.bill => (
+        'Ver la mesa y cobrar',
+        () => controller.goToTable(task.sessionId),
+      ),
     };
-    final icon = const Icon(Icons.check);
+    final icon = Icon(
+      task.kind == TaskKind.bill ? Icons.arrow_forward : Icons.check,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

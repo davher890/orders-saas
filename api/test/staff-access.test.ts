@@ -125,6 +125,7 @@ const CUSTOMER_ROUTES = [
   'POST /t/:qr_token/orders',
   'POST /t/:qr_token/join',
   'GET /session',
+  'POST /session/bill',
 ]
 const named = ROUTES.map((each) => [`${each.method} ${each.path}`, each] as const)
 const send = (

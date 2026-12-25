@@ -122,6 +122,17 @@ class TablePage extends StatelessWidget {
           title: 'Mesa cerrada',
           body: 'Su pedido ya no está activo.',
         ),
+        TableStatus.open when table.billRequested => Notice(
+          tone: Tone.info,
+          icon: Icons.receipt_long_outlined,
+          title: [
+            'Cuenta pedida',
+            ?table.paymentMethod?.label.toLowerCase(),
+          ].join(' · '),
+          body:
+              'Cobra ${formatEuros(table.totalCents)} y cierra la mesa. Si '
+              'piden algo más, volverá a estar abierta.',
+        ),
         TableStatus.open => const Align(
           alignment: Alignment.centerLeft,
           child: Tag(
@@ -263,11 +274,18 @@ class _Buttons extends StatelessWidget {
               ),
             ]
           : [
-              OutlinedButton.icon(
-                onPressed: busy ? null : () => _close(context),
-                icon: const Icon(Icons.lock_outline),
-                label: const Text('Cerrar mesa'),
-              ),
+              if (table.billRequested)
+                FilledButton.icon(
+                  onPressed: busy ? null : () => _close(context),
+                  icon: const Icon(Icons.check),
+                  label: const Text('Cobrada: cerrar mesa'),
+                )
+              else
+                OutlinedButton.icon(
+                  onPressed: busy ? null : () => _close(context),
+                  icon: const Icon(Icons.lock_outline),
+                  label: const Text('Cerrar mesa'),
+                ),
             ],
     );
   }

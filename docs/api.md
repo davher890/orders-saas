@@ -66,12 +66,20 @@ Con clave y sin cuerpo. Une el móvil a la sesión activa. Repetirlo no tiene ef
 ## `GET /v1/session`
 Con clave. Responde `200` con `SessionView`, `404 session_not_found` si la clave no se ha usado, o `410 session_closed`. `Cache-Control: no-store`.
 
+## `POST /v1/session/bill`
+Con clave. Cuerpo: `{ "payment_method": "card" | "cash" }`. Avisa al personal de que la mesa quiere pagar. No se paga nada en la app.
+
+- Responde `200` con `SessionView`.
+- Puede pedirla cualquier móvil de la mesa. Repetirlo solo cambia la forma de pago: nunca hay más de un aviso.
+- Un pedido nuevo la anula: la sesión vuelve a `open`, `payment_method` a `null` y se cancela el aviso, aunque alguien lo haya aceptado. Reintentar un pedido anterior no la anula.
+- Errores: `409 not_confirmed` si el camarero no ha confirmado la mesa, `404 session_not_found` y `410 session_closed`.
+
 ## `SessionView`
 
 ```json
 {
   "session": {
-    "id": "uuid", "status": "pending", "created_at": "2026-12-23T20:30:00Z",
+    "id": "uuid", "status": "pending", "payment_method": null, "created_at": "2026-12-23T20:30:00Z",
     "merchant_name": "Bar La Gaviota Inventada", "table_label": "Terraza 1"
   },
   "items": [{
@@ -85,6 +93,7 @@ Con clave. Responde `200` con `SessionView`, `404 session_not_found` si la clave
 ```
 
 - `session.status`: `pending`, `open`, `bill_requested` o `closed`.
+- `session.payment_method`: `card` o `cash` desde que piden la cuenta; `null` si no.
 - `items[].status`: `pending`, `preparing`, `ready`, `served` o `cancelled`.
 - Incluye los artículos de todos los móviles de la mesa. `mine` indica si los pidió este.
 - `name.es` se copia al pedir; `name.en` es el nombre actual del producto. Las opciones elegidas solo están en español.
@@ -98,6 +107,7 @@ Con clave. Responde `200` con `SessionView`, `404 session_not_found` si la clave
 | `401 missing_token` | Falta la clave o no tiene el formato correcto |
 | `404 table_not_found` | El QR no existe, se ha renovado o la mesa está inactiva |
 | `409 menu_changed` | Ha cambiado la carta. Incluye `changes: [{ "product_id", "reason" }]` y `current_total_cents` (`null` si algo no se puede pedir) |
+| `409 not_confirmed` | Se pide la cuenta de una mesa sin confirmar |
 | `409 request_conflict` | Otro móvil ya usó ese `client_request_id` |
 | `410 session_closed` | La sesión de esta clave está cerrada o es de otra mesa |
 | `423 not_accepting_orders` | No hay camarero ni encargado en turno |

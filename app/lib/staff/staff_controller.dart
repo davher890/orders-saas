@@ -639,6 +639,12 @@ class StaffController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// From an alert, to see what to charge and to close the table.
+  void goToTable(String sessionId) {
+    show(StaffView.tables);
+    openTable(sessionId);
+  }
+
   void _enterTable(String sessionId) {
     _tableSessionId = sessionId;
     _table = Feed(

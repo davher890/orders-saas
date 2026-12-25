@@ -23,6 +23,8 @@ const orderRequest = z.strictObject({
     .max(30),
 })
 
+const billRequest = z.strictObject({ payment_method: z.enum(['card', 'cash']) })
+
 export type OrderRequest = z.output<typeof orderRequest>
 
 export function parseQrToken(c: Context): string {
@@ -32,6 +34,8 @@ export function parseQrToken(c: Context): string {
 export function parseOrderRequest(c: Context): Promise<OrderRequest> {
   return parseBody(c, orderRequest)
 }
+
+export const parseBillRequest = (c: Context) => parseBody(c, billRequest)
 
 // 32 bytes in unpadded base64url. The last character carries only 4 bits.
 const BEARER = /^[Bb]earer ([A-Za-z0-9_-]{42}[AEIMQUYcgkosw048])$/
