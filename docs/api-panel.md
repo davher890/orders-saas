@@ -1,0 +1,186 @@
+# API de cuentas y panel
+
+Contrato entre `api/` y la app del personal en `app/` para entrar, elegir local y administrarlo. Las reglas comunes están en [api.md](api.md), y el trabajo en sala, cocina y barra, en [api-personal.md](api-personal.md). Si cambia, se actualiza aquí en el mismo cambio.
+
+## Cómo se indica el local
+
+- Las rutas `/v1/auth/...`, `/v1/account...` y `/v1/invitations/...` no llevan local.
+- **Todas** las de `/v1/staff/...` y `/v1/manager/...` llevan la cabecera `X-Merchant-Id`. En cada petición, la API comprueba que la persona es personal activo de ese local y toma de ahí su rol.
+- `403 not_staff`: no pertenece a ese local, o no existe. La app vuelve a la elección de local y recarga la cuenta.
+- `400 invalid_request`: falta la cabecera o no es un UUID.
+- Orden de los errores: `401`, después `400` y después `403`.
+- Las rutas de `/v1/manager/...` son solo para `manager`: `403 forbidden` para los demás.
+
+## Cuenta
+
+`Account`:
+
+```json
+{
+  "name": "Marta",
+  "merchants": [{ "id": "uuid", "name": "Bar La Gaviota Inventada", "role": "manager" }]
+}
+```
+
+`name` es `null` si la cuenta existe en Supabase pero aún no nos ha dado su nombre. La app lo pide antes de seguir.
+
+| Método y ruta | Petición | Respuesta |
+|---|---|---|
+| `POST /v1/auth/sign-up` | `{ "email", "name", "password" }` | `200` como `login` |
+| `POST /v1/auth/login` | `{ "email", "password" }` | `200` `{ "access_token", "refresh_token", "expires_in", "account": Account }` |
+| `POST /v1/auth/refresh` | `{ "refresh_token" }` | `200` como `login` |
+| `POST /v1/auth/logout` | | `204` |
+| `GET /v1/account` | | `200` `Account` |
+| `PUT /v1/account` | `{ "name" }` | `200` `Account` |
+| `POST /v1/account/merchants` | `{ "id", "name" }` | `200` `{ "id", "name", "role": "manager" }` |
+
+- `login`, `refresh` y `logout` sustituyen a los de `/v1/staff/...`, con sus mismas reglas y errores, salvo que ya no exigen pertenecer a un local.
+- Contraseña de 8 caracteres a 72 bytes. Nombre de 1 a 60.
+- Alta: `409 email_taken` si el correo ya tiene cuenta, también de la otra aplicación: debe entrar con su contraseña. `400 weak_password` si es demasiado larga o Supabase la rechaza. Si se perdió la respuesta de un alta, repetirla puede dar `email_taken`: basta con entrar con esa contraseña.
+- Si la cuenta se crea pero falla guardar el nombre, el alta responde igualmente `200` con `name: null`.
+- Crear local: el `id` lo genera la app, y repetir la petición no crea otro. Quien lo crea es su encargado. Errores: `409 name_required`, `409 request_conflict`. No hay límite de locales por cuenta.
+
+## Invitaciones
+
+| Método y ruta | Quién | Petición y respuesta |
+|---|---|---|
+| `GET /v1/manager/invitations` | Encargado | `{ "invitations": [{ "id", "role", "created_at", "expires_at", "created_by_name" }] }`, solo las que sirven |
+| `POST /v1/manager/invitations` | Encargado | `{ "role" }` → `{ "id", "role", "token", "expires_at" }` |
+| `DELETE /v1/manager/invitations/{id}` | Encargado | `204`, también si se repite. `409 invitation_used` |
+| `POST /v1/invitations/lookup` | Cualquiera, sin entrar | `{ "token" }` → `{ "merchant_name", "role", "expires_at" }` |
+| `POST /v1/invitations/accept` | Con cuenta y nombre | `{ "token" }` → `{ "id", "name", "role" }` del local |
+
+- `token` solo se devuelve al crearla. La app forma el enlace `<web>/invite#<token>`: lo que va tras `#` no llega a ningún servidor.
+- Caduca a los 7 días y sirve una vez. Deja de servir si quien la creó ya no es encargado.
+- Repetir `accept` quien ya la usó da `200`, salvo que haya dejado el local después.
+- Errores: `404 invitation_not_found` en `lookup`, sea cual sea el motivo, y en `accept` si no existe; `410 invitation_invalid` en `accept` si ya no sirve; `409 already_member` (el enlace no se gasta); `409 name_required`; `409 too_many_invitations` al llegar a 50 pendientes.
+
+## Local
+
+`PUT /v1/manager/merchant` con `{ "name" }` → `200` `{ "id", "name" }`. Nombre de 1 a 80 caracteres.
+
+## Mesas
+
+`ManagedTable`: `{ "id", "label", "qr_token", "is_active", "session_status": "pending" | "open" | "bill_requested" | null }`
+
+| Método y ruta | Petición | Respuesta |
+|---|---|---|
+| `GET /v1/manager/tables` | | `{ "tables": [ManagedTable] }`, en orden natural e incluidas las retiradas |
+| `POST /v1/manager/tables` | `{ "labels": ["Terraza 1"] }`, de 1 a 100 | `{ "created": [ManagedTable], "existing": ["Terraza 1"] }` |
+| `PUT /v1/manager/tables/{id}` | `{ "label" }` | `ManagedTable` |
+| `POST /v1/manager/tables/{id}/retire` | | `ManagedTable` |
+| `POST /v1/manager/tables/{id}/restore` | | `ManagedTable` |
+| `POST /v1/manager/tables/{id}/renew-qr` | `{ "current_qr_token" }` | `ManagedTable` |
+
+- Nombre de 1 a 40 caracteres, único entre las mesas activas: `409 label_taken`.
+- `409 table_in_use`: no se puede retirar una mesa con una sesión sin cerrar.
+- `409 too_many_tables`: máximo 200 activas, también al restaurar.
+- Restaurar conserva el QR, así que el impreso vuelve a servir.
+- Si `current_qr_token` ya no es el vigente, `renew-qr` no cambia nada y devuelve el actual.
+- Renovar el QR deja sin efecto el impreso al momento. Los clientes sentados siguen viendo su pedido, pero para volver a pedir deben escanear el nuevo. La app lo avisa.
+- El enlace del QR es `<web>/t/<qr_token>`. Cliente y personal comparten la misma web.
+
+## Carta
+
+`GET /v1/manager/menu`:
+
+```json
+{
+  "sections": [{
+    "id": "uuid", "name": "Bebidas", "is_active": true,
+    "products": [{
+      "id": "uuid", "version": 3, "name": "Café", "description": null,
+      "category": "drink", "station": "bar", "price_cents": 150,
+      "allergens": [], "is_available": true, "is_active": true,
+      "option_groups": [{
+        "id": "uuid", "name": "Tipo", "min_choices": 1, "max_choices": 1,
+        "options": [{ "id": "uuid", "name": "Solo", "price_delta_cents": 0, "allergens": [], "is_available": true }]
+      }]
+    }]
+  }]
+}
+```
+
+Incluye lo retirado (`is_active: false`) y lo agotado (`is_available: false`). Los textos son los de español; los de inglés se conservan sin mostrarse.
+
+| Método y ruta | Petición | Respuesta |
+|---|---|---|
+| `PUT /v1/manager/sections/{id}` | `{ "name" }`. Crea o cambia el nombre | `{ "id" }` |
+| `POST /v1/manager/sections/{id}/retire` y `/restore` | | `{ "id" }` |
+| `PUT /v1/manager/sections/order` | `{ "ids" }`, todas las activas | `204` |
+| `PUT /v1/manager/products/{id}` | `ProductInput`. Crea o edita | `{ "id", "version" }` |
+| `POST /v1/manager/products/{id}/retire` y `/restore` | | `{ "id" }` |
+| `PUT /v1/manager/sections/{id}/products/order` | `{ "ids" }`, todos los activos de la sección | `204` |
+| `PUT /v1/manager/products/{id}/availability` | `{ "is_available" }` | `204` |
+| `PUT /v1/manager/options/{id}/availability` | `{ "is_available" }` | `204` |
+
+`ProductInput`:
+
+```json
+{
+  "version": null,
+  "section_id": "uuid", "name": "Café", "description": null,
+  "category": "drink", "station": "bar", "price_cents": 150, "allergens": [],
+  "option_groups": [{
+    "id": "uuid", "name": "Tipo", "min_choices": 1, "max_choices": 1,
+    "options": [{ "id": "uuid", "name": "Solo", "price_delta_cents": 0, "allergens": [] }]
+  }]
+}
+```
+
+- Los identificadores nuevos los genera la app. Repetir una creación no duplica nada.
+- El producto y sus opciones se guardan juntos: lo que no se envía de `option_groups` se borra. Los pedidos anteriores conservan sus datos.
+- `version` es `null` al crear y la que se leyó al editar. Si otra persona lo guardó antes, `409 product_changed`: la app recarga sin perder lo escrito. `version` y `description` se envían siempre, aunque sean `null`.
+- `category` es `food`, `drink` u `other`; `station`, `kitchen` o `bar`.
+- `allergens` es obligatorio en productos y opciones. Una lista vacía declara que no tiene.
+- Cambiar de sección lleva el producto al final de la nueva.
+- Retirar una sección oculta sus productos; al restaurarla vuelven. Lo restaurado queda al final.
+- `409 menu_changed` al ordenar si la lista no coincide con la actual: la app recarga.
+- Guardar un producto no cambia si está agotado, ni él ni las opciones que ya tenía.
+- Límites: nombres de 1 a 80 caracteres, descripción hasta 500, precio de 0 a 100 000 céntimos, 10 grupos por producto y 30 opciones por grupo, con `min_choices` ≤ `max_choices` ≤ número de opciones. `409 too_many_sections` (50) y `409 too_many_products` (500), contando lo retirado.
+- Otros errores: `404 section_not_found`, `404 product_not_found`, `404 option_not_found`, `409 request_conflict` si un identificador ya es de otra cosa. Una opción no puede pasar a otro grupo con el mismo identificador.
+
+## Personal
+
+`StaffEntry`: `{ "id", "name", "role", "is_active", "on_shift_since", "claimed_tasks": 0, "me": boolean }`
+
+| Método y ruta | Petición | Respuesta |
+|---|---|---|
+| `GET /v1/manager/staff` | | `{ "staff": [StaffEntry] }`, primero los activos |
+| `PUT /v1/manager/staff/{id}` | `{ "role", "is_active" }` | `StaffEntry` |
+| `POST /v1/staff/leave` | Cualquier rol | `204` |
+
+- `409 last_manager`: un local nunca se queda sin encargado activo.
+- Desactivar, dejar el local o pasar a `station` termina el turno y deja libres sus avisos aceptados.
+- Repetir `leave` da `403 not_staff`, porque ya no pertenece al local.
+- `404 staff_not_found`.
+
+## Pedidos
+
+### `GET /v1/manager/orders/active`
+`{ "server_time", "sessions": [OrderSession] }`, de la más antigua a la más reciente.
+
+### `GET /v1/manager/orders/history?day=2026-12-24&cursor=…`
+`{ "sessions": [OrderSession], "next_cursor": string | null }`, de la última cerrada a la primera, de 30 en 30. `day` es opcional, en hora de España, y se refiere al día en que se **cerró** la mesa. `cursor` se envía tal como se recibió.
+
+`OrderSession`:
+
+```json
+{
+  "id": "uuid", "status": "closed", "table_label": "Terraza 1",
+  "created_at": "…", "confirmed_at": "…", "confirmed_by_name": "Marta",
+  "closed_at": "…", "closed_by_name": "Marta", "rejected": false,
+  "total_cents": 2450,
+  "items": [{
+    "id": "uuid", "order_id": "uuid", "ordered_at": "…", "served_at": "…",
+    "name": "Café", "station": "bar", "quantity": 2, "unit_price_cents": 150,
+    "status": "served", "notes": null,
+    "options": [{ "group_name": "Tipo", "name": "Solo", "price_delta_cents": 0 }]
+  }]
+}
+```
+
+- `total_cents` excluye lo cancelado, que sí aparece en `items`.
+- `rejected` indica que se rechazó sin llegar a confirmarse.
+- Los nombres son `null` si no se conocen o la cuenta se borró. Una mesa con otro nombre aparece con el actual.
+- El total es orientativo: el ticket oficial lo emite el TPV.

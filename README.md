@@ -4,7 +4,7 @@ El cliente escanea el QR de su mesa, ve la carta en el navegador, pide y sigue e
 
 ## Estado
 
-En desarrollo, en la fase 1 del [diseño](docs/diseno.md). No hay nada desplegado.
+En desarrollo, en la fase 1 del [diseño](docs/diseno.md). No hay nada desplegado; está preparado para [Cloudflare](#desplegar-en-cloudflare).
 
 **Funciona, en local**
 - Carta de la mesa con opciones, alérgenos y agotados.
@@ -14,13 +14,22 @@ En desarrollo, en la fase 1 del [diseño](docs/diseno.md). No hay nada desplegad
   - Camarero: turno, avisos, confirmar o rechazar mesas, preparar bebidas, servir y cerrar.
   - Cocina y barra: cola de pedidos, «Empezar» y «Listo».
   - Encargado: todo lo anterior, y terminar o liberar avisos de otras personas.
+- Panel del local, para el encargado:
+  - Crear una cuenta con correo, nombre y contraseña, y crear o elegir bar. Una persona puede tener varios.
+  - Mesas, de una en una o varias a la vez, con su QR para imprimir. Se pueden retirar y se puede renovar el QR.
+  - Carta: secciones, productos, opciones, alérgenos, orden y agotados.
+  - Personal: enlaces de invitación, que sirven una vez y caducan a los 7 días, puestos y bajas.
+  - Pedidos en curso, e historial con quién confirmó y quién cerró cada mesa.
 
 **Todavía no**
 - Notificaciones: la app del personal consulta cada 5 segundos y solo avisa si está abierta.
-- Panel del local: alta de cuentas, elegir bar, mesas y carta. Es la siguiente PR; hasta entonces, los datos se cargan con SQL.
+- Recuperar la contraseña y verificar el correo.
 - Límites de uso, cancelar artículos sueltos, petición de cuenta e inglés en la web.
 
-**Sin comprobar:** la app en un móvil real, y la versión de iOS, que no se ha compilado. En Android solo se ha compilado.
+**Sin comprobar:**
+- La app en un móvil real, y la versión de iOS, que no se ha compilado. En Android solo se ha compilado.
+- El despliegue en Cloudflare: la versión publicable solo se ha probado en local.
+- Escanear un QR impreso en papel.
 
 **Aviso:** la primera carga de la web del cliente tarda unos 15,5 s a 1,6 Mbit/s, y el objetivo es menos de 5 s. Se medirá en una terraza real antes del piloto.
 
@@ -31,15 +40,16 @@ En desarrollo, en la fase 1 del [diseño](docs/diseno.md). No hay nada desplegad
 | [`api/`](api/README.md) | API en TypeScript y Hono, sobre Cloudflare Workers |
 | [`app/`](app/README.md) | Flutter: web del cliente y app del personal |
 | `supabase/` | Migraciones y datos de ejemplo |
-| `scripts/` | Base de datos local y usuarios de prueba |
-| `docs/` | [Diseño](docs/diseno.md) y contrato de la API: [cliente](docs/api.md) y [personal](docs/api-personal.md) |
+| `scripts/` | Base de datos local, cuentas simuladas y usuarios de prueba |
+| `docs/` | [Diseño](docs/diseno.md) y contrato de la API: [cliente](docs/api.md), [cuentas y panel](docs/api-panel.md) y [personal](docs/api-personal.md) |
 
 ## Requisitos
 
 - Node.js 22.19 o posterior.
 - Flutter 3.50 y Chrome.
-- Un proyecto de Supabase, solo para el acceso del personal. La web del cliente funciona sin él.
 - PostgreSQL 13 o posterior, solo los programas: el script crea su propio servidor. Los busca en `/Library/PostgreSQL/13/bin`; para otra ruta, define `PG_BIN`. Solo se ha probado con la 13.
+
+En local no hace falta Supabase. Para usarlo con `npm run dev`, ver [api/README.md](api/README.md#conectar-con-supabase).
 
 ## Ponerlo en marcha
 
@@ -53,32 +63,67 @@ Desde la raíz del repositorio:
    ```bash
    cd api
    npm ci
-   npm run dev
+   npm run dev:local
    ```
-3. Web del cliente, en otra terminal:
+   Las cuentas se guardan en este ordenador, sin usar Supabase. **No uses `npm run dev` para probar el alta:** crearía cuentas reales en el proyecto de `api/.dev.vars`. Ver [api/README.md](api/README.md#qué-orden-usar).
+3. Web, en otra terminal:
    ```bash
    cd app
-   flutter run -d chrome --web-port 8080 -t lib/main_customer.dart
+   flutter run -d chrome --web-port 8080
    ```
-   Usa ese puerto: en local, la API solo admite el 8080 y el 8081.
-4. Abre en ese navegador una mesa de prueba:
+
+Hay una sola web: el personal entra en <http://localhost:8080/> y el cliente llega a `/t/…` desde el QR. Usa ese puerto: en local, la API no admite otro.
+
+### Probar con tu propio bar
+
+En <http://localhost:8080>:
+
+1. Pulsa «Crear cuenta». Sirve cualquier correo, aunque no exista, y una contraseña de 8 caracteres o más.
+2. Crea tu bar. El resumen indica lo que falta para recibir pedidos.
+3. Crea las mesas y la carta: primero una sección y después sus productos.
+4. Pulsa «Empezar turno». Si nadie está en turno, los clientes no pueden pedir.
+5. En «Mesas y QR», abre el QR de una mesa y copia su enlace. Ábrelo en otra ventana y pide.
+6. De vuelta en el panel, confirma la mesa en «Avisos».
+
+Para añadir un camarero, crea una invitación en «Personal» y abre el enlace en una ventana privada.
+
+### Probar con los datos de ejemplo
+
+Todos entran en <http://localhost:8080> con la contraseña `solo-en-local`, que solo sirve con `npm run dev:local`:
+
+| Correo | Puesto |
+|---|---|
+| `orders-camarera@example.com` | Camarera, ya en turno |
+| `orders-camarero@example.com` | Camarero, fuera de turno. También es encargado del otro local: al entrar se elige bar |
+| `orders-encargada@example.com` | Encargada, fuera de turno |
+| `orders-tablet@example.com` | Cocina y barra: al entrar se elige la pantalla |
+| `orders-otro-camarero@example.com` | Camarero del otro local, fuera de turno |
+| `orders-otra-tablet@example.com` | Cocina y barra del otro local |
+
+Mesas de prueba, para entrar como cliente:
 
 | Mesa | Enlace |
 |---|---|
 | Terraza 1 | <http://localhost:8080/t/a0000000-0000-4000-8000-000000000001> |
 | Terraza 2 | <http://localhost:8080/t/a0000000-0000-4000-8000-000000000002> |
 | Terraza 3 | <http://localhost:8080/t/a0000000-0000-4000-8000-000000000003> |
-| Mesa 1 de otro local, sin personal en turno: no admite pedidos | <http://localhost:8080/t/a0000000-0000-4000-8000-000000000004> |
+| Mesa 1 del otro local, sin nadie en turno: no admite pedidos | <http://localhost:8080/t/a0000000-0000-4000-8000-000000000004> |
 
-Para simular un segundo móvil, abre la misma mesa en una ventana privada y pulsa «Mesa» y «Ver el pedido de la mesa».
+**Recorrido de prueba:** pide comida y bebida en Terraza 1, acepta el aviso y confirma la mesa como camarera, marca «Listo» en Cocina y en Barra con la tablet, sirve los dos avisos y cierra la mesa.
 
-`scripts/dev-db.sh stop` detiene la base de datos y `scripts/dev-db.sh reset` la borra y la crea de nuevo.
+Las ventanas de un mismo navegador comparten la sesión. Para tener a la vez camarera y tablet, abre <http://localhost:8080> en una ventana privada para la segunda. Para simular un segundo móvil de cliente, abre la misma mesa en una ventana privada y pulsa «Mesa» y «Ver el pedido de la mesa».
 
-Si la base de datos es anterior a esta versión, `start` se detiene y pide `reset`: la migración ha cambiado.
+### Base de datos local
 
-### Personal: camarero, cocina y barra
+- `scripts/dev-db.sh start` la pone en marcha, aplica las migraciones nuevas sin borrar nada y restaura los datos de ejemplo, con solo la camarera en turno.
+- `scripts/dev-db.sh stop` la detiene.
+- `scripts/dev-db.sh reset` la borra, con las cuentas creadas, y la crea de nuevo. Hace falta si `start` avisa de que ha cambiado una migración ya aplicada.
 
-1. Crea `api/.dev.vars`, que git ignora, con los datos de tu proyecto de Supabase:
+### Con un proyecto de Supabase
+
+Es opcional, para probar el acceso real del personal con `npm run dev`:
+
+1. Crea `api/.dev.vars`, que git ignora, con los datos del proyecto:
    ```bash
    SUPABASE_URL=https://<proyecto>.supabase.co
    SUPABASE_ANON_KEY=<clave publicable>
@@ -89,27 +134,6 @@ Si la base de datos es anterior a esta versión, `start` se detiene y pide `rese
    node scripts/dev-auth-users.mjs
    ```
    Las contraseñas se generan al azar y se guardan en `.dev-staff-users.json`, que git ignora. Repetirlo no cambia nada. Para cambiar las contraseñas, añade `--new-passwords`. Solo toca esos seis usuarios, así que sirve un proyecto con otros.
-3. Web del personal, en otra terminal:
-   ```bash
-   cd app
-   flutter run -d chrome --web-port 8081 -t lib/main.dart
-   ```
-4. Entra con uno de estos correos y su contraseña:
-
-| Correo | Puesto |
-|---|---|
-| `orders-camarera@example.com` | Camarera, ya en turno |
-| `orders-camarero@example.com` | Camarero, fuera de turno |
-| `orders-encargada@example.com` | Encargada, fuera de turno |
-| `orders-tablet@example.com` | Cocina y barra: al entrar se elige la pantalla |
-| `orders-otro-camarero@example.com` | Camarero de otro local |
-| `orders-otra-tablet@example.com` | Cocina y barra de otro local |
-
-Las ventanas de un mismo navegador comparten la sesión. Para tener a la vez camarera y tablet, abre <http://localhost:8081> en una ventana privada para la segunda.
-
-**Recorrido de prueba:** pide comida y bebida en Terraza 1, acepta el aviso y confirma la mesa como camarera, marca «Listo» en Cocina y en Barra con la tablet, sirve los dos avisos y cierra la mesa.
-
-Si nadie está en turno, los clientes no pueden pedir. `scripts/dev-db.sh start` vuelve a dejar en turno solo a la camarera.
 
 ### En un móvil Android
 
@@ -117,7 +141,7 @@ Con el móvil por USB, `adb reverse` hace que su `localhost` llegue a este orden
 
 ```bash
 adb reverse tcp:8787 tcp:8787   # API
-adb reverse tcp:8080 tcp:8080   # Web del cliente
+adb reverse tcp:8080 tcp:8080   # Web
 ```
 
 La web del cliente se abre en el Chrome del móvil con los mismos enlaces. Para instalar la app del personal, ejecuta `flutter run` en `app/`. Más detalles en [app/README.md](app/README.md#en-un-móvil-android-contra-la-api-local).
@@ -135,11 +159,36 @@ flutter analyze
 flutter test
 ```
 
-## Antes de desplegar
+## Desplegar en Cloudflare
 
-- **Base de datos:** aplicar la migración en Supabase. Solo se ha aplicado en local. Los datos de ejemplo son solo para desarrollo.
-- **Hyperdrive:** crear la configuración con la caché desactivada y poner su `id` en `api/wrangler.jsonc`. Ver [api/README.md](api/README.md#hyperdrive).
-- **`ALLOWED_ORIGINS`**, en `api/wrangler.jsonc`: orígenes web que admite la API, separados por comas.
-- **`SUPABASE_URL` y `SUPABASE_ANON_KEY`:** guardarlas con `npx wrangler secret put`. Ver [api/README.md](api/README.md#acceso-del-personal).
-- **Acceso del personal**, antes del piloto: proyecto de Supabase propio, límite de intentos en `/v1/staff/login` y otra forma de guardar la sesión en la web, que hoy va sin cifrar en el navegador.
-- **Webs del cliente y del personal:** compilarlas con la dirección real de la API y servirlas de forma que cualquier ruta sin archivo devuelva `index.html`. Ver [app/README.md](app/README.md#compilar-y-publicar). Falta elegir y configurar el alojamiento.
+Un solo Worker, `orders-api`, publica la web y la API en la misma dirección: `/v1/...` es la API y el resto, la web. Es el entorno `production` de [`api/wrangler.jsonc`](api/wrangler.jsonc). Todavía no se ha desplegado nunca.
+
+**Una sola vez, antes del primer despliegue**
+
+1. Instalar el schema en Supabase. Ver [api/README.md](api/README.md#conectar-con-supabase).
+2. Crear Hyperdrive y poner su `id` en `env.production` de `api/wrangler.jsonc`. Ver [api/README.md](api/README.md#hyperdrive).
+3. En Cloudflare, conectar el repositorio con estos valores:
+
+   | Campo | Valor |
+   |---|---|
+   | Nombre | `orders-api` |
+   | Directorio raíz | `api` |
+   | Build command | `npm run build:web` |
+   | Deploy command | `npx wrangler deploy --env production` |
+   | Despliegue de otras ramas | Desactivado: usarían la base de datos real |
+
+4. Guardar `SUPABASE_URL` y `SUPABASE_ANON_KEY` como secretos del Worker. Nunca `SUPABASE_SERVICE_ROLE_KEY`.
+
+Desde entonces, cada cambio en `main` se publica solo. Desde un ordenador se hace con `npm run deploy`, en `api/`.
+
+`npm run build:web` descarga Flutter si no está instalado. La versión está en `scripts/build-web.sh`. Al cambiar la de desarrollo, cámbiala también ahí.
+
+## Antes del piloto
+
+- **Supabase:** un proyecto propio. El actual lo comparte otra aplicación.
+- **Cuentas:**
+  - El alta necesita que el proyecto no exija verificar el correo. Si lo exige, responde `503`.
+  - Límite de intentos en `/v1/auth/login`, `/v1/auth/sign-up` y `/v1/invitations/lookup`.
+  - Verificar el correo y poder recuperar la contraseña.
+  - Otra forma de guardar la sesión en la web, que hoy va sin cifrar en el navegador.
+- **Códigos QR:** imprimir los definitivos desde la web publicada, con su dirección definitiva. Si cambia la dirección, dejan de servir.
