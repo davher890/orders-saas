@@ -87,10 +87,12 @@ void main() {
           taskJson('t2', kind: 'confirm_session', mine: true, minutes: 95),
           taskJson('t3', mine: true),
           taskJson('t4', by: 'Maximiliano José'),
+          taskJson('t5', kind: 'bill', mine: true),
         ]
         ..tables = [
           tableJson('Terraza junto a la fuente 12', status: 'open'),
           tableJson('Terraza 2'),
+          tableJson('Terraza 4', status: 'bill_requested'),
           tableJson('Terraza 3', status: 'pending', newPhone: true),
         ]
         ..items = [

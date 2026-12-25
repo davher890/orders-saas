@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../shared/api_client.dart';
 import 'menu.dart';
 import 'session_view.dart';
@@ -48,6 +50,19 @@ class CustomerApi {
 
   Future<SessionView> session({required String token}) async {
     final json = await _client.get('/v1/session', token: token);
+    return _parse(() => SessionView.fromJson(json));
+  }
+
+  /// Asking again only changes the way to pay, so it can always be repeated.
+  Future<SessionView> requestBill(
+    PaymentMethod method, {
+    required String token,
+  }) async {
+    final json = await _client.post(
+      '/v1/session/bill',
+      token: token,
+      body: jsonEncode({'payment_method': method.name}),
+    );
     return _parse(() => SessionView.fromJson(json));
   }
 

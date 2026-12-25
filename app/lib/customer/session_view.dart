@@ -1,17 +1,21 @@
 import '../shared/item_status.dart';
+import '../shared/payment_method.dart';
 
 export '../shared/item_status.dart';
+export '../shared/payment_method.dart';
 
 /// The shared order of a table: `SessionView` in the API contract.
 class SessionView {
   SessionView({
     required this.status,
+    required this.paymentMethod,
     required this.items,
     required this.totalCents,
   });
 
   factory SessionView.fromJson(Map<String, dynamic> json) => SessionView(
     status: json['session']['status'] as String,
+    paymentMethod: PaymentMethod.fromJson(json['session']['payment_method']),
     items: [
       for (final item in json['items'] as List)
         SessionItem.fromJson(item as Map<String, dynamic>),
@@ -20,12 +24,17 @@ class SessionView {
   );
 
   final String status;
+
+  /// Null until they ask for the bill.
+  final PaymentMethod? paymentMethod;
   final List<SessionItem> items;
   final int totalCents;
 
   /// Nobody has confirmed the first order yet, so nothing is being prepared.
   bool get isPending => status == 'pending';
   bool get isClosed => status == 'closed';
+  bool get billRequested => status == 'bill_requested';
+  bool get canRequestBill => status == 'open' && totalCents > 0;
 }
 
 class SessionItem {

@@ -14,6 +14,7 @@ export async function readTables(db: Db, staff: Staff) {
     label: string
     session_id: string | null
     status: LockedSession['status']
+    payment_method: 'card' | 'cash' | null
     created_at: string
     opened_at: string | null
     last_order_at: string | null
@@ -28,7 +29,7 @@ export async function readTables(db: Db, staff: Staff) {
   }>(
     db,
     sql`
-      select d.id, d.label, s.id as session_id, s.status, s.created_at, s.opened_at,
+      select d.id, d.label, s.id as session_id, s.status, s.payment_method, s.created_at, s.opened_at,
         now() as server_time, i.last_order_at,
         coalesce(i.pending, 0) as pending, coalesce(i.preparing, 0) as preparing,
         coalesce(i.ready, 0) as ready, coalesce(i.served, 0) as served,
@@ -74,6 +75,7 @@ export async function readTables(db: Db, staff: Staff) {
         session: table.session_id && {
           id: table.session_id,
           status: table.status,
+          payment_method: table.payment_method,
           created_at: isoDate(table.created_at),
           opened_at: isoDate(table.opened_at),
           last_order_at: isoDate(table.last_order_at),
@@ -96,6 +98,7 @@ export async function readSession(db: Db, staff: Staff, sessionId: string) {
   const [session] = await queryRows<{
     id: string
     status: LockedSession['status']
+    payment_method: 'card' | 'cash' | null
     table_label: string
     created_at: string
     opened_at: string | null
@@ -103,7 +106,7 @@ export async function readSession(db: Db, staff: Staff, sessionId: string) {
   }>(
     db,
     sql`
-      select s.id, s.status, d.label as table_label, s.created_at, s.opened_at, s.closed_at
+      select s.id, s.status, s.payment_method, d.label as table_label, s.created_at, s.opened_at, s.closed_at
       from orders.table_sessions s
       join orders.dining_tables d on d.id = s.dining_table_id and d.merchant_id = s.merchant_id
       where s.id = ${sessionId} and s.merchant_id = ${staff.merchantId}`,
@@ -149,6 +152,7 @@ export async function readSession(db: Db, staff: Staff, sessionId: string) {
     session: {
       id: session.id,
       status: session.status,
+      payment_method: session.payment_method,
       table_label: session.table_label,
       created_at: isoDate(session.created_at),
       opened_at: isoDate(session.opened_at),
@@ -225,6 +229,13 @@ export function closeSession(db: Db, staff: Staff, sessionId: string, cancelItem
       if (unserved.some((item) => !accepted.has(item.id))) {
         throw new ApiError(409, 'unserved_items', { items: unserved })
       }
+      // Closing is how a bill is finished. Whoever had claimed it, this person has done it.
+      await tx.execute(sql`
+        update orders.service_tasks
+        set status = 'done', finished_at = now(), claimed_by = ${staff.id},
+          claimed_at = case when claimed_by = ${staff.id} then claimed_at else now() end
+        where table_session_id = ${sessionId} and merchant_id = ${staff.merchantId}
+          and kind = 'bill' and status in ('open', 'claimed')`)
       await endSession(tx, staff, sessionId)
     }
     return { status: 'closed' }

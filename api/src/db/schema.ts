@@ -87,6 +87,7 @@ export const tableSessions = ordersSchema.table('table_sessions', {
   status: text('status', { enum: ['pending', 'open', 'bill_requested', 'closed'] })
     .notNull()
     .default('pending'),
+  paymentMethod: text('payment_method', { enum: ['card', 'cash'] }),
   createdAt: createdAt(),
 })
 

@@ -47,12 +47,14 @@ Solo `waiter` y `manager`. Verlos no exige estar en turno; aceptarlos, sí.
     "session_id": "uuid", "table_label": "Terraza 1",
     "created_at": "2026-12-23T20:30:00Z",
     "claimed_by": null,
+    "payment_method": null, "total_cents": null,
     "items": [{ "id": "uuid", "name": "Café", "quantity": 2, "options": ["Solo"], "notes": null, "first_order_of_new_phone": false }]
   }]
 }
 ```
 
-- `kind` es `confirm_session` o `deliver`. `station` es `null` en `confirm_session`.
+- `kind` es `confirm_session`, `deliver` o `bill` (piden la cuenta). `station` solo tiene valor en `deliver`.
+- `payment_method` (`card` o `cash`) y `total_cents` solo tienen valor en `bill`, que no lleva `items`. Se termina cerrando la mesa y se cancela si vuelven a pedir.
 - `status` es `open` o `claimed`. `claimed_by` es `{ "id", "name", "me": boolean }` o `null`. `name` es `null` si se borró la cuenta.
 - `items` son los artículos por confirmar o por llevar. `first_order_of_new_phone` significa lo mismo que en el detalle de la mesa; en `confirm_session` siempre es `false`.
 - Del más antiguo al más reciente. La antigüedad se calcula con `server_time`, no con el reloj del móvil.
@@ -67,7 +69,7 @@ Errores: `409 claimed_by_other` (salvo encargado), `409 task_finished`, `404 tas
 
 ### `POST /v1/staff/tasks/{id}/complete`
 Solo entregas. Sus artículos pasan a `served`. `200` con `{ "task_id" }`, también si ya estaba terminada.
-Errores: `409 not_claimed`, `409 claimed_by_other` (salvo encargado), `409 task_finished` si se canceló, `409 wrong_kind` en `confirm_session`, `404 task_not_found`.
+Errores: `409 not_claimed`, `409 claimed_by_other` (salvo encargado), `409 task_finished` si se canceló, `409 wrong_kind` en `confirm_session` y `bill`, `404 task_not_found`.
 
 ## Mesas
 Solo `waiter` y `manager`.
@@ -80,7 +82,7 @@ Solo `waiter` y `manager`.
   "tables": [{
     "id": "uuid", "label": "Terraza 1",
     "session": {
-      "id": "uuid", "status": "open", "created_at": "…", "opened_at": "…", "last_order_at": "…",
+      "id": "uuid", "status": "open", "payment_method": null, "created_at": "…", "opened_at": "…", "last_order_at": "…",
       "counts": { "pending": 1, "preparing": 0, "ready": 2, "served": 3 },
       "total_cents": 2450,
       "has_new_phone_order": false,
@@ -97,7 +99,7 @@ Solo `waiter` y `manager`.
 ```json
 {
   "server_time": "…",
-  "session": { "id": "uuid", "status": "open", "table_label": "Terraza 1", "created_at": "…", "opened_at": "…", "closed_at": null },
+  "session": { "id": "uuid", "status": "open", "payment_method": null, "table_label": "Terraza 1", "created_at": "…", "opened_at": "…", "closed_at": null },
   "items": [{
     "id": "uuid", "order_id": "uuid", "ordered_at": "…",
     "name": "Café", "category": "drink", "station": "bar", "quantity": 2,

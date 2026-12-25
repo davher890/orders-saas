@@ -427,15 +427,17 @@ Map<String, Object?> taskJson(
       : by == null
       ? null
       : {'id': by, 'name': by, 'me': false},
+  if (kind == 'bill') ...{'payment_method': 'card', 'total_cents': 3300},
   'items': [
-    {
-      'id': 'item-$id',
-      'name': 'Café',
-      'quantity': 2,
-      'options': ['Con leche'],
-      'notes': 'Muy caliente',
-      'first_order_of_new_phone': ?newPhone,
-    },
+    if (kind != 'bill')
+      {
+        'id': 'item-$id',
+        'name': 'Café',
+        'quantity': 2,
+        'options': ['Con leche'],
+        'notes': 'Muy caliente',
+        'first_order_of_new_phone': ?newPhone,
+      },
   ],
 };
 
@@ -487,6 +489,7 @@ Map<String, Object?> detailJson({
   String status = 'open',
   bool newPhone = false,
   bool allServed = false,
+  String? payment,
 }) {
   Map<String, Object?> item(
     String id,
@@ -514,6 +517,7 @@ Map<String, Object?> detailJson({
     'session': {
       'id': 'session-1',
       'status': status,
+      'payment_method': payment,
       'table_label': 'Terraza 1',
       'created_at': at(30),
       'opened_at': null,

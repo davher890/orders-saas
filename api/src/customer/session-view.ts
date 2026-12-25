@@ -19,6 +19,7 @@ export async function readSessionView(db: Db, tokenHash: string) {
       merchantId: tableSessions.merchantId,
       guestId: sessionGuests.id,
       status: tableSessions.status,
+      paymentMethod: tableSessions.paymentMethod,
       createdAt: tableSessions.createdAt,
       merchantName: merchants.name,
       tableLabel: diningTables.label,
@@ -79,6 +80,7 @@ export async function readSessionView(db: Db, tokenHash: string) {
     session: {
       id: session.id,
       status: session.status,
+      payment_method: session.paymentMethod,
       created_at: session.createdAt,
       merchant_name: session.merchantName,
       table_label: session.tableLabel,

@@ -162,6 +162,67 @@ void main() {
     expect(enabled(tester, 'Enviar pedido'), isTrue);
   });
 
+  group('the bill', () {
+    Future<void> openTable(WidgetTester tester, String status) async {
+      server.join = () => json(viewJson(status: status));
+      server.session = server.join;
+      await open(tester);
+      await tap(tester, find.text('Mesa'));
+      await tap(tester, button('Ver el pedido de la mesa'));
+    }
+
+    testWidgets('is asked for with a way to pay, which can change', (
+      tester,
+    ) async {
+      await openTable(tester, 'open');
+      await tap(tester, button('Pedir la cuenta'));
+      await tap(tester, button('Volver'));
+      expect(server.bills, isEmpty);
+
+      await tap(tester, button('Pedir la cuenta'));
+      await tap(tester, button('Con tarjeta'));
+      expect(server.bills, ['{"payment_method":"card"}']);
+      expect(find.text('Cuenta pedida'), findsOneWidget);
+      expect(find.textContaining('con tarjeta'), findsOneWidget);
+      expect(find.text('Pedir la cuenta'), findsNothing);
+
+      server.bill = () =>
+          json(viewJson(status: 'bill_requested', payment: 'cash'));
+      await tap(tester, button('Cambiar forma de pago'));
+      await tap(tester, button('En efectivo'));
+      expect(server.bills.last, '{"payment_method":"cash"}');
+      expect(find.textContaining('en efectivo'), findsOneWidget);
+    });
+
+    testWidgets('is not offered until the table is confirmed', (tester) async {
+      await openTable(tester, 'pending');
+      expect(find.text('Total de la mesa'), findsOneWidget);
+      expect(find.text('Pedir la cuenta'), findsNothing);
+    });
+
+    testWidgets('can be asked again if it did not arrive', (tester) async {
+      await openTable(tester, 'open');
+      final answer = server.bill;
+      server.bill = offline;
+      await tap(tester, button('Pedir la cuenta'));
+      await tap(tester, button('Con tarjeta'));
+      expect(find.text('No sabemos si ha llegado'), findsOneWidget);
+      server.bill = answer;
+      await tap(tester, button('Pedir la cuenta'));
+      await tap(tester, button('Con tarjeta'));
+      expect(find.text('No sabemos si ha llegado'), findsNothing);
+      expect(find.text('Cuenta pedida'), findsOneWidget);
+    });
+
+    testWidgets('of a table already closed says so', (tester) async {
+      await openTable(tester, 'open');
+      server.bill = () => apiError(410, 'session_closed');
+      await tap(tester, button('Pedir la cuenta'));
+      await tap(tester, button('En efectivo'));
+      expect(find.text('La mesa está cerrada'), findsOneWidget);
+    });
+  });
+
   testWidgets('food and drinks are shown apart, also from the same section', (
     tester,
   ) async {

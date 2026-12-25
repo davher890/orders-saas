@@ -171,6 +171,12 @@ class _BusyTable extends StatelessWidget {
                                   label: 'Por confirmar',
                                   color: AppColors.waiting,
                                 )
+                              : session.billRequested
+                              ? const Tag(
+                                  icon: Icons.receipt_long_outlined,
+                                  label: 'Cuenta pedida',
+                                  color: AppColors.accent,
+                                )
                               : const Tag(
                                   icon: Icons.groups_outlined,
                                   label: 'Abierta',

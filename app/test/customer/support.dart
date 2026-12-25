@@ -52,6 +52,8 @@ class FakeServer {
   Reply menu = () => json(menuJson());
   Reply session = () => json(viewJson());
   Reply join = () => json(viewJson());
+  Reply bill = () => json(viewJson(status: 'bill_requested', payment: 'card'));
+  final bills = <String>[];
 
   late final http.Client client = MockClient((request) async {
     final path = request.url.path;
@@ -67,6 +69,10 @@ class FakeServer {
       return orderReplies.isEmpty ? accepted() : orderReplies.removeAt(0)();
     }
     if (path.endsWith('/join')) return join();
+    if (path.endsWith('/session/bill')) {
+      bills.add(request.body);
+      return bill();
+    }
     sessionTokens.add(token);
     return session();
   });
@@ -243,6 +249,7 @@ Map<String, Object?> _withDrinks(Set<String> ids, Map<String, Object?> menu) {
 Map<String, Object?> viewJson({
   String status = 'pending',
   String itemName = 'Agua mineral',
+  String? payment,
 }) {
   Map<String, Object?> item(String id, String status, {bool mine = false}) => {
     'id': id,
@@ -262,6 +269,7 @@ Map<String, Object?> viewJson({
     'session': {
       'id': 'session-1',
       'status': status,
+      'payment_method': payment,
       'created_at': '2026-12-23T20:30:00Z',
       'merchant_name': 'Bar La Gaviota Inventada',
       'table_label': 'Terraza 1',
