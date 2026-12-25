@@ -113,12 +113,8 @@ class StaffActions extends ChangeNotifier {
         ),
       );
     } on ApiError catch (error) {
-      // The session has ended: the sign-in screen says so.
-      if (!const {
-        'session_expired',
-        'not_staff',
-        'multiple_merchants',
-      }.contains(error.code)) {
+      // The session, or the access to the venue, has ended: the next screen says so.
+      if (!const {'session_expired', 'not_staff'}.contains(error.code)) {
         show(
           key,
           onRefused(error) ??

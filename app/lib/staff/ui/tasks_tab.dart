@@ -298,7 +298,7 @@ class _OtherTask extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${task.tableLabel} · ${task.claimedBy!.name}',
+                  '${task.tableLabel} · ${task.claimedBy!.name ?? 'Otra persona'}',
                   style: text.titleMedium,
                 ),
                 Text(

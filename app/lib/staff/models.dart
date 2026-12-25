@@ -1,6 +1,6 @@
 import '../shared/item_status.dart';
 
-/// The shapes of docs/api-personal.md. A `fromJson` fails if the JSON is another.
+/// The shapes of docs/api-personal.md, and the account of docs/api-panel.md. A `fromJson` fails if the JSON is another.
 
 typedef Json = Map<String, dynamic>;
 
@@ -18,6 +18,53 @@ enum StaffRole {
 
   const StaffRole(this.label);
   final String label;
+}
+
+/// A venue, and what its account does there.
+class Merchant {
+  const Merchant({required this.id, required this.name, required this.role});
+
+  factory Merchant.fromJson(Json json) => Merchant(
+    id: json['id'] as String,
+    name: json['name'] as String,
+    role: StaffRole.values.byName(json['role'] as String),
+  );
+
+  final String id;
+  final String name;
+  final StaffRole role;
+
+  Json toJson() => {'id': id, 'name': name, 'role': role.name};
+}
+
+/// Whoever is signed in, whatever venue they work in.
+class Account {
+  const Account({required this.name, required this.merchants});
+
+  factory Account.fromJson(Json json) => Account(
+    name: json['name'] as String?,
+    merchants: _list(json['merchants'], Merchant.fromJson),
+  );
+
+  /// What colleagues see. Null until the person has given one.
+  final String? name;
+  final List<Merchant> merchants;
+
+  Merchant? merchant(String? id) =>
+      merchants.where((merchant) => merchant.id == id).firstOrNull;
+
+  Account withMerchant(Merchant merchant) => Account(
+    name: name,
+    merchants: [
+      ...merchants.where((other) => other.id != merchant.id),
+      merchant,
+    ],
+  );
+
+  Json toJson() => {
+    'name': name,
+    'merchants': [for (final merchant in merchants) merchant.toJson()],
+  };
 }
 
 class StaffMember {
@@ -87,9 +134,10 @@ class Claimant {
   const Claimant({required this.name, required this.me});
 
   factory Claimant.fromJson(Json json) =>
-      Claimant(name: json['name'] as String, me: json['me'] as bool? ?? false);
+      Claimant(name: json['name'] as String?, me: json['me'] as bool? ?? false);
 
-  final String name;
+  /// Null once their account has been deleted.
+  final String? name;
   final bool me;
 }
 

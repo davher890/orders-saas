@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <!-- Shared by the customer web and the staff app: keep it generic. -->
+  <!-- The same page for customers (/t/...) and for the staff: keep it generic. -->
   <!-- Replaced by the value of --base-href in `flutter build`. -->
   <base href="$FLUTTER_BASE_HREF">
 
@@ -9,7 +9,7 @@
   <!-- Flutter adds its own when it starts. This one is for the loading message. -->
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Carta y pedidos en mesa.">
-  <!-- The path holds the table's QR token: keep it out of search engines and of
+  <!-- For customers, the path holds the QR token of the table: keep it out of search engines and of
        the Referer header. `_headers` says the same for hosts that read it. -->
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
@@ -82,6 +82,8 @@
       }, true);
       // The engine and the fonts are fetched, so their failures arrive here.
       window.addEventListener('unhandledrejection', fail);
+      // The part for customers, or for the staff. See lib/start_web.dart.
+      window.addEventListener('app-not-loaded', fail);
       window.addEventListener('flutter-first-frame', function () {
         clearTimeout(slow);
         loading.remove();

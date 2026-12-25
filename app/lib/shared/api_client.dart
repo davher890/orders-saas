@@ -3,7 +3,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-/// Set with --dart-define=API_URL=https://...
+/// Set with --dart-define=API_URL=https://... Empty on the published web, whose API is at
+/// the same address.
 const apiUrl = String.fromEnvironment(
   'API_URL',
   defaultValue: 'http://localhost:8787',
@@ -48,19 +49,24 @@ class ApiClient {
   final String baseUrl;
   final Duration timeout;
 
-  Future<Map<String, dynamic>> get(String path, {String? token}) =>
-      _run(() => _client.get(_uri(path), headers: _headers(token)));
+  /// [merchant] is the venue a member of the staff is working in.
+  Future<Map<String, dynamic>> get(
+    String path, {
+    String? token,
+    String? merchant,
+  }) => _run(() => _client.get(_uri(path), headers: _headers(token, merchant)));
 
   /// [body] is sent as is, so that a retry is byte for byte the same request.
   Future<Map<String, dynamic>> post(
     String path, {
     String? token,
+    String? merchant,
     String? body,
   }) => _run(
     () => _client.post(
       _uri(path),
       headers: {
-        ..._headers(token),
+        ..._headers(token, merchant),
         if (body != null) 'Content-Type': 'application/json',
       },
       body: body,
@@ -70,19 +76,32 @@ class ApiClient {
   Future<Map<String, dynamic>> put(
     String path, {
     String? token,
+    String? merchant,
     required String body,
   }) => _run(
     () => _client.put(
       _uri(path),
-      headers: {..._headers(token), 'Content-Type': 'application/json'},
+      headers: {
+        ..._headers(token, merchant),
+        'Content-Type': 'application/json',
+      },
       body: body,
     ),
   );
 
+  Future<Map<String, dynamic>> delete(
+    String path, {
+    String? token,
+    String? merchant,
+  }) => _run(
+    () => _client.delete(_uri(path), headers: _headers(token, merchant)),
+  );
+
   Uri _uri(String path) => Uri.parse('$baseUrl$path');
 
-  Map<String, String> _headers(String? token) => {
+  Map<String, String> _headers(String? token, [String? merchant]) => {
     if (token != null) 'Authorization': 'Bearer $token',
+    'X-Merchant-Id': ?merchant,
   };
 
   Future<Map<String, dynamic>> _run(

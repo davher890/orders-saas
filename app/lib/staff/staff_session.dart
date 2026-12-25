@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../shared/api_client.dart';
+import '../shared/ids.dart';
 import '../shared/key_value_store.dart';
 import 'models.dart';
 
@@ -34,41 +35,50 @@ class _Saved {
   const _Saved({
     required this.access,
     required this.refresh,
-    required this.staff,
+    required this.account,
+    required this.owner,
   });
 
-  /// Both the answer of the API and what is saved have this shape.
-  factory _Saved.fromJson(Json json) => _Saved(
+  /// An answer of the API has this shape too, except for the [owner].
+  factory _Saved.fromJson(Json json, {String? owner}) => _Saved(
     access: json['access_token'] as String,
     refresh: json['refresh_token'] as String,
-    staff: StaffMember.fromJson(json['staff'] as Json),
+    account: Account.fromJson(json['account'] as Json),
+    owner: owner ?? json['owner'] as String,
   );
 
   final String access;
   final String refresh;
-  final StaffMember staff;
+  final Account account;
+
+  /// Made on each sign in and kept on renewals. It tells the session of another
+  /// person who has signed in on another tab.
+  final String owner;
+
+  _Saved withAccount(Account account) =>
+      _Saved(access: access, refresh: refresh, account: account, owner: owner);
 
   Json toJson() => {
     'access_token': access,
     'refresh_token': refresh,
-    'staff': staff.toJson(),
+    'account': account.toJson(),
+    'owner': owner,
   };
 }
 
-enum SignOutReason { expired, noAccess, severalMerchants }
-
-/// Who is signed in, and every request made in their name.
+/// Who is signed in, and every request made in their name. What belongs to one
+/// venue is in `MerchantAccess`.
 class StaffSession extends ChangeNotifier {
   StaffSession({required this._client, required this._store});
 
-  static const storageKey = 'staff.session.v1';
+  static const storageKey = 'staff.session.v2';
 
   final ApiClient _client;
   final KeyValueStore _store;
 
   _Saved? _current;
   bool _restored = false;
-  SignOutReason? _reason;
+  bool _expired = false;
 
   /// Changes on every sign in and sign out, so that an answer that arrives late
   /// cannot bring back a session that has ended.
@@ -76,10 +86,10 @@ class StaffSession extends ChangeNotifier {
   Future<void>? _renewing;
 
   bool get restored => _restored;
-  StaffMember? get staff => _current?.staff;
+  Account? get account => _current?.account;
 
-  /// Why the app has signed out on its own.
-  SignOutReason? get signOutReason => _reason;
+  /// Whether the app has signed out on its own.
+  bool get expired => _expired;
 
   Future<void> restore() async {
     _current = await _read();
@@ -88,35 +98,122 @@ class StaffSession extends ChangeNotifier {
   }
 
   /// Throws [ApiError] or [ApiUnavailable].
-  Future<void> signIn(String email, String password) async {
-    final json = await _client.post(
-      '/v1/staff/login',
-      body: jsonEncode({'email': email, 'password': password}),
+  Future<void> signIn(String email, String password) =>
+      _open('/v1/auth/login', {'email': email, 'password': password});
+
+  /// Creates the account and signs in. Throws like [signIn].
+  Future<void> signUp(String email, String name, String password) => _open(
+    '/v1/auth/sign-up',
+    {'email': email, 'name': name, 'password': password},
+  );
+
+  Future<void> _open(String path, Json body) async {
+    final epoch = _epoch;
+    final session = _parse(
+      await _client.post(path, body: jsonEncode(body)),
+      owner: newUuid(),
     );
-    final session = _parse(json);
+    if (epoch != _epoch) return;
     _epoch++;
-    _reason = null;
+    _expired = false;
     await _keep(session);
   }
 
   /// Signs out on this device whatever happens with the request.
   Future<void> signOut() async {
     try {
-      await send((token) => _client.post('/v1/staff/logout', token: token))
+      await send((token) => _client.post('/v1/auth/logout', token: token))
           .timeout(const Duration(seconds: 5));
     } catch (_) {
       // Without a connection, the session on the server ends on its own.
     }
-    await _end(_epoch, null);
+    await _end(_epoch, expired: false);
   }
 
-  Future<void> updateStaff(StaffMember staff) async {
-    final current = _current;
-    if (current == null) return;
-    await _keep(
-      _Saved(access: current.access, refresh: current.refresh, staff: staff),
+  // ------------------------------------------------------------------- Account
+
+  /// Asks again for the name and the venues.
+  Future<Account> loadAccount() => _account(
+    (token) => _client.get('/v1/account', token: token),
+    (json) => Account.fromJson(json),
+  );
+
+  Future<Account> rename(String name) => _account(
+    (token) => _client.put(
+      '/v1/account',
+      token: token,
+      body: jsonEncode({'name': name}),
+    ),
+    (json) => Account.fromJson(json),
+  );
+
+  /// The [id] is made here, so that trying again does not create another one.
+  Future<Merchant> createMerchant(String id, String name) => _join(
+    (token) => _client.post(
+      '/v1/account/merchants',
+      token: token,
+      body: jsonEncode({'id': id, 'name': name}),
+    ),
+  );
+
+  Future<Merchant> acceptInvitation(String invitation) => _join(
+    (token) => _client.post(
+      '/v1/invitations/accept',
+      token: token,
+      body: jsonEncode({'token': invitation}),
+    ),
+  );
+
+  Future<Merchant> _join(Future<Json> Function(String token) request) async {
+    late final Merchant merchant;
+    await _account(request, (json) {
+      merchant = Merchant.fromJson(json);
+      return account!.withMerchant(merchant);
+    });
+    return merchant;
+  }
+
+  /// Something here has shown that a venue has changed.
+  Future<void> updateMerchant(Merchant merchant) async {
+    final account = this.account;
+    final known = account?.merchant(merchant.id);
+    if (account == null ||
+        known == null ||
+        known.name == merchant.name && known.role == merchant.role) {
+      return;
+    }
+    await _setAccount(
+      Account(
+        name: account.name,
+        merchants: [
+          for (final other in account.merchants)
+            other.id == merchant.id ? merchant : other,
+        ],
+      ),
     );
   }
+
+  Future<Account> _account(
+    Future<Json> Function(String token) request,
+    Account Function(Json json) read,
+  ) async {
+    final epoch = _epoch;
+    final json = await send(request);
+    _checkEpoch(epoch);
+    final Account account;
+    try {
+      account = read(json);
+    } catch (_) {
+      throw const ApiUnavailable(reached: true);
+    }
+    await _setAccount(account);
+    return account;
+  }
+
+  Future<void> _setAccount(Account account) =>
+      _keep(_current!.withAccount(account));
+
+  // ------------------------------------------------------------------ Requests
 
   /// Runs [request] with the key of the session. If it has expired, renews it
   /// once, however many requests are waiting, and repeats the request once.
@@ -127,7 +224,7 @@ class StaffSession extends ChangeNotifier {
     try {
       return await request(used.access);
     } on ApiError catch (error) {
-      if (error.status != 401) await _checkAccess(error, epoch);
+      if (error.status != 401) rethrow;
     }
 
     _checkEpoch(epoch);
@@ -141,23 +238,12 @@ class StaffSession extends ChangeNotifier {
     } on ApiError catch (error) {
       // Refused with a key just made: not a reason to sign anyone out.
       if (error.status == 401) throw const ApiUnavailable(reached: true);
-      await _checkAccess(error, epoch);
+      rethrow;
     }
   }
 
   void _checkEpoch(int epoch) {
     if (epoch != _epoch) throw const ApiError(401, 'session_expired');
-  }
-
-  /// Rethrows, and signs out if the account can no longer be used.
-  Future<Never> _checkAccess(ApiError error, int epoch) async {
-    final reason = switch (error.code) {
-      'not_staff' => SignOutReason.noAccess,
-      'multiple_merchants' => SignOutReason.severalMerchants,
-      _ => null,
-    };
-    if (reason != null) await _end(epoch, reason);
-    throw error;
   }
 
   /// The renewal key changes on every use. If the answer is lost, the old one is
@@ -169,17 +255,17 @@ class StaffSession extends ChangeNotifier {
     final Json json;
     try {
       json = await _client.post(
-        '/v1/staff/refresh',
+        '/v1/auth/refresh',
         body: jsonEncode({'refresh_token': used.refresh}),
       );
     } on ApiError catch (error) {
       if (error.code == 'session_expired') {
         if (await _adoptFromAnotherTab(used, epoch)) return;
-        await _end(epoch, SignOutReason.expired);
+        await _end(epoch, expired: true);
       }
-      await _checkAccess(error, epoch);
+      rethrow;
     }
-    final renewed = _parse(json);
+    final renewed = _parse(json, owner: used.owner);
     if (epoch == _epoch) await _keep(renewed);
   }
 
@@ -189,7 +275,7 @@ class StaffSession extends ChangeNotifier {
     if (epoch != _epoch) return true;
     if (saved == null ||
         saved.refresh == used.refresh ||
-        saved.staff.id != used.staff.id ||
+        saved.owner != used.owner ||
         // This tab could not save its last key, so the saved one is older.
         _unsaved) {
       return false;
@@ -207,11 +293,11 @@ class StaffSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _end(int epoch, SignOutReason? reason) async {
+  Future<void> _end(int epoch, {required bool expired}) async {
     if (epoch != _epoch || _current == null) return;
     _epoch++;
     _current = null;
-    _reason = reason;
+    _expired = expired;
     notifyListeners();
     // An empty text is "nobody": the store only reads and writes.
     await _write('');
@@ -238,9 +324,9 @@ class StaffSession extends ChangeNotifier {
     }
   }
 
-  _Saved _parse(Json json) {
+  _Saved _parse(Json json, {required String owner}) {
     try {
-      return _Saved.fromJson(json);
+      return _Saved.fromJson(json, owner: owner);
     } catch (_) {
       throw const ApiUnavailable(reached: true);
     }

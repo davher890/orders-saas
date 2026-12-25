@@ -37,6 +37,9 @@ class _MenuTabState extends State<MenuTab> {
   final _sectionKeys = <String, GlobalKey>{};
   final _indexKeys = <String, GlobalKey>{};
 
+  /// Null until one is chosen: then it is the first one.
+  ProductKind? _chosenKind;
+
   /// Null until the first scroll or tap: then it is the first one.
   String? _currentSection;
 
@@ -64,6 +67,26 @@ class _MenuTabState extends State<MenuTab> {
   Duration get _duration =>
       MediaQuery.disableAnimationsOf(context) ? Duration.zero : _scrollTime;
 
+  ProductKind? get _kind {
+    final kinds = widget.controller.menu?.byKind.keys ?? const [];
+    return kinds.contains(_chosenKind) ? _chosenKind : kinds.firstOrNull;
+  }
+
+  /// Those of the chosen kind, which are the only ones on screen.
+  List<MenuSection> get _sections =>
+      widget.controller.menu?.byKind[_kind] ?? const [];
+
+  void _chooseKind(ProductKind kind) {
+    if (kind == _kind) return;
+    _jumps++;
+    _jumping = false;
+    setState(() {
+      _chosenKind = kind;
+      _currentSection = null;
+    });
+    _scroll.jumpTo(0);
+  }
+
   Future<void> _goTo(String sectionId) async {
     final target = _sectionKeys[sectionId]?.currentContext;
     if (target == null) return;
@@ -82,7 +105,7 @@ class _MenuTabState extends State<MenuTab> {
 
   void _followScroll() {
     if (_jumping) return;
-    final sections = widget.controller.menu?.sections ?? const [];
+    final sections = _sections;
     if (sections.isEmpty) return;
     final position = _scroll.position;
     var current = sections.first.id;
@@ -121,9 +144,11 @@ class _MenuTabState extends State<MenuTab> {
   Widget build(BuildContext context) {
     final menu = widget.controller.menu!;
     final text = Theme.of(context).textTheme;
+    final sections = _sections;
     return Column(
       children: [
-        if (menu.sections.length > 1) _sectionIndex(menu, text),
+        if (menu.byKind.length > 1) _kinds(menu.byKind.keys),
+        if (sections.length > 1) _sectionIndex(sections, text),
         Expanded(
           child: SingleChildScrollView(
             controller: _scroll,
@@ -146,7 +171,7 @@ class _MenuTabState extends State<MenuTab> {
                     title: 'Alergias',
                     body: allergyAdvice,
                   ),
-                  if (menu.sections.isEmpty)
+                  if (sections.isEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 24),
                       child: Text(
@@ -155,7 +180,7 @@ class _MenuTabState extends State<MenuTab> {
                         style: text.bodyLarge,
                       ),
                     ),
-                  for (final section in menu.sections)
+                  for (final section in sections)
                     Padding(
                       key: _sectionKeys.putIfAbsent(section.id, GlobalKey.new),
                       padding: const EdgeInsets.only(top: 28),
@@ -187,10 +212,41 @@ class _MenuTabState extends State<MenuTab> {
     );
   }
 
-  Widget _sectionIndex(Menu menu, TextTheme text) {
-    final current = menu.sections.any((s) => s.id == _currentSection)
+  Widget _kinds(Iterable<ProductKind> kinds) => ColoredBox(
+    color: AppColors.paper,
+    child: ContentWidth(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+        child: Row(
+          spacing: 8,
+          children: [
+            for (final kind in kinds)
+              Expanded(
+                child: MergeSemantics(
+                  child: Semantics(
+                    selected: kind == _kind,
+                    child: kind == _kind
+                        ? FilledButton(
+                            onPressed: () => _chooseKind(kind),
+                            child: Text(kind.label),
+                          )
+                        : OutlinedButton(
+                            onPressed: () => _chooseKind(kind),
+                            child: Text(kind.label),
+                          ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _sectionIndex(List<MenuSection> sections, TextTheme text) {
+    final current = sections.any((s) => s.id == _currentSection)
         ? _currentSection
-        : menu.sections.first.id;
+        : sections.first.id;
     return DecoratedBox(
       decoration: const BoxDecoration(
         color: AppColors.paper,
@@ -198,11 +254,13 @@ class _MenuTabState extends State<MenuTab> {
       ),
       child: ContentWidth(
         child: SingleChildScrollView(
+          // Another kind starts from its first section.
+          key: ValueKey(_kind),
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Row(
             children: [
-              for (final section in menu.sections)
+              for (final section in sections)
                 MergeSemantics(
                   key: _indexKeys.putIfAbsent(section.id, GlobalKey.new),
                   child: Semantics(

@@ -9,13 +9,17 @@ import 'arrivals.dart';
 import 'close_table.dart';
 import 'device.dart';
 import 'feed.dart';
+import 'manager/manager_api.dart';
+import 'manager/manager_controller.dart';
+import 'manager/manager_place.dart';
+import 'merchant_access.dart';
 import 'models.dart';
 import 'staff_api.dart';
 import 'staff_session.dart';
 import 'station_queue.dart';
 import 'undo_window.dart';
 
-enum StaffView { tasks, tables, kitchen, bar }
+enum StaffView { tasks, tables, kitchen, bar, manage }
 
 enum Connection {
   /// Nothing recent to show yet.
@@ -27,18 +31,17 @@ enum Connection {
   serverDown,
 }
 
-/// All the state of the app for one signed-in person.
+/// All the state of the app for one signed-in person at one venue.
 class StaffController extends ChangeNotifier {
   StaffController({
-    required this._session,
-    required this._api,
-    required this._device,
+    required this._access,
+    required this.device,
     required this._preferences,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now,
-       staffId = _session.staff!.id,
-       role = _session.staff!.role {
-    _session.addListener(notifyListeners);
+       _api = StaffApi(_access),
+       role = _access.member!.role {
+    _access.addListener(notifyListeners);
     actions.addListener(notifyListeners);
     for (final feed in _feeds) {
       feed.addListener(notifyListeners);
@@ -46,16 +49,17 @@ class StaffController extends ChangeNotifier {
     for (final queue in queues.values) {
       queue.addListener(notifyListeners);
     }
+    manager?.addListener(notifyListeners);
   }
 
   static const _stationKey = 'staff.station';
+  static const _areaKey = 'staff.area';
 
-  final StaffSession _session;
+  final MerchantAccess _access;
   final StaffApi _api;
-  final Device _device;
+  final Device device;
   final KeyValueStore _preferences;
   final DateTime Function() _now;
-  final String staffId;
   final StaffRole role;
 
   bool _disposed = false;
@@ -92,6 +96,16 @@ class StaffController extends ChangeNotifier {
       ),
   };
 
+  /// The panel. Null for those who are not managers.
+  late final ManagerController? manager = role == StaffRole.manager
+      ? ManagerController(
+          api: ManagerApi(_access),
+          actions: actions,
+          now: _now,
+          onStaffChanged: refreshMe,
+        )
+      : null;
+
   /// The open table, if any.
   Feed<TableDetail>? _table;
   String? _tableSessionId;
@@ -103,8 +117,9 @@ class StaffController extends ChangeNotifier {
     for (final queue in queues.values) queue.feed,
   ];
 
-  StaffMember get staff => _session.staff ?? _lastStaff;
-  late StaffMember _lastStaff = _session.staff!;
+  StaffSession get session => _access.session;
+  Merchant get merchant => _access.merchant;
+  StaffMember get staff => _access.member!;
 
   // ------------------------------------------------------------------ Life cycle
 
@@ -123,23 +138,67 @@ class StaffController extends ChangeNotifier {
   StaffView? get view => _view;
   bool get started => _started;
 
-  Future<void> start() async {
-    if (role == StaffRole.station) {
-      final saved = await _readStation();
+  /// Opens [address], if it is one of the places this role can be in.
+  Future<void> start([Uri? address]) async {
+    if (address != null && _apply(address)) {
+      _remember();
+    } else if (role == StaffRole.station) {
+      final saved = await _read(_stationKey);
       if (_disposed) return;
       _view = views.where((view) => view.name == saved).firstOrNull;
     } else {
-      _view = StaffView.tasks;
+      final inPanel =
+          manager != null && await _read(_areaKey) == StaffView.manage.name;
+      if (_disposed) return;
+      _view = inPanel ? StaffView.manage : StaffView.tasks;
     }
     _started = true;
     _syncFeeds();
     notifyListeners();
-    unawaited(refreshMe());
+    if (!_access.confirmed) unawaited(refreshMe());
   }
 
-  Future<String?> _readStation() async {
+  /// Where this person is, as an address. Null if it is nowhere in particular.
+  Uri? get address => switch (_view) {
+    null => null,
+    StaffView.manage => manager!.place.uri,
+    StaffView.tables when _tableSessionId != null => Uri(
+      path: '/tables/$_tableSessionId',
+    ),
+    final view => Uri(path: '/${view.name}'),
+  };
+
+  /// Goes to an [address] of the browser. Returns whether there is such a place.
+  bool open(Uri address) {
+    if (_disposed || !_apply(address)) return false;
+    _sendWaiting();
+    _syncFeeds();
+    notifyListeners();
+    _remember();
+    return true;
+  }
+
+  bool _apply(Uri address) {
+    final segments = address.pathSegments;
+    final view = views
+        .where((view) => view.name == segments.firstOrNull)
+        .firstOrNull;
+    if (view == null) return false;
+    _view = view;
+    final session = view == StaffView.tables
+        ? segments.elementAtOrNull(1)
+        : null;
+    if (session != _tableSessionId) {
+      _leaveTable();
+      if (session != null && session.isNotEmpty) _enterTable(session);
+    }
+    if (view == StaffView.manage) manager!.go(ManagerPlace.fromUri(address)!);
+    return true;
+  }
+
+  Future<String?> _read(String key) async {
     try {
-      return await _preferences.read(_stationKey);
+      return await _preferences.read(key);
     } catch (_) {
       return null;
     }
@@ -152,12 +211,21 @@ class StaffController extends ChangeNotifier {
     _sendWaiting();
     _syncFeeds();
     notifyListeners();
-    if (role == StaffRole.station) {
-      unawaited(
-        // If it cannot be saved, it asks again next time.
-        _preferences.write(_stationKey, view.name).catchError((Object _) {}),
-      );
-    }
+    _remember();
+  }
+
+  /// The screen of a tablet, and whether a manager was in the panel.
+  void _remember() {
+    final key = switch (role) {
+      StaffRole.station => _stationKey,
+      StaffRole.manager => _areaKey,
+      StaffRole.waiter => null,
+    };
+    if (key == null) return;
+    unawaited(
+      // If it cannot be saved, it starts as the first time.
+      _preferences.write(key, _view!.name).catchError((Object _) {}),
+    );
   }
 
   /// Nothing is polled while the app is hidden.
@@ -186,8 +254,9 @@ class StaffController extends ChangeNotifier {
     _table?.active = on;
     queues[Station.kitchen]?.feed.active = on && _view == StaffView.kitchen;
     queues[Station.bar]?.feed.active = on && _view == StaffView.bar;
+    manager?.active = on && _view == StaffView.manage;
     unawaited(
-      _device.keepAwake(on && role == StaffRole.station && _view != null),
+      device.keepAwake(on && role == StaffRole.station && _view != null),
     );
   }
 
@@ -209,20 +278,18 @@ class StaffController extends ChangeNotifier {
   }
 
   void _alert({bool ifOnShift = true}) {
-    if (_visible && (!ifOnShift || staff.onShift)) unawaited(_device.alert());
+    if (_visible && (!ifOnShift || staff.onShift)) unawaited(device.alert());
   }
 
   @override
   void notifyListeners() {
-    if (_disposed) return;
-    _lastStaff = _session.staff ?? _lastStaff;
-    super.notifyListeners();
+    if (!_disposed) super.notifyListeners();
   }
 
   @override
   void dispose() {
     _disposed = true;
-    _session.removeListener(notifyListeners);
+    _access.removeListener(notifyListeners);
     // Before the actions: they send what was waiting.
     unawaited(_deliveries.flush());
     for (final queue in queues.values) {
@@ -231,8 +298,9 @@ class StaffController extends ChangeNotifier {
     _table?.dispose();
     tasks.dispose();
     tables.dispose();
+    manager?.dispose();
     actions.dispose();
-    unawaited(_device.keepAwake(false));
+    unawaited(device.keepAwake(false));
     super.dispose();
   }
 
@@ -273,18 +341,24 @@ class StaffController extends ChangeNotifier {
 
   bool _meOutdated = false;
   bool _loadingMe = false;
+  bool _askMeAgain = false;
   int _shiftVersion = 0;
 
   /// The shift may have changed on another phone, and the role in the office.
   Future<void> refreshMe() async {
-    if (_loadingMe || _disposed) return;
+    if (_disposed) return;
+    if (_loadingMe) {
+      // The answer on its way may be older than what has just changed.
+      _askMeAgain = true;
+      return;
+    }
     _loadingMe = true;
     final version = _shiftVersion;
     try {
       final staff = await _api.me();
       _meOutdated = false;
       if (version == _shiftVersion && !_disposed) {
-        await _session.updateStaff(staff);
+        await _access.updateMember(staff);
       }
     } on ApiUnavailable {
       _meOutdated = true;
@@ -293,6 +367,10 @@ class StaffController extends ChangeNotifier {
       _meOutdated = false;
     } finally {
       _loadingMe = false;
+    }
+    if (_askMeAgain) {
+      _askMeAgain = false;
+      await refreshMe();
     }
   }
 
@@ -355,7 +433,7 @@ class StaffController extends ChangeNotifier {
     () async {
       final result = await _api.setShift(onShift);
       _shiftVersion++;
-      await _session.updateStaff(staff.withShift(result.since));
+      await _access.updateMember(staff.withShift(result.since));
       if (result.released > 0) {
         actions.show(
           'released',
@@ -375,14 +453,19 @@ class StaffController extends ChangeNotifier {
     settled: () => staff.onShift == onShift,
   );
 
-  /// Sends what is waiting, so that signing out does not lose it.
-  Future<void> signOut() async {
+  /// Sends what could still be undone, so that leaving does not lose it. Returns
+  /// whether everything has arrived. If not, the notices say what has not.
+  Future<bool> sendWaiting() async {
     await Future.wait([
       _deliveries.flush(),
       for (final queue in queues.values) queue.flush(),
     ]);
-    await _session.signOut();
+    return !_unsentDeliveries.keys.any((id) => tasks.data?.byId(id) != null) &&
+        !queues.values.any((queue) => queue.hasUnsent);
   }
+
+  /// Stops working at this venue for good.
+  Future<void> leaveMerchant() => _api.leave();
 
   // ----------------------------------------------------------------------- Tasks
 
@@ -494,11 +577,13 @@ class StaffController extends ChangeNotifier {
       case 'already_claimed':
         final by = error.body['claimed_by'];
         final name = by is Map ? by['name'] : null;
-        if (name is String) {
+        if (by is Map) {
           tasks.update(
             (list) => list.replacing(
               task.id,
-              (task) => task.claimedAs(Claimant(name: name, me: false)),
+              (task) => task.claimedAs(
+                Claimant(name: name is String ? name : null, me: false),
+              ),
             ),
           );
         }
@@ -512,7 +597,7 @@ class StaffController extends ChangeNotifier {
       case 'not_on_shift':
         // It ended on another phone.
         _shiftVersion++;
-        unawaited(_session.updateStaff(staff.withShift(null)));
+        unawaited(_access.updateMember(staff.withShift(null)));
         return ActionNotice(
           kind: NoticeKind.info,
           title: 'No estás en turno',
@@ -549,6 +634,12 @@ class StaffController extends ChangeNotifier {
 
   void openTable(String sessionId) {
     _leaveTable();
+    _enterTable(sessionId);
+    _syncFeeds();
+    notifyListeners();
+  }
+
+  void _enterTable(String sessionId) {
     _tableSessionId = sessionId;
     _table = Feed(
       () => _api.table(sessionId),
@@ -556,8 +647,6 @@ class StaffController extends ChangeNotifier {
       onLoaded: (_) => _onAnswer(),
       onRefused: _onFeedRefused,
     )..addListener(notifyListeners);
-    _syncFeeds();
-    notifyListeners();
   }
 
   void closeTableDetail() {

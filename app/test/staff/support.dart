@@ -9,8 +9,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:orders_app/shared/api_client.dart';
 import 'package:orders_app/shared/key_value_store.dart';
 import 'package:orders_app/staff/device.dart';
+import 'package:orders_app/staff/merchant_access.dart';
 import 'package:orders_app/staff/staff_session.dart';
 import 'package:orders_app/staff/ui/staff_app.dart';
+
+import 'fake_panel.dart';
+
+export 'fake_panel.dart';
 
 class FakeStore implements KeyValueStore {
   final values = <String, String>{};
@@ -37,11 +42,38 @@ class FakeDevice implements Device {
 
   @override
   Future<void> keepAwake(bool on) async => awake = on;
+
+  final shared = <String>[];
+  final printed = <String>[];
+  bool canPrint = true;
+  bool warns = false;
+
+  @override
+  bool canShare = false;
+
+  @override
+  Future<void> share(String text) async => shared.add(text);
+
+  @override
+  Future<bool> printHtml(String html) async {
+    if (canPrint) printed.add(html);
+    return canPrint;
+  }
+
+  @override
+  void warnBeforeClosing(bool on) => warns = on;
+
+  @override
+  String? webAddress = 'https://staff.example.test';
+
+  @override
+  String? tabNote;
 }
 
 typedef Reply = FutureOr<http.Response> Function();
 
-/// An API with scripted replies, by `METHOD /path` after `/v1/staff`.
+/// An API with scripted replies, by `METHOD /path`, without `/v1` and without
+/// `/staff` or `/auth`.
 class FakeServer {
   final requests = <http.Request>[];
 
@@ -55,6 +87,10 @@ class FakeServer {
   List<Map<String, Object?>> tables = [];
   List<Map<String, Object?>> items = [];
   Map<String, Object?> member = staffJson();
+
+  /// Whose keys these are. By default, of somebody with one venue.
+  Map<String, Object?>? account;
+  final panel = FakePanel();
   Map<String, Object?> detail = detailJson();
 
   void reply(String route, Reply reply) => (next[route] ??= []).add(reply);
@@ -68,7 +104,15 @@ class FakeServer {
   ];
 
   static String _route(http.Request r) =>
-      '${r.method} ${r.url.path.replaceFirst('/v1/staff', '')}';
+      '${r.method} ${r.url.path.replaceFirst(RegExp('^/v1(/staff|/auth)?(?=/)'), '')}';
+
+  /// The venue each request of a route was about.
+  List<String?> venues(String route) => [
+    for (final r in requests)
+      if (_route(r) == route) r.headers['X-Merchant-Id'],
+  ];
+
+  Map<String, Object?> get accountNow => account ?? accountOf(member);
 
   late final http.Client client = MockClient((request) async {
     requests.add(request);
@@ -88,9 +132,28 @@ class FakeServer {
 
   http.Response _default(String route, http.Request request) {
     final parts = route.split('/');
+    if (parts[1] == 'manager') return panel.answer(route, request);
     switch (route) {
-      case 'POST /login' || 'POST /refresh':
-        return json(sessionJson(staff: member));
+      case 'POST /login' || 'POST /refresh' || 'POST /sign-up':
+        return json(sessionJson(account: accountNow));
+      case 'GET /account':
+        return json(accountNow);
+      case 'PUT /account':
+        final name = (jsonDecode(request.body) as Map)['name'];
+        return json(account = {...accountNow, 'name': name});
+      case 'POST /account/merchants':
+        final body = jsonDecode(request.body) as Map;
+        return json(_join(body['id'] as String, body['name'] as String));
+      case 'POST /invitations/lookup':
+        return json({
+          'merchant_name': 'Bar Nuevo',
+          'role': 'waiter',
+          'expires_at': at(-60),
+        });
+      case 'POST /invitations/accept':
+        return json(_join('m9', 'Bar Nuevo', role: 'waiter'));
+      case 'POST /leave':
+        return http.Response('', 204);
       case 'POST /logout':
         return http.Response('', 204);
       case 'GET /me':
@@ -161,6 +224,20 @@ class FakeServer {
     }
     return apiError(404, 'not_found');
   }
+
+  Map<String, Object?> _join(
+    String id,
+    String name, {
+    String role = 'manager',
+  }) {
+    final merchant = merchantJson(id, name, role);
+    member = {...staffJson(role: role, onShift: false), 'merchant_name': name};
+    account = {
+      ...accountNow,
+      'merchants': [...accountNow['merchants']! as List, merchant],
+    };
+    return merchant;
+  }
 }
 
 /// The app with everything around it replaced.
@@ -174,9 +251,14 @@ class Harness {
 
   void signedInAs(String role, {bool onShift = true}) {
     server.member = staffJson(role: role, onShift: onShift);
-    store.values[StaffSession.storageKey] = jsonEncode(
-      sessionJson(staff: server.member, number: 0),
-    );
+    store.values[StaffSession.storageKey] = jsonEncode({
+      ...sessionJson(account: server.accountNow, number: 0),
+      'owner': 'ana',
+    });
+    store.values[MerchantAccess.storageKey] = jsonEncode({
+      'merchant_id': 'm1',
+      'member': server.member,
+    });
   }
 
   Future<void> open(WidgetTester tester) async {
@@ -184,6 +266,7 @@ class Harness {
       StaffApp(
         client: client,
         session: session,
+        store: store,
         device: device,
         preferences: preferences,
         now: tester.binding.clock.now,
@@ -210,6 +293,18 @@ Future<void> tapOn(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
   await tester.pump();
   await tester.tap(finder);
+  await settle(tester);
+}
+
+/// As if [address] had been typed in the browser, or opened from a link.
+Future<void> goTo(WidgetTester tester, String address) async {
+  await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+    'flutter/navigation',
+    const JSONMethodCodec().encodeMethodCall(
+      MethodCall('pushRouteInformation', {'location': address, 'state': null}),
+    ),
+    (_) {},
+  );
   await settle(tester);
 }
 
@@ -284,13 +379,31 @@ Map<String, Object?> staffJson({String role = 'waiter', bool onShift = true}) =>
     };
 
 Map<String, Object?> sessionJson({
-  Map<String, Object?>? staff,
+  Map<String, Object?>? account,
   int number = 1,
 }) => {
   'access_token': 'access-$number',
   'refresh_token': 'refresh-$number',
   'expires_in': 3600,
-  'staff': staff ?? staffJson(),
+  'account': account ?? accountOf(staffJson()),
+};
+
+Map<String, Object?> merchantJson(
+  String id, [
+  String name = 'Bar La Gaviota Inventada',
+  String role = 'waiter',
+]) => {'id': id, 'name': name, 'role': role};
+
+/// The account of somebody who works at one venue.
+Map<String, Object?> accountOf(Map<String, Object?> member) => {
+  'name': member['name'],
+  'merchants': [
+    merchantJson(
+      'm1',
+      member['merchant_name']! as String,
+      member['role']! as String,
+    ),
+  ],
 };
 
 Map<String, Object?> taskJson(

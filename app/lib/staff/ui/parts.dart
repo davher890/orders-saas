@@ -275,8 +275,44 @@ class FeedPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final failure = feed.failure;
-    if (feed.refusal != null) {
+    return LoadPlaceholder(
+      what: what,
+      failure: feed.failure,
+      refused: feed.refusal != null,
+      loading: feed.loading,
+      onRetry: feed.refresh,
+      retriesAlone: true,
+    );
+  }
+}
+
+/// What to show instead of something that has not been loaded.
+class LoadPlaceholder extends StatelessWidget {
+  const LoadPlaceholder({
+    super.key,
+    required this.what,
+    required this.failure,
+    required this.refused,
+    required this.loading,
+    required this.onRetry,
+    this.retriesAlone = false,
+  });
+
+  /// `los avisos`
+  final String what;
+  final ApiUnavailable? failure;
+  final bool refused;
+  final bool loading;
+  final VoidCallback onRetry;
+
+  /// Whether it keeps trying without being asked.
+  final bool retriesAlone;
+
+  @override
+  Widget build(BuildContext context) {
+    final failure = this.failure;
+    final trying = retriesAlone ? ' Lo seguimos intentando.' : '';
+    if (refused) {
       return MessageScreen(
         icon: Icons.block,
         title: 'No puedes ver $what',
@@ -295,11 +331,11 @@ class FeedPlaceholder extends StatelessWidget {
       icon: failure.reached ? Icons.cloud_off : Icons.wifi_off,
       title: 'No podemos cargar $what',
       body: failure.reached
-          ? 'El servidor no responde. Lo seguimos intentando.'
-          : 'No hay conexión. Lo seguimos intentando.',
+          ? 'El servidor no responde.$trying'
+          : 'No hay conexión.$trying',
       action: FilledButton(
-        onPressed: feed.loading ? null : feed.refresh,
-        child: Text(feed.loading ? 'Reintentando…' : 'Reintentar ahora'),
+        onPressed: loading ? null : onRetry,
+        child: Text(loading ? 'Reintentando…' : 'Reintentar ahora'),
       ),
     );
   }
@@ -320,7 +356,11 @@ Future<bool> askFirst(
         scrollable: true,
         actionsOverflowButtonSpacing: 8,
         title: Text(title),
-        content: Text(body),
+        // Short lines, also on a big screen.
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Text(body),
+        ),
         actions: [
           OutlinedButton(
             onPressed: () => Navigator.pop(context, false),

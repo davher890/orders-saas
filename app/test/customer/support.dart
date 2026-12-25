@@ -136,7 +136,8 @@ Map<String, Object?> menuJson({
   bool tortillaAvailable = true,
   bool withCheese = true,
   bool shortSections = false,
-}) => {
+  Set<String> drinks = const {},
+}) => _withDrinks(drinks, {
   'merchant': {'name': 'Bar La Gaviota Inventada'},
   'table': {'label': 'Terraza 1'},
   'accepting_orders': accepting,
@@ -227,7 +228,17 @@ Map<String, Object?> menuJson({
           'products': [_product(name, 'Uno de $name', 300)],
         },
   ],
-};
+});
+
+/// Everything is food except the products with these ids.
+Map<String, Object?> _withDrinks(Set<String> ids, Map<String, Object?> menu) {
+  for (final section in menu['sections']! as List) {
+    for (final product in (section as Map)['products'] as List) {
+      if (ids.contains((product as Map)['id'])) product['category'] = 'drink';
+    }
+  }
+  return menu;
+}
 
 Map<String, Object?> viewJson({
   String status = 'pending',

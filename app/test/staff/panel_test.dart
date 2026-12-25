@@ -1,0 +1,954 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
+import 'package:orders_app/staff/manager/manager_models.dart';
+import 'package:orders_app/staff/manager/table_qr.dart';
+import 'package:zxing2/qrcode.dart';
+
+import 'support.dart';
+
+/// What a phone reads, looking at [squares] drawn with [scale] pixels each.
+String scan(QrSquares squares, {int scale = 4}) {
+  final side = squares.size * scale;
+  final pixels = Int32List(side * side);
+  for (var y = 0; y < side; y++) {
+    for (var x = 0; x < side; x++) {
+      pixels[y * side + x] = squares.isDark(y ~/ scale, x ~/ scale)
+          ? 0xFF000000
+          : 0xFFFFFFFF;
+    }
+  }
+  final source = RGBLuminanceSource(side, side, pixels);
+  return QRCodeReader().decode(BinaryBitmap(HybridBinarizer(source))).text;
+}
+
+Finder field(String label) => find.widgetWithText(TextField, label);
+
+void main() {
+  late Harness harness;
+  late FakeServer server;
+  late FakePanel panel;
+
+  setUp(() {
+    harness = Harness()..signedInAs('manager');
+    server = harness.server;
+    panel = server.panel;
+  });
+
+  /// Tall enough for a whole form: what is under test is not the scrolling.
+  Future<void> open(WidgetTester tester, String address) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(800, 2400);
+    addTearDown(tester.view.reset);
+    await harness.open(tester);
+    await goTo(tester, address);
+  }
+
+  Future<void> choose(WidgetTester tester, String of, String action) async {
+    await tapOn(tester, find.byTooltip('Más acciones de $of'));
+    await tester.pumpAndSettle();
+    await tapOn(tester, find.text(action).last);
+    await tester.pumpAndSettle();
+  }
+
+  group('access', () {
+    for (final role in ['waiter', 'station']) {
+      testWidgets('$role has no panel, not even by its address', (
+        tester,
+      ) async {
+        harness = Harness()..signedInAs(role);
+        await harness.open(tester);
+        expect(find.text('Gestión'), findsNothing);
+        await goTo(tester, '/manage/menu');
+        expect(find.text('Carta'), findsNothing);
+        expect(
+          harness.server.routes.where((route) => route.contains('/manager/')),
+          isEmpty,
+        );
+      });
+    }
+
+    testWidgets('a manager whose role is changed is taken out of it', (
+      tester,
+    ) async {
+      await open(tester, '/manage/tables');
+      expect(find.text('Mesas y QR'), findsWidgets);
+      server
+        ..member = staffJson()
+        ..always['GET /manager/tables'] = (() => apiError(403, 'forbidden'))
+        ..always['POST /manager/tables'] = () => apiError(403, 'forbidden');
+      await background(tester);
+      await foreground(tester);
+      expect(find.text('Mesas y QR'), findsNothing);
+      expect(find.text('Nada por aceptar'), findsOneWidget);
+    });
+  });
+
+  group('guide', () {
+    testWidgets('says what is missing and goes away by itself', (tester) async {
+      harness.signedInAs('manager', onShift: false);
+      panel.staff = [personJson('me', 'Ana', role: 'manager', me: true)];
+      await open(tester, '/manage');
+      expect(find.text('Para empezar a recibir pedidos'), findsOneWidget);
+      await tapOn(tester, button('Crear mesas'));
+      await tester.enterText(field('Nombre común'), 'Mesa');
+      await settle(tester);
+      await tapOn(tester, button('Crear 10 mesas'));
+      await tester.pumpAndSettle();
+      expect(panel.tables, hasLength(10));
+
+      panel.sections = [
+        sectionJson('s1', 'Bebidas', products: [productJson('p1', 'Café')]),
+      ];
+      await goTo(tester, '/manage/menu');
+      await goTo(tester, '/manage');
+      expect(find.text('Para empezar a recibir pedidos'), findsNothing);
+      expect(find.text('No hay nadie en turno'), findsOneWidget);
+      await tapOn(tester, button('Empezar turno'));
+      expect(find.text('No hay nadie en turno'), findsNothing);
+      expect(server.venues('PUT /shift'), ['m1']);
+    });
+  });
+
+  group('tables', () {
+    testWidgets('several at once, with their names beforehand', (tester) async {
+      panel.tables = [managedTableJson('t2', 'Terraza 2')];
+      await open(tester, '/manage/tables');
+      await tapOn(tester, button('Crear mesas'));
+      await tester.enterText(field('Nombre común'), 'Terraza');
+      await tester.enterText(field('Al número'), '4');
+      await settle(tester);
+      expect(find.text('Terraza 1 · Terraza 3 · Terraza 4'), findsOneWidget);
+      expect(find.text('1 ya existe y se queda como está.'), findsOneWidget);
+      // The answer is lost: they are not created twice.
+      server.reply('POST /manager/tables', () {
+        for (var i = 1; i <= 4; i++) {
+          if (i != 2) panel.tables.add(managedTableJson('n$i', 'Terraza $i'));
+        }
+        return offline();
+      });
+      await tapOn(tester, button('Crear 3 mesas'));
+      expect(find.text('Sin conexión'), findsOneWidget);
+      await tapOn(tester, find.byType(FilledButton).last);
+      await tester.pumpAndSettle();
+      expect(server.bodies('POST /manager/tables').first, {
+        'labels': ['Terraza 1', 'Terraza 2', 'Terraza 3', 'Terraza 4'],
+      });
+      expect(panel.tables, hasLength(4));
+      expect(find.text('Terraza 4'), findsOneWidget);
+    });
+
+    testWidgets('a range that makes no sense is not sent', (tester) async {
+      await open(tester, '/manage/tables');
+      await tapOn(tester, button('Crear mesas').first);
+      await tester.enterText(field('Nombre común'), 'Terraza');
+      for (final (last, error) in [
+        ('0', 'El último número no puede ser menor que el primero'),
+        ('101', 'Crea como mucho 100 mesas cada vez'),
+        ('', 'Escribe dos números, por ejemplo del 1 al 12'),
+      ]) {
+        await tester.enterText(field('Al número'), last);
+        await settle(tester);
+        expect(find.textContaining(error), findsOneWidget, reason: last);
+        await tapOn(tester, button('Crear mesas').last);
+      }
+      expect(server.count('POST /manager/tables'), 0);
+    });
+
+    testWidgets('rename, retire, restore and renew', (tester) async {
+      panel.tables = [
+        managedTableJson('t1', 'Terraza 1', status: 'open'),
+        managedTableJson('t2', 'Terraza 2'),
+        managedTableJson('t3', 'Terraza 3', active: false),
+      ];
+      await open(tester, '/manage/tables');
+
+      await choose(tester, 'Terraza 2', 'Cambiar nombre');
+      server.reply(
+        'PUT /manager/tables/t2',
+        () => apiError(409, 'label_taken'),
+      );
+      await tester.enterText(field('Nombre de la mesa'), 'Terraza 1');
+      await tapOn(tester, button('Guardar'));
+      expect(
+        find.text('Ya hay una mesa activa con ese nombre'),
+        findsOneWidget,
+      );
+      await tester.enterText(field('Nombre de la mesa'), 'Barra');
+      await tapOn(tester, button('Guardar'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Más acciones de Barra'), findsOneWidget);
+
+      await choose(tester, 'Terraza 1', 'Retirar mesa');
+      server.reply(
+        'POST /manager/tables/t1/retire',
+        () => apiError(409, 'table_in_use'),
+      );
+      await tapOn(tester, button('Retirar mesa'));
+      await tester.pumpAndSettle();
+      expect(panel.tables.first['is_active'], isTrue);
+      expect(find.textContaining('Terraza 1'), findsWidgets);
+
+      await choose(tester, 'Barra', 'Renovar QR');
+      expect(
+        find.textContaining('dejará de servir en este momento'),
+        findsOneWidget,
+      );
+      await tapOn(tester, button('Renovar QR'));
+      await tester.pumpAndSettle();
+      expect(server.bodies('POST /manager/tables/t2/renew-qr'), [
+        {'current_qr_token': 'token-t2'},
+      ]);
+
+      await tapOn(tester, find.textContaining('Mesas retiradas'));
+      for (final code in ['label_taken', 'too_many_tables']) {
+        server.reply(
+          'POST /manager/tables/t3/restore',
+          () => apiError(409, code),
+        );
+        await tapOn(tester, button('Restaurar'));
+        await tester.pumpAndSettle();
+        expect(panel.tables.last['is_active'], isFalse);
+      }
+      await tapOn(tester, button('Restaurar'));
+      await tester.pumpAndSettle();
+      expect(panel.tables.last['is_active'], isTrue);
+    });
+
+    test('the QR says exactly the link of the table', () {
+      const token = 'Zx81_abc-DEF0123456789xyzABCDEF0123456789ab';
+      final link = tableLink(
+        token,
+        FakeDevice()..webAddress = 'https://pedir.example.test/',
+      );
+      expect(link, 'https://pedir.example.test/t/$token');
+      final squares = QrSquares(link);
+      expect(scan(squares), link);
+      for (var i = 0; i < squares.size; i++) {
+        for (var margin = 0; margin < 4; margin++) {
+          expect(squares.isDark(margin, i), isFalse);
+          expect(squares.isDark(i, margin), isFalse);
+          expect(squares.isDark(squares.size - 1 - margin, i), isFalse);
+          expect(squares.isDark(i, squares.size - 1 - margin), isFalse);
+        }
+      }
+    });
+
+    test('links lead to the web that is open, or to WEB_URL on a phone', () {
+      final device = FakeDevice()..webAddress = 'http://localhost:8080';
+      expect(tableLink('abc', device), 'http://localhost:8080/t/abc');
+      expect(invitationLink('abc', device), 'http://localhost:8080/invite#abc');
+      device.webAddress = null;
+      expect(tableLink('abc', device), 'http://localhost:8080/t/abc');
+    });
+
+    testWidgets('prints one or all of the active ones', (tester) async {
+      panel.tables = [
+        managedTableJson('t1', 'Terraza <1>'),
+        managedTableJson('t2', 'Terraza 2'),
+        managedTableJson('t3', 'Vieja', active: false),
+      ];
+      await open(tester, '/manage/tables');
+      await tapOn(tester, button('Imprimir todos los QR'));
+      final sheet = harness.device.printed.single;
+      expect('<svg'.allMatches(sheet), hasLength(2));
+      expect(sheet, contains('Terraza &lt;1&gt;'));
+      expect(sheet, isNot(contains('Vieja')));
+      expect(sheet, contains('Bar La Gaviota Inventada'));
+      expect(sheet, contains('Escanea para ver la carta y pedir'));
+      final table = ManagedTable.fromJson(panel.tables[1]);
+      expect(
+        sheet,
+        contains(QrSquares(tableLink(table.qrToken, harness.device)).svg),
+      );
+
+      harness.device.canPrint = false;
+      await tapOn(tester, button('Imprimir todos los QR'));
+      await tester.pumpAndSettle();
+      expect(find.text('No se puede imprimir desde aquí'), findsOneWidget);
+    });
+  });
+
+  group('menu', () {
+    setUp(() {
+      panel.sections = [
+        sectionJson(
+          's1',
+          'Bebidas',
+          products: [
+            productJson('p1', 'Café', groups: [groupJson()]),
+            productJson('p2', 'Agua'),
+          ],
+        ),
+        sectionJson('s2', 'Raciones'),
+      ];
+    });
+
+    testWidgets('sections are under what their products are', (tester) async {
+      final food = {...productJson('p3', 'Bravas'), 'category': 'food'};
+      panel.sections = [
+        sectionJson('s1', 'Vinos', products: [productJson('p1', 'Tinto')]),
+        sectionJson('s2', 'Raciones', products: [food]),
+        sectionJson('s3', 'Postres'),
+        sectionJson(
+          's4',
+          'Desayunos',
+          products: [productJson('p4', 'Té'), food],
+        ),
+      ];
+      await open(tester, '/manage/menu');
+      final tops = [
+        for (final text in ['Bebida', 'Comida', 'Sin productos', 'Variado'])
+          tester.getTopLeft(find.text(text).first).dy,
+      ];
+      expect(tops, [...tops]..sort());
+      expect(
+        tester.getTopLeft(find.text('Raciones').first).dy,
+        greaterThan(tops[1]),
+      );
+    });
+
+    testWidgets('creates a section', (tester) async {
+      await open(tester, '/manage/menu');
+      await tapOn(tester, button('Crear sección'));
+      await tester.enterText(field('Nombre de la sección'), 'Postres');
+      await tapOn(tester, button('Crear sección').last);
+      await tester.pumpAndSettle();
+      expect(panel.sections.last['name'], 'Postres');
+    });
+
+    testWidgets('reorders with buttons, and says if it has changed', (
+      tester,
+    ) async {
+      await open(tester, '/manage/menu/s1');
+      await tapOn(tester, find.textContaining('Ordenar'));
+      await tester.pumpAndSettle();
+      await tapOn(tester, find.byTooltip('Subir Agua'));
+      server.reply(
+        'PUT /manager/sections/s1/products/order',
+        () => apiError(409, 'menu_changed'),
+      );
+      await tapOn(tester, button('Guardar orden'));
+      expect(find.text('La carta ha cambiado'), findsOneWidget);
+      await tapOn(tester, find.byTooltip('Bajar Café'));
+      await tapOn(tester, button('Guardar orden'));
+      await tester.pumpAndSettle();
+      expect(server.bodies('PUT /manager/sections/s1/products/order').last, {
+        'ids': ['p2', 'p1'],
+      });
+      expect([for (final p in panel.products) p['id']], ['p2', 'p1']);
+    });
+
+    testWidgets('sold out from the list, also the options', (tester) async {
+      await open(tester, '/manage/menu/s1');
+      await tapOn(tester, find.text('Disponible').last);
+      expect(panel.product('p2')['is_available'], isFalse);
+      expect(find.text('Agotado'), findsOneWidget);
+
+      await choose(tester, 'Café', 'Opciones agotadas');
+      final dialog = find.byType(AlertDialog);
+      Finder available() =>
+          find.descendant(of: dialog, matching: find.text('Disponible'));
+      await tapOn(tester, available().first);
+      await tapOn(tester, available().first);
+      expect(tag('Así no se puede pedir este producto'), findsOneWidget);
+      await tapOn(tester, button('Cerrar'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('No se puede pedir: en «Tipo»'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('retires and restores a section', (tester) async {
+      await open(tester, '/manage/menu/s1');
+      await choose(tester, 'Bebidas', 'Retirar sección');
+      expect(find.textContaining('con sus 2 productos'), findsOneWidget);
+      await tapOn(tester, button('Retirar sección'));
+      await tester.pumpAndSettle();
+      expect(panel.sections.first['is_active'], isFalse);
+      await tapOn(tester, find.textContaining('Secciones retiradas'));
+      await tapOn(tester, button('Restaurar'));
+      await tester.pumpAndSettle();
+      expect(panel.sections.first['is_active'], isTrue);
+    });
+  });
+
+  group('product form', () {
+    setUp(() {
+      panel.sections = [
+        sectionJson(
+          's1',
+          'Bebidas',
+          products: [
+            productJson('p1', 'Café', groups: [groupJson()]),
+          ],
+        ),
+        sectionJson('s2', 'Raciones'),
+      ];
+    });
+
+    Future<void> fill(WidgetTester tester) async {
+      await tester.enterText(field('Nombre'), 'Tortilla');
+      await tester.enterText(field('Precio, con impuestos'), '8,5');
+      await tapOn(tester, button('Comida'));
+      await settle(tester);
+    }
+
+    Map<String, Object?> sent(int index) {
+      final puts = [
+        for (final request in server.requests)
+          if (request.method == 'PUT' &&
+              request.url.path.startsWith('/v1/manager/products/'))
+            request,
+      ];
+      return {
+        'path': puts[index].url.path,
+        ...jsonDecode(puts[index].body) as Map<String, Object?>,
+      };
+    }
+
+    int puts() => server.routes
+        .where((route) => route.startsWith('PUT /manager/products/'))
+        .length;
+
+    testWidgets('does not save until the allergens have been said', (
+      tester,
+    ) async {
+      await open(tester, '/manage/menu/s2/new');
+      await fill(tester);
+      expect(find.text('Se guardará como 8,50\u00A0€'), findsOneWidget);
+      await tapOn(tester, button('Guardar'));
+      expect(puts(), 0);
+      expect(
+        find.textContaining('Marca los que tiene, o «No tiene ninguno»'),
+        findsOneWidget,
+      );
+      // Marking one and unmarking it is not saying that there are none.
+      await tapOn(tester, button('Huevo'));
+      await tapOn(tester, button('Huevo'));
+      await tapOn(tester, button('Guardar'));
+      expect(puts(), 0);
+
+      await tapOn(tester, button('Huevo'));
+      await tapOn(tester, button('Guardar'));
+      expect(sent(0), {
+        'path': startsWith('/v1/manager/products/'),
+        'version': null,
+        'section_id': 's2',
+        'name': 'Tortilla',
+        'description': null,
+        'category': 'food',
+        // Suggested by what it is.
+        'station': 'kitchen',
+        'price_cents': 850,
+        'allergens': ['eggs'],
+        'option_groups': <Object>[],
+      });
+      expect(find.text('Tortilla'), findsOneWidget);
+      expect(find.text('Tortilla guardado'), findsOneWidget);
+      expect(harness.device.warns, isFalse);
+    });
+
+    testWidgets('saying that there are none does not wipe what is marked', (
+      tester,
+    ) async {
+      await open(tester, '/manage/menu/s2/new');
+      await fill(tester);
+      await tapOn(tester, button('Pescado'));
+      await tester.tap(button('No tiene ninguno'), warnIfMissed: false);
+      await settle(tester);
+      await tapOn(tester, button('Guardar'));
+      expect(sent(0)['allergens'], ['fish']);
+    });
+
+    testWidgets('several in a row keep what is usually the same', (
+      tester,
+    ) async {
+      await open(tester, '/manage/menu/s2/new');
+      await fill(tester);
+      await tapOn(tester, button('Barra'));
+      await tapOn(tester, button('Huevo'));
+      await tapOn(tester, button('Añadir opciones'));
+      await tapOn(tester, find.byTooltip('Quitar grupo 1'));
+      await tapOn(tester, button('Guardar y crear otro'));
+      await settle(tester);
+      expect(find.text('Tortilla guardado'), findsOneWidget);
+      expect(find.text('Crear producto'), findsOneWidget);
+      expect(find.text('8,5'), findsNothing);
+      expect(harness.device.warns, isFalse);
+
+      // Ready to type the next one. Its allergens have to be said again.
+      tester.testTextInput.enterText('Croquetas');
+      await settle(tester);
+      expect(
+        tester.widget<TextField>(field('Nombre')).controller!.text,
+        'Croquetas',
+      );
+      await tester.enterText(field('Precio, con impuestos'), '9');
+      await tapOn(tester, button('Guardar y crear otro'));
+      expect(puts(), 1);
+      expect(find.textContaining('Marca los que tiene'), findsOneWidget);
+      await tapOn(tester, button('No tiene ninguno'));
+
+      // It is still to go on with another one after trying again.
+      panel.losesSaves = true;
+      await tapOn(tester, button('Guardar y crear otro'));
+      expect(button('Guardar y crear otro'), findsNothing);
+      panel.losesSaves = false;
+      await tapOn(tester, button('Reintentar'));
+      await settle(tester);
+      expect(find.text('Croquetas guardado'), findsOneWidget);
+      expect(find.text('Crear producto'), findsOneWidget);
+      expect(sent(1)['path'], isNot(sent(0)['path']));
+      expect(sent(2)['path'], sent(1)['path']);
+      expect(
+        [sent(1)['section_id'], sent(1)['category'], sent(1)['station']],
+        ['s2', 'food', 'bar'],
+      );
+
+      await tapOn(tester, button('Terminar'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Salir sin guardar?'), findsNothing);
+      expect(find.text('Croquetas'), findsOneWidget);
+    });
+
+    testWidgets('goes to what is wrong, also with the keyboard', (
+      tester,
+    ) async {
+      await open(tester, '/manage/menu/s2/new');
+      await tester.enterText(field('Nombre'), 'Tortilla');
+      await tapOn(tester, button('Guardar'));
+      await settle(tester);
+      tester.testTextInput.enterText('8,5');
+      await settle(tester);
+      expect(find.text('Se guardará como 8,50\u00A0€'), findsOneWidget);
+    });
+
+    testWidgets('a group with options is not removed by accident', (
+      tester,
+    ) async {
+      await open(tester, '/manage/menu/s1/p1');
+      await tapOn(tester, find.byTooltip('Quitar Tipo'));
+      await tester.pumpAndSettle();
+      await tapOn(tester, button('Volver'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Quitar Tipo'), findsOneWidget);
+      await tapOn(tester, find.byTooltip('Quitar Tipo'));
+      await tester.pumpAndSettle();
+      await tapOn(tester, button('Quitar grupo'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Quitar Tipo'), findsNothing);
+    });
+
+    testWidgets('the first product says what comes next', (tester) async {
+      panel
+        ..sections = [sectionJson('s2', 'Raciones')]
+        ..tables = [];
+      await open(tester, '/manage');
+      await goTo(tester, '/manage/menu/s2/new');
+      await fill(tester);
+      await tapOn(tester, button('No tiene ninguno'));
+      await tapOn(tester, button('Guardar'));
+      await settle(tester);
+      expect(find.text('Lo siguiente es crear las mesas.'), findsOneWidget);
+      await tapOn(tester, button('Ir a las mesas'));
+      await tapOn(tester, button('Crear mesas'));
+      await tester.enterText(field('Nombre común'), 'Mesa');
+      await settle(tester);
+      await tapOn(tester, button('Crear 10 mesas'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('haya alguien en turno'), findsOneWidget);
+      await tapOn(tester, button('Ver el resumen'));
+      await tester.pumpAndSettle();
+      expect(button('Ver el resumen'), findsNothing);
+      expect(find.text('10 mesas activas'), findsOneWidget);
+    });
+
+    testWidgets('the options need theirs too', (tester) async {
+      await open(tester, '/manage/menu/s2/new');
+      await fill(tester);
+      await tapOn(tester, button('No tiene ninguno'));
+      await tapOn(tester, button('Añadir opciones'));
+      await tester.enterText(field('Nombre del grupo'), 'Extras');
+      await tester.enterText(field('Opción 1'), 'Con cebolla');
+      await tester.enterText(field('Opción 2'), 'Con queso');
+      await tester.enterText(field('Suplemento').last, '1');
+      await tapOn(tester, button('Opcional'));
+      await tapOn(tester, find.byTooltip('Cuántas como máximo: más'));
+      await tapOn(tester, button('Guardar'));
+      expect(puts(), 0);
+      expect(find.textContaining('Marca los que añade'), findsNWidgets(2));
+      await tapOn(tester, button('No añade alérgenos').first);
+      await tapOn(tester, button('Marcar cuáles añade').last);
+      await tapOn(tester, button('Leche').last);
+      await tapOn(tester, button('Guardar'));
+      final group = (sent(0)['option_groups']! as List).single as Map;
+      expect(group['name'], 'Extras');
+      expect([group['min_choices'], group['max_choices']], [0, 2]);
+      final [onion, cheese] = group['options'] as List;
+      expect(onion['allergens'], isEmpty);
+      expect(onion['price_delta_cents'], 0);
+      expect(cheese['allergens'], ['milk']);
+      expect(cheese['price_delta_cents'], 100);
+      expect({group['id'], onion['id'], cheese['id']}, hasLength(3));
+    });
+
+    testWidgets('a price that makes no sense is not sent', (tester) async {
+      await open(tester, '/manage/menu/s1/p1');
+      for (final price in ['', 'gratis', '2,505', '1000,01']) {
+        await tester.enterText(field('Precio, con impuestos'), price);
+        await tapOn(tester, button('Guardar'));
+      }
+      expect(puts(), 0);
+    });
+
+    testWidgets('trying again after losing the answer duplicates nothing', (
+      tester,
+    ) async {
+      await open(tester, '/manage/menu/s2/new');
+      await fill(tester);
+      await tapOn(tester, button('No tiene ninguno'));
+      // It arrives, but nobody knows.
+      panel.losesSaves = true;
+      await tapOn(tester, button('Guardar'));
+      expect(find.text('Sin conexión'), findsOneWidget);
+      panel.losesSaves = false;
+      // And now it is changed before trying again.
+      await tester.enterText(field('Precio, con impuestos'), '9');
+      await tapOn(tester, button('Reintentar'));
+      await settle(tester);
+      expect(sent(1)['path'], sent(0)['path']);
+      final saved = panel.products.where((p) => p['name'] == 'Tortilla');
+      expect(saved.single['price_cents'], 900);
+      expect(find.text('Tortilla guardado'), findsOneWidget);
+    });
+
+    testWidgets('somebody else saved it: nothing is lost', (tester) async {
+      await open(tester, '/manage/menu/s1/p1');
+      expect(find.text('1,50'), findsOneWidget);
+      await tester.enterText(field('Precio, con impuestos'), '1,80');
+      panel.product('p1')
+        ..['version'] = 4
+        ..['name'] = 'Café solo';
+      await tapOn(tester, button('Guardar'));
+      expect(find.text('Otra persona lo ha guardado antes'), findsOneWidget);
+      expect(find.text('Guardado ahora: Café solo'), findsOneWidget);
+      expect(find.text('Lo tuyo: 1,80\u00A0€'), findsOneWidget);
+      expect(find.text('1,80'), findsOneWidget);
+      expect(panel.product('p1')['name'], 'Café solo');
+
+      await tapOn(tester, button('Guardar lo mío encima').first);
+      expect(sent(1)['version'], 4);
+      expect(panel.product('p1')['name'], 'Café');
+      expect(panel.product('p1')['price_cents'], 180);
+    });
+
+    testWidgets('or it is discarded for theirs', (tester) async {
+      await open(tester, '/manage/menu/s1/p1');
+      await tester.enterText(field('Precio, con impuestos'), '1,80');
+      panel.product('p1')
+        ..['version'] = 4
+        ..['name'] = 'Café solo';
+      await tapOn(tester, button('Guardar'));
+      await tapOn(tester, button('Descartar lo mío'));
+      expect(find.text('Café solo'), findsOneWidget);
+      expect(find.text('1,50'), findsOneWidget);
+      expect(harness.device.warns, isFalse);
+    });
+
+    testWidgets('leaving with changes asks first', (tester) async {
+      await open(tester, '/manage/menu/s1/p1');
+      expect(harness.device.warns, isFalse);
+      await tester.enterText(field('Nombre'), 'Cortado');
+      await settle(tester);
+      expect(harness.device.warns, isTrue);
+      for (final leave in <Future<void> Function()>[
+        () => tapOn(tester, button('Cancelar')),
+        () => tapOn(tester, find.text('Avisos')),
+        () => tester.binding.handlePopRoute().then((_) {}),
+        () => goTo(tester, '/tables'),
+      ]) {
+        await leave();
+        await tester.pumpAndSettle();
+        expect(find.text('¿Salir sin guardar?'), findsOneWidget);
+        await tapOn(tester, button('Seguir editando'));
+        await tester.pumpAndSettle();
+        expect(find.text('Cortado'), findsOneWidget);
+      }
+      await tapOn(tester, button('Cancelar'));
+      await tester.pumpAndSettle();
+      await tapOn(tester, button('Salir sin guardar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Editar producto'), findsNothing);
+      expect(puts(), 0);
+    });
+
+    testWidgets('it is sent once, however many taps', (tester) async {
+      await open(tester, '/manage/menu/s1/p1');
+      final answer = Completer<http.Response>();
+      server.reply('PUT /manager/products/p1', () => answer.future);
+      await tapOn(tester, button('Guardar'));
+      await tester.tap(button('Guardando…'), warnIfMissed: false);
+      await settle(tester);
+      expect(puts(), 1);
+      answer.complete(json({'id': 'p1', 'version': 4}));
+      await settle(tester);
+    });
+  });
+
+  group('staff', () {
+    setUp(() {
+      panel.staff = [
+        personJson('me', 'Ana', role: 'manager', me: true, onShift: true),
+        personJson('luis', 'Luis', onShift: true, tasks: 2),
+        personJson('gone', null, active: false),
+        personJson('eva', 'Eva', active: false),
+      ];
+      panel.invitations = [invitationJson('i1', 'station')];
+    });
+
+    testWidgets('changes the role and the access', (tester) async {
+      await open(tester, '/manage/staff');
+      expect(find.text('Cuenta borrada'), findsOneWidget);
+      expect(find.byTooltip('Más acciones de Cuenta borrada'), findsNothing);
+
+      await choose(tester, 'Luis', 'Cambiar puesto');
+      await tapOn(tester, find.text('Encargado/a').last);
+      await tapOn(tester, button('Cambiar puesto'));
+      await tester.pumpAndSettle();
+      expect(server.bodies('PUT /manager/staff/luis'), [
+        {'role': 'manager', 'is_active': true},
+      ]);
+
+      await choose(tester, 'Luis', 'Desactivar');
+      expect(find.textContaining('su turno terminará'), findsOneWidget);
+      // A link they were given would let them in again.
+      expect(find.textContaining('1 invitación pendiente'), findsOneWidget);
+      await tapOn(tester, button('Desactivar'));
+      await tester.pumpAndSettle();
+      expect(panel.staff[1]['is_active'], isFalse);
+
+      await choose(tester, 'Eva', 'Reactivar');
+      expect(server.bodies('PUT /manager/staff/eva'), [
+        {'role': 'waiter', 'is_active': true},
+      ]);
+    });
+
+    testWidgets('the last manager is explained', (tester) async {
+      await open(tester, '/manage/staff');
+      server.reply(
+        'PUT /manager/staff/me',
+        () => apiError(409, 'last_manager'),
+      );
+      await choose(tester, 'Ana', 'Cambiar puesto');
+      await tapOn(tester, find.text('Camarero/a').last);
+      expect(find.text('Dejarás de administrar este bar'), findsOneWidget);
+      await tapOn(tester, button('Cambiar puesto'));
+      await tester.pumpAndSettle();
+      expect(panel.staff.first['role'], 'manager');
+      expect(find.textContaining('encargad'), findsWidgets);
+    });
+
+    testWidgets('an invitation shows its link once, to copy or share', (
+      tester,
+    ) async {
+      harness.device.canShare = true;
+      final copied = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied.add((call.arguments as Map)['text'] as String);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await open(tester, '/manage/staff');
+      await tapOn(tester, button('Invitar'));
+      await tester.pumpAndSettle();
+      server.reply(
+        'POST /manager/invitations',
+        () => apiError(409, 'too_many_invitations'),
+      );
+      await tapOn(tester, button('Crear enlace'));
+      await tapOn(tester, button('Crear enlace'));
+      final id = panel.invitations.last['id'];
+      final link = 'https://staff.example.test/invite#secret-$id';
+      expect(find.text(link), findsOneWidget);
+      await tapOn(tester, button('Copiar enlace'));
+      expect(copied, [link]);
+      expect(button('Copiado'), findsOneWidget);
+      await tapOn(tester, button('Compartir'));
+      expect(harness.device.shared, [link]);
+      await tapOn(tester, button('Hecho'));
+      await tester.pumpAndSettle();
+      expect(find.text(link), findsNothing);
+
+      // Closing it without having copied it would lose it.
+      await tapOn(tester, button('Invitar'));
+      await tester.pumpAndSettle();
+      await tapOn(tester, button('Crear enlace'));
+      await tapOn(tester, button('Hecho'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Cerrar sin copiar el enlace?'), findsOneWidget);
+      await tapOn(tester, button('Volver'));
+      await tester.pumpAndSettle();
+      expect(button('Copiar enlace'), findsOneWidget);
+      await tapOn(tester, button('Hecho'));
+      await tester.pumpAndSettle();
+      await tapOn(tester, button('Cerrar'));
+      await tester.pumpAndSettle();
+      expect(button('Copiar enlace'), findsNothing);
+
+      await tapOn(tester, button('Anular').first);
+      await tester.pumpAndSettle();
+      await tapOn(tester, button('Anular invitación'));
+      await tester.pumpAndSettle();
+      expect(server.count('DELETE /manager/invitations/i1'), 1);
+    });
+  });
+
+  group('orders', () {
+    testWidgets('those in progress are polled only while seen', (tester) async {
+      panel.active = [orderSessionJson('a', 'Terraza 1', status: 'open')];
+      await open(tester, '/manage/orders');
+      expect(find.text('Terraza 1'), findsOneWidget);
+      expect(find.textContaining('por Marta'), findsOneWidget);
+      expect(find.textContaining('Muy caliente'), findsOneWidget);
+      expect(find.textContaining('TPV'), findsOneWidget);
+      const route = 'GET /manager/orders/active';
+      final before = server.count(route);
+      await tester.pump(const Duration(seconds: 5));
+      expect(server.count(route), before + 1);
+      server.always[route] = offline;
+      await tester.pump(const Duration(seconds: 5));
+      await settle(tester);
+      expect(find.text('Terraza 1'), findsOneWidget);
+      expect(find.text('Puede que esto no esté al día'), findsOneWidget);
+      await goTo(tester, '/manage/staff');
+      final then = server.count(route);
+      await tester.pump(const Duration(seconds: 30));
+      expect(server.count(route), then);
+    });
+
+    testWidgets('dates what did not happen on the day it was closed', (
+      tester,
+    ) async {
+      panel.history = {
+        null: (
+          sessions: [
+            {
+              ...orderSessionJson('a', 'Mesa 5'),
+              'created_at': '2014-12-30T21:05:00Z',
+              'closed_at': '2015-01-01T10:00:00Z',
+            },
+          ],
+          next: null,
+        ),
+      };
+      await open(tester, '/manage/orders/history');
+      expect(
+        find.textContaining('Primer pedido el 30 de diciembre a las'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Cerrada a las'), findsOneWidget);
+    });
+
+    testWidgets(
+      'looks for a table in the whole day, not only in what is seen',
+      (tester) async {
+        const route = 'GET /manager/orders/history';
+        panel.history = {
+          null: (sessions: [orderSessionJson('a', 'Mesa 1')], next: 'two'),
+          'two': (sessions: [orderSessionJson('b', 'Mesa 2')], next: 'three'),
+          'three': (sessions: [orderSessionJson('c', 'Terraza 5')], next: null),
+        };
+        await open(tester, '/manage/orders/history?day=2026-12-23');
+        expect(server.count(route), 1);
+        await tester.enterText(field('Buscar una mesa'), 'terraza');
+        await settle(tester);
+        expect(server.count(route), 3);
+        expect(find.text('Terraza 5'), findsOneWidget);
+        expect(find.text('Mesa 1'), findsNothing);
+        expect(find.text('1 de las 3 mesas de ese día.'), findsOneWidget);
+
+        // The next day too, and a failure is never taken for "there is none".
+        server.reply(route, offline);
+        await tapOn(tester, find.byTooltip('Día anterior'));
+        await settle(tester);
+        expect(find.text('Reintentar ahora'), findsOneWidget);
+        await tapOn(tester, button('Reintentar ahora'));
+        await settle(tester);
+        expect(find.text('Terraza 5'), findsOneWidget);
+        await tester.enterText(field('Buscar una mesa'), 'patio');
+        await settle(tester);
+        expect(
+          find.text('Ninguna mesa con ese nombre ese día'),
+          findsOneWidget,
+        );
+        await tapOn(tester, find.byTooltip('Ver todas las mesas'));
+        await settle(tester);
+        expect(find.text('Mesa 1'), findsOneWidget);
+      },
+    );
+
+    testWidgets('the history goes by pages', (tester) async {
+      panel.history = {
+        null: (sessions: [orderSessionJson('a', 'Terraza 1')], next: 'more'),
+        'more': (
+          sessions: [
+            // Closed meanwhile, so it comes again.
+            orderSessionJson('a', 'Terraza 1'),
+            orderSessionJson('b', 'Terraza 2', rejected: true),
+          ],
+          next: null,
+        ),
+      };
+      const route = 'GET /manager/orders/history';
+      await open(tester, '/manage/orders/history?day=2026-12-23');
+      expect(server.requests.last.url.queryParameters['day'], '2026-12-23');
+      expect(find.textContaining('por Luis'), findsOneWidget);
+      server.reply(route, offline);
+      await tapOn(tester, button('Cargar más'));
+      expect(find.text('Terraza 1'), findsOneWidget);
+      expect(find.text('No hemos podido cargar más'), findsOneWidget);
+      await tapOn(tester, button('Reintentar'));
+      expect(find.text('Terraza 1'), findsOneWidget);
+      expect(find.text('Terraza 2'), findsOneWidget);
+      expect(tag('Rechazada'), findsOneWidget);
+      expect(button('Cargar más'), findsNothing);
+      expect(find.text('Muy caliente'), findsNothing);
+      await tapOn(tester, button('2 artículos').first);
+      expect(find.textContaining('Muy caliente'), findsOneWidget);
+    });
+  });
+
+  testWidgets('the names of the bar and of oneself', (tester) async {
+    await open(tester, '/manage');
+    await tapOn(tester, find.byTooltip('Tu cuenta'));
+    await tester.pumpAndSettle();
+    await tapOn(tester, button('Cambiar el nombre del bar'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field('Nombre del bar'), 'Bar Nuevo');
+    server.member = {...server.member, 'merchant_name': 'Bar Nuevo'};
+    await tapOn(tester, button('Guardar'));
+    await tester.pumpAndSettle();
+    expect(server.bodies('PUT /manager/merchant'), [
+      {'name': 'Bar Nuevo'},
+    ]);
+    expect(find.textContaining('Bar Nuevo'), findsWidgets);
+  });
+}

@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 import 'package:web/web.dart' hide Device;
 
@@ -69,6 +71,84 @@ class PlatformDevice implements Device {
       }
     } catch (_) {
       // Not supported, without HTTPS, or low battery.
+    }
+  }
+
+  @override
+  bool get canShare => window.navigator.has('share');
+
+  @override
+  Future<void> share(String text) async {
+    try {
+      await window.navigator.share(ShareData(text: text)).toDart;
+    } catch (_) {
+      // Closed without choosing an app, or not allowed.
+    }
+  }
+
+  HTMLIFrameElement? _printing;
+
+  /// In a frame of its own, so that only the sheet is printed.
+  @override
+  Future<bool> printHtml(String html) async {
+    try {
+      _printing?.remove();
+      final frame = _printing = HTMLIFrameElement();
+      // Out of sight, but with a size: a hidden frame prints blank.
+      frame
+        ..tabIndex = -1
+        ..ariaHidden = 'true'
+        ..style.cssText =
+            'position:fixed;left:-10000px;width:210mm;height:297mm;border:0'
+        ..srcdoc = html.toJS;
+      final loaded = Completer<void>();
+      frame.addEventListener(
+        'load',
+        ((Event _) {
+          if (!loaded.isCompleted) loaded.complete();
+        }).toJS,
+      );
+      document.body!.append(frame);
+      await loaded.future.timeout(const Duration(seconds: 10));
+      final page = frame.contentWindow!;
+      page.focus();
+      page.print();
+      window.focus();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  late final _onClosing = ((Event event) => event.preventDefault()).toJS;
+
+  @override
+  void warnBeforeClosing(bool on) => on
+      ? window.addEventListener('beforeunload', _onClosing)
+      : window.removeEventListener('beforeunload', _onClosing);
+
+  @override
+  String? get webAddress => window.location.origin;
+
+  static const _tabKey = 'staff.tab';
+
+  @override
+  String? get tabNote {
+    try {
+      return window.sessionStorage.getItem(_tabKey);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  set tabNote(String? note) {
+    try {
+      note == null
+          ? window.sessionStorage.removeItem(_tabKey)
+          : window.sessionStorage.setItem(_tabKey, note);
+    } catch (_) {
+      // Storage may be full or blocked.
     }
   }
 }

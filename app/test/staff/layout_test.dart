@@ -3,6 +3,22 @@ import 'package:material_ui/material_ui.dart';
 
 import 'support.dart';
 
+/// Whether [element] is a page or a dialog with more than what fits.
+bool _scrolls(Element element) {
+  if (element.widget is! SingleChildScrollView) return false;
+  var more = false;
+  void visit(Element child) {
+    if (child is StatefulElement && child.state is ScrollableState) {
+      more = (child.state as ScrollableState).position.maxScrollExtent > 0;
+    } else {
+      child.visitChildren(visit);
+    }
+  }
+
+  element.visitChildren(visit);
+  return more;
+}
+
 void main() {
   setUpAll(loadFonts);
 
@@ -35,7 +51,22 @@ void main() {
         expect(target.size!.shortestSide, greaterThanOrEqualTo(48));
       }
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      // Of a text cut by the edge of the scroll view there may be only the border
+      // around it. It has to be right in one of these places.
+      for (var attempt = 1; ; attempt++) {
+        final result = await textContrastGuideline.evaluate(tester);
+        if (result.passed) break;
+        if (attempt == 4) fail(result.reason!);
+        await tester.drag(
+          // Not one of the text fields, which scroll too.
+          find.byType(SingleChildScrollView).evaluate().isEmpty
+              ? find.byType(Scrollable).last
+              : find.byElementPredicate(_scrolls).last,
+          Offset(0, attempt.isOdd ? 40 : -65),
+          warnIfMissed: false,
+        );
+        await settle(tester);
+      }
     }
 
     testWidgets('manager screens fit $size', (tester) async {
@@ -43,7 +74,7 @@ void main() {
       final harness = Harness();
       final server = harness.server;
       await harness.open(tester);
-      server.reply('POST /login', () => apiError(403, 'not_staff'));
+      server.reply('POST /login', () => apiError(401, 'invalid_credentials'));
       await tester.enterText(find.byType(TextField).first, 'ana@bar.test');
       await tester.enterText(find.byType(TextField).last, 'x');
       await tapOn(tester, button('Entrar'));
@@ -111,6 +142,165 @@ void main() {
       await tester.pumpAndSettle();
 
       await tapOn(tester, find.text('Barra'));
+      await check(tester);
+    });
+
+    testWidgets('account screens fit $size', (tester) async {
+      await prepare(tester);
+      final harness = Harness();
+      final server = harness.server
+        ..account = {'name': null, 'merchants': <Object>[]};
+      await harness.open(tester);
+      await tapOn(tester, button('Crear cuenta'));
+      await tapOn(tester, button('Crear cuenta'));
+      await check(tester);
+      server.reply('POST /sign-up', () => apiError(409, 'email_taken'));
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(0), 'ana@bar.test');
+      await tester.enterText(fields.at(1), 'Ana');
+      await tester.enterText(fields.at(2), 'una-larga');
+      await tester.pumpAndSettle();
+      await tapOn(tester, button('Crear cuenta'));
+      await check(tester);
+      await tapOn(tester, button('Crear cuenta'));
+      await tapOn(tester, button('Continuar'));
+      await check(tester);
+      await tester.enterText(find.byType(TextField), 'Ana');
+      await tapOn(tester, button('Continuar'));
+      await check(tester);
+      await goTo(tester, '/invite#abcDEF-_0123456789abcDEF-_0123456789abcdefg');
+      await check(tester);
+      await tapOn(tester, button('Ahora no'));
+      server.account = {
+        'name': 'Ana',
+        'merchants': [
+          merchantJson('m1', 'Cafetería Restaurante La Gaviota del Puerto'),
+          merchantJson('m2', 'Bar Dos', 'manager'),
+        ],
+      };
+      await harness.session.loadAccount();
+      await settle(tester);
+      await check(tester);
+      await tapOn(tester, button('Crear un bar'));
+      await tapOn(tester, button('Crear bar'));
+      await check(tester);
+    });
+
+    testWidgets('panel screens fit $size', (tester) async {
+      await prepare(tester);
+      final harness = Harness()..signedInAs('manager', onShift: false);
+      final panel = harness.server.panel;
+      Future<void> visit(String address) async {
+        await goTo(tester, address);
+        await check(tester);
+      }
+
+      await harness.open(tester);
+      for (final empty in ['', '/tables', '/menu', '/staff', '/orders']) {
+        await visit('/manage$empty');
+      }
+      await visit('/manage/orders/history');
+
+      panel
+        ..tables = [
+          managedTableJson('t1', 'Terraza junto a la fuente 12'),
+          managedTableJson('t2', 'Terraza 2', status: 'open'),
+          managedTableJson('t3', 'Terraza 3', active: false),
+        ]
+        ..sections = [
+          sectionJson(
+            's1',
+            'Bocadillos calientes y fríos',
+            products: [
+              productJson(
+                'p1',
+                'Bocadillo de calamares con alioli',
+                price: 1250,
+                groups: [groupJson(available: false)],
+              ),
+              productJson('p2', 'Agua', available: false),
+              productJson('p3', 'Tónica', active: false),
+            ],
+          ),
+          sectionJson('s2', 'Postres'),
+          sectionJson('s3', 'Menús de verano', active: false),
+        ]
+        ..staff = [
+          personJson('me', 'Ana', role: 'manager', me: true),
+          personJson('m', 'Maximiliano José', onShift: true, tasks: 3),
+          personJson('gone', null, active: false),
+        ]
+        ..invitations = [invitationJson('i1', 'station')]
+        ..active = [
+          orderSessionJson('a', 'Terraza junto a la fuente 12', status: 'open'),
+          orderSessionJson('b', 'Terraza 2', status: 'pending'),
+        ]
+        ..history = {
+          null: (
+            sessions: [
+              orderSessionJson('c', 'Terraza junto a la fuente 12'),
+              orderSessionJson('d', 'Terraza 2', rejected: true),
+            ],
+            next: 'more',
+          ),
+        };
+      await visit('/manage/tables');
+      await tapOn(tester, find.textContaining('Ver QR').first);
+      await tester.pumpAndSettle();
+      await check(tester);
+      await tapOn(tester, button('Cerrar'));
+      await tester.pumpAndSettle();
+      await tapOn(tester, button('Crear mesas'));
+      await tester.enterText(find.byType(TextField).first, 'Terraza');
+      await tester.pumpAndSettle();
+      await check(tester);
+      await tapOn(tester, button('Volver'));
+      await tester.pumpAndSettle();
+
+      await visit('/manage/menu');
+      await visit('/manage/menu/s1');
+      await tapOn(tester, find.textContaining('Ordenar').last);
+      await tester.pumpAndSettle();
+      await check(tester);
+      await tapOn(tester, button('Volver'));
+      await tester.pumpAndSettle();
+
+      await visit('/manage/menu/s1/new');
+      await tapOn(tester, button('Añadir opciones'));
+      await tapOn(tester, button('Guardar'));
+      await tester.pumpAndSettle();
+      await check(tester);
+      await tapOn(tester, button('Marcar cuáles añade').first);
+      await check(tester);
+      await tapOn(tester, button('Volver a la carta'));
+      await tester.pumpAndSettle();
+      await tapOn(tester, button('Salir sin guardar'));
+      await tester.pumpAndSettle();
+
+      await visit('/manage/menu/s1/p1');
+      panel.product('p1')
+        ..['version'] = 4
+        ..['name'] = 'Bocadillo';
+      await tapOn(tester, button('Guardar'));
+      await tester.pumpAndSettle();
+      await check(tester);
+      await tapOn(tester, button('Descartar lo mío'));
+
+      await visit('/manage/staff');
+      await tapOn(tester, button('Invitar'));
+      await tester.pumpAndSettle();
+      await check(tester);
+      await tapOn(tester, button('Crear enlace'));
+      await tester.pumpAndSettle();
+      await check(tester);
+      await tapOn(tester, button('Hecho'));
+      await tester.pumpAndSettle();
+
+      await visit('/manage/orders');
+      await visit('/manage/orders/history');
+      await visit('/manage');
+      await tapOn(tester, find.byTooltip('Tu cuenta'));
+      await tester.pumpAndSettle();
       await check(tester);
     });
 
