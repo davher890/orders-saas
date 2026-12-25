@@ -5,6 +5,9 @@
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
+  // Without this, publishing deletes the variables saved in the Cloudflare dashboard, and staff
+  // could not sign in. It applies to every environment.
+  "keep_vars": true,
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
