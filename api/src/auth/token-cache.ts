@@ -1,3 +1,5 @@
+import { sha256 } from '../hash'
+
 type Entry = { userId: string; validUntil: number }
 
 /**
@@ -54,9 +56,4 @@ function readExpiry(token: string): number | undefined {
   } catch {
     return undefined
   }
-}
-
-async function sha256(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
-  return Buffer.from(digest).toString('hex')
 }

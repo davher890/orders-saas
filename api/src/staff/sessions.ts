@@ -1,13 +1,11 @@
 import { sql } from 'drizzle-orm'
+import type { Staff } from '../auth/access'
 import { inTransaction, isoDate, queryRows, type Db } from '../db/client'
 import { ApiError } from '../errors'
-import type { Staff } from './access'
+import { naturalOrder } from '../natural-order'
 import type { ItemStatus, Station } from './items'
 import { lockSession, type LockedSession } from './locks'
 import { isFirstOrderOfNewPhone } from './new-phone'
-
-// "Terraza 2" goes before "Terraza 10".
-const byLabel = new Intl.Collator('es', { numeric: true }).compare
 
 /** Every table in use, and the free ones that are active. */
 export async function readTables(db: Db, staff: Staff) {
@@ -69,7 +67,7 @@ export async function readTables(db: Db, staff: Staff) {
   return {
     server_time: rows[0] ? isoDate(rows[0].server_time) : staff.now,
     tables: rows
-      .sort((a, b) => byLabel(a.label, b.label))
+      .sort((a, b) => naturalOrder(a.label, b.label))
       .map((table) => ({
         id: table.id,
         label: table.label,
@@ -246,6 +244,6 @@ async function endSession(tx: Db, staff: Staff, sessionId: string): Promise<void
       and i.order_id = o.id and i.merchant_id = o.merchant_id
       and i.status in ('pending', 'preparing', 'ready')`)
   await tx.execute(sql`
-    update orders.table_sessions set status = 'closed', closed_at = now()
+    update orders.table_sessions set status = 'closed', closed_at = now(), closed_by = ${staff.id}
     where id = ${sessionId} and merchant_id = ${staff.merchantId}`)
 }

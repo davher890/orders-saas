@@ -8,13 +8,19 @@ afterEach(expectConsistent)
 
 it('serves a table from its first order until it is closed', async () => {
   const signIn = async (who: 'waiter' | 'station') => {
-    const res = await call('POST', '/v1/staff/login', undefined, {
+    const res = await call('POST', '/v1/auth/login', undefined, {
       email: email(who),
       password: supabase.password,
     })
     expect(res.status).toBe(200)
     return async (method: string, path: string, body?: unknown) => {
-      const answer = await call(method, `/v1/staff${path}`, res.body.access_token, body)
+      const answer = await call(
+        method,
+        `/v1/staff${path}`,
+        res.body.access_token,
+        body,
+        res.body.account.merchants[0].id,
+      )
       expect(answer.status, path).toBe(200)
       return answer.body
     }

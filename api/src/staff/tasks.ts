@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
+import type { Staff, StaffRef } from '../auth/access'
 import { inTransaction, isoDate, queryRows, type Db } from '../db/client'
 import { ApiError } from '../errors'
-import type { Staff } from './access'
 import { lockSession } from './locks'
 import { isFirstOrderOfNewPhone } from './new-phone'
 
@@ -25,7 +25,8 @@ async function readLiveTasks(db: Db, staff: Staff, taskId?: string) {
     session_id: string
     table_label: string
     claimed_by: string | null
-    claimed_by_name: string
+    /** Null if that account has been deleted. */
+    claimed_by_name: string | null
     items: {
       id: string
       name: string
@@ -120,7 +121,7 @@ async function assertAlreadyMine(tx: Db, staff: Staff, taskId: string): Promise<
   const [task] = await queryRows<{
     status: Status
     claimed_by: string | null
-    display_name: string
+    display_name: string | null
   }>(
     tx,
     sql`
@@ -156,8 +157,8 @@ export function releaseTask(db: Db, staff: Staff, taskId: string) {
   })
 }
 
-/** For ending a shift, with the session locked. False if the task is no longer theirs. */
-export async function releaseIfMine(tx: Db, staff: Staff, taskId: string): Promise<boolean> {
+/** For whoever stops working, with the session locked. False if the task is no longer theirs. */
+export async function releaseIfMine(tx: Db, staff: StaffRef, taskId: string): Promise<boolean> {
   const task = await lockTask(tx, staff, taskId)
   if (task.status !== 'claimed' || task.claimed_by !== staff.id) return false
   await releaseLockedTask(tx, staff, taskId, task.kind)
@@ -167,7 +168,7 @@ export async function releaseIfMine(tx: Db, staff: Staff, taskId: string): Promi
 /** Opens a claimed task again and returns the id of the one left open. */
 async function releaseLockedTask(
   tx: Db,
-  staff: Staff,
+  staff: StaffRef,
   taskId: string,
   kind: Kind,
 ): Promise<string> {
@@ -242,7 +243,7 @@ async function lockSessionOfTask(tx: Db, staff: Staff, taskId: string): Promise<
   await lockSession(tx, staff, task.table_session_id)
 }
 
-async function lockTask(tx: Db, staff: Staff, taskId: string) {
+async function lockTask(tx: Db, staff: StaffRef, taskId: string) {
   const [task] = await queryRows<{ status: Status; kind: Kind; claimed_by: string | null }>(
     tx,
     sql`

@@ -29,6 +29,30 @@ export async function signIn(env: Env, email: string, password: string): Promise
   return readSession('sign-in', answer)
 }
 
+/**
+ * Creates an account and signs it in. It gives Supabase nothing but the email and the password:
+ * the name is ours, and the project is shared with another application.
+ */
+export async function signUp(env: Env, email: string, password: string): Promise<Session> {
+  // Supabase refuses more than 72 bytes with the same code as a badly written email.
+  if (Buffer.byteLength(password) > 72) throw new ApiError(400, 'weak_password')
+  const answer = await callAuth(env, 'POST', 'signup', { body: { email, password } })
+  const taken = ['user_already_exists', 'email_exists']
+  if (taken.includes(answer.errorCode)) throw new ApiError(409, 'email_taken')
+  if (answer.errorCode === 'weak_password') throw new ApiError(400, 'weak_password')
+  const malformed = ['validation_failed', 'email_address_invalid']
+  if (malformed.includes(answer.errorCode)) throw new ApiError(400, 'invalid_request')
+
+  // A user without a session means that the project verifies emails, which is not supported yet.
+  if (answer.ok && answer.body?.id && !answer.body.access_token) {
+    // For an email that already has an account, Supabase then invents a user without identities.
+    if (answer.body.identities?.length === 0) throw new ApiError(409, 'email_taken')
+    console.error('Supabase Auth requires email verification: sign-up cannot work')
+    throw new ApiError(503, 'try_again')
+  }
+  return readSession('sign-up', answer)
+}
+
 export async function refreshSession(env: Env, refreshToken: string): Promise<Session> {
   const answer = await callAuth(env, 'POST', 'token?grant_type=refresh_token', {
     body: { refresh_token: refreshToken },

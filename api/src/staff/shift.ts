@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
+import type { Staff, StaffRef } from '../auth/access'
 import { inTransaction, isoDate, queryRows, type Db } from '../db/client'
 import { ApiError } from '../errors'
-import type { Staff } from './access'
 import { lockSessions } from './locks'
 import { releaseIfMine } from './tasks'
 
@@ -27,22 +27,27 @@ export function endShift(db: Db, staff: Staff) {
     await tx.execute(sql`
       update orders.staff_members set on_shift_since = null
       where id = ${staff.id} and merchant_id = ${staff.merchantId}`)
-    const claimed = await queryRows<{ id: string; table_session_id: string }>(
-      tx,
-      sql`
-        select id, table_session_id from orders.service_tasks
-        where merchant_id = ${staff.merchantId} and status in ('open', 'claimed')
-          and claimed_by = ${staff.id}
-        order by created_at, id`,
-    )
-    let released = 0
-    if (claimed.length > 0) {
-      await lockSessions(tx, staff, claimed.map((task) => task.table_session_id))
-      // One at a time: two deliveries of the same table and station must merge.
-      for (const task of claimed) {
-        if (await releaseIfMine(tx, staff, task.id)) released++
-      }
-    }
-    return { on_shift_since: null, released_tasks: released }
+    return { on_shift_since: null, released_tasks: await releaseClaimedTasks(tx, staff) }
   })
+}
+
+/** For somebody whose row in staff_members this transaction has just changed. */
+export async function releaseClaimedTasks(tx: Db, staff: StaffRef): Promise<number> {
+  const claimed = await queryRows<{ id: string; table_session_id: string }>(
+    tx,
+    sql`
+      select id, table_session_id from orders.service_tasks
+      where merchant_id = ${staff.merchantId} and status in ('open', 'claimed')
+        and claimed_by = ${staff.id}
+      order by created_at, id`,
+  )
+  let released = 0
+  if (claimed.length > 0) {
+    await lockSessions(tx, staff, claimed.map((task) => task.table_session_id))
+    // One at a time: two deliveries of the same table and station must merge.
+    for (const task of claimed) {
+      if (await releaseIfMine(tx, staff, task.id)) released++
+    }
+  }
+  return released
 }

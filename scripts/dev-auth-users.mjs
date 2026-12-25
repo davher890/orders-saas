@@ -9,20 +9,11 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { parseEnv } from 'node:util'
+import { STAFF } from './local-auth/staff.mjs'
 
 const newPasswords = process.argv.includes('--new-passwords')
 const path = (name) => fileURLToPath(new URL(`../${name}`, import.meta.url))
 const CREDENTIALS = path('.dev-staff-users.json')
-
-// example.com is reserved, so no email can ever reach anyone.
-const STAFF = {
-  '90000000-0000-4000-8000-000000000001': 'orders-camarera@example.com',
-  '90000000-0000-4000-8000-000000000002': 'orders-encargada@example.com',
-  '90000000-0000-4000-8000-000000000003': 'orders-camarero@example.com',
-  '90000000-0000-4000-8000-000000000004': 'orders-tablet@example.com',
-  '90000000-0000-4000-8000-000000000005': 'orders-otro-camarero@example.com',
-  '90000000-0000-4000-8000-000000000006': 'orders-otra-tablet@example.com',
-}
 
 const env = parseEnv(readFileSync(path('api/.dev.vars'), 'utf8'))
 const users = new URL('/auth/v1/admin/users', env.SUPABASE_URL)

@@ -1,16 +1,8 @@
 import type { Context } from 'hono'
 import { z } from 'zod'
 import { ApiError } from '../errors'
-import { id, parse, parseBody } from '../validation'
-
-const notes = z
-  .string()
-  .trim()
-  // Counts characters like Postgres does, not UTF-16 units, so an emoji is not counted twice.
-  .refine((text) => [...text].length <= 200)
-  // Postgres cannot store these.
-  .refine((text) => text.isWellFormed() && !text.includes('\0'))
-  .transform((text) => text || null)
+import { sha256 } from '../hash'
+import { id, parse, parseBody, text } from '../validation'
 
 const orderRequest = z.strictObject({
   client_request_id: id,
@@ -24,7 +16,7 @@ const orderRequest = z.strictObject({
           .array(id)
           .refine((ids) => new Set(ids).size === ids.length)
           .default([]),
-        notes: notes.nullish().transform((text) => text ?? null),
+        notes: text(0, 200).nullish().transform((notes) => notes || null),
       }),
     )
     .min(1)
@@ -48,6 +40,5 @@ const BEARER = /^[Bb]earer ([A-Za-z0-9_-]{42}[AEIMQUYcgkosw048])$/
 export async function parseTokenHash(c: Context): Promise<string> {
   const token = BEARER.exec(c.req.header('Authorization') ?? '')?.[1]
   if (!token) throw new ApiError(401, 'missing_token')
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))
-  return Buffer.from(digest).toString('hex')
+  return sha256(token)
 }

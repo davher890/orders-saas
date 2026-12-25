@@ -80,9 +80,9 @@ export function useTestDatabase(env: Partial<Env> = {}) {
       await client.connect()
       return client
     },
-    /** Sends a request to the API as a browser would. */
-    call: (method: string, path: string, token?: string, body?: unknown) =>
-      callApi(url, pending, method, path, token, body, env),
+    /** Sends a request to the API as a browser would. `merchant` is for the staff routes. */
+    call: (method: string, path: string, token?: string, body?: unknown, merchant?: string) =>
+      callApi(url, pending, method, path, token, body, env, merchant),
   }
 }
 
@@ -94,12 +94,17 @@ export async function callApi(
   token?: string,
   body?: unknown,
   env: Partial<Env> = {},
+  merchant?: string,
 ) {
   const res = await app.request(
     path,
     {
       method,
-      headers: { Origin: ORIGIN, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      headers: {
+        Origin: ORIGIN,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(merchant === undefined ? {} : { 'X-Merchant-Id': merchant }),
+      },
       body: body === undefined || typeof body === 'string' ? body : JSON.stringify(body),
     },
     { ALLOWED_ORIGINS: ORIGIN, HYPERDRIVE: { connectionString: databaseUrl }, ...env },

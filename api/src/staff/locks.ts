@@ -1,10 +1,11 @@
 import { sql } from 'drizzle-orm'
+import type { StaffRef } from '../auth/access'
 import { queryRows, type Db } from '../db/client'
 import { ApiError } from '../errors'
-import type { Staff } from './access'
 
 /*
- * Lock order: staff member, table, session(s) by id, tasks, items. Every staff action except
+ * Lock order: account, merchant, staff member, table, session(s) by id, tasks, items. Only the
+ * panel and the accounts lock the first two: see manager/lock.ts. Every staff action except
  * claiming locks the session before its tasks and items. Without that, closing a table while
  * the kitchen marks something as ready leaves deliveries of a closed session, or deadlocks.
  *
@@ -20,7 +21,7 @@ export type LockedSession = {
 
 export async function lockSession(
   tx: Db,
-  staff: Staff,
+  staff: StaffRef,
   sessionId: string,
 ): Promise<LockedSession> {
   const [session] = await queryRows<LockedSession>(
@@ -34,7 +35,7 @@ export async function lockSession(
 }
 
 /** Always sorted by id, so that two actions on several sessions cannot deadlock. */
-export async function lockSessions(tx: Db, staff: Staff, sessionIds: string[]): Promise<void> {
+export async function lockSessions(tx: Db, staff: StaffRef, sessionIds: string[]): Promise<void> {
   await tx.execute(sql`
     select id from orders.table_sessions
     where id = any(${sql.param(sessionIds)}::uuid[]) and merchant_id = ${staff.merchantId}

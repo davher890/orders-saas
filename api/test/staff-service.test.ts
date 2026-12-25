@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { staffId, useStaffApi } from './staff-support'
+import { answer, ISO, staffId, useStaffApi } from './staff-support'
 import { merchantId, newToken, tableId } from './support'
 
 const {
@@ -16,9 +16,6 @@ const {
   statuses,
   tasks,
 } = useStaffApi()
-
-const answer = ({ status, body }: { status: number; body: any }) => [status, body]
-const ISO = expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/)
 
 afterEach(expectConsistent)
 

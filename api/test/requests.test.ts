@@ -99,7 +99,7 @@ describe('CORS', () => {
         headers: {
           Origin: origin,
           'Access-Control-Request-Method': 'POST',
-          'Access-Control-Request-Headers': 'authorization,content-type',
+          'Access-Control-Request-Headers': 'authorization,content-type,x-merchant-id',
         },
       },
       { ALLOWED_ORIGINS: 'http://localhost:8080,https://carta.example' },
@@ -110,8 +110,10 @@ describe('CORS', () => {
       const res = await preflight(origin)
       expect(res.status).toBe(204)
       expect(res.headers.get('Access-Control-Allow-Origin')).toBe(origin)
-      expect(res.headers.get('Access-Control-Allow-Methods')).toBe('GET,POST,PUT')
-      expect(res.headers.get('Access-Control-Allow-Headers')).toBe('Authorization,Content-Type')
+      expect(res.headers.get('Access-Control-Allow-Methods')).toBe('GET,POST,PUT,DELETE')
+      expect(res.headers.get('Access-Control-Allow-Headers')).toBe(
+        'Authorization,Content-Type,X-Merchant-Id',
+      )
     }
     const other = await preflight('https://evil.example')
     expect(other.headers.get('Access-Control-Allow-Origin')).toBeNull()
