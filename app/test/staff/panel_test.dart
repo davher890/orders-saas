@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:orders_app/staff/manager/ui/qr_view.dart';
 import 'package:orders_app/staff/manager/manager_models.dart';
 import 'package:orders_app/staff/manager/table_qr.dart';
 import 'package:zxing2/qrcode.dart';
@@ -739,6 +740,44 @@ void main() {
       expect(server.bodies('PUT /manager/staff/eva'), [
         {'role': 'waiter', 'is_active': true},
       ]);
+    });
+
+    testWidgets('adds somebody without an email, with a QR', (tester) async {
+      await open(tester, '/manage/staff');
+      await tapOn(tester, button('Añadir con QR'));
+      await tester.pumpAndSettle();
+      // A manager needs an account.
+      expect(find.text('Encargado/a'), findsNothing);
+      await tapOn(tester, button('Crear QR'));
+      expect(find.text('Escribe su nombre'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'Marta');
+      server.reply('POST /manager/staff', offline);
+      await tapOn(tester, button('Crear QR'));
+      await tapOn(tester, button('Crear QR'));
+      final sent = server.bodies('POST /manager/staff');
+      expect(sent, hasLength(2));
+      expect(sent.first, sent.last);
+      expect(find.text('QR de Marta'), findsOneWidget);
+      expect(find.byType(QrView), findsOneWidget);
+
+      panel.staff.last['access'] = 'active';
+      await tester.pump(const Duration(seconds: 3));
+      await settle(tester);
+      expect(find.text('Marta ya ha entrado'), findsOneWidget);
+      await tapOn(tester, button('Hecho'));
+      await tester.pumpAndSettle();
+
+      // Another one leaves the phone they use now out, so it asks first.
+      await choose(tester, 'Marta', 'Cambiar de móvil');
+      expect(find.textContaining('dejará de funcionar'), findsOneWidget);
+      final id = panel.staff.last['id'];
+      expect(server.count('POST /manager/staff/$id/access'), 1);
+      await tapOn(tester, button('Dar otro QR'));
+      await tester.pumpAndSettle();
+      expect(server.count('POST /manager/staff/$id/access'), 2);
+      await tapOn(tester, button('Hecho'));
+      await tester.pumpAndSettle();
+      expect(tag('QR sin usar'), findsOneWidget);
     });
 
     testWidgets('the last manager is explained', (tester) async {

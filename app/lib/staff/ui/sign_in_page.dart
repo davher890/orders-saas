@@ -26,6 +26,13 @@ class SignInPage extends StatelessWidget {
         onPressed: () => entry.showSignUp(true),
       ),
       PasteInvitationButton(entry: entry),
+      const SizedBox(height: 8),
+      Text(
+        '¿No tienes correo? Pide a tu encargado o encargada un QR para entrar y '
+        'escanéalo con la cámara del móvil.',
+        style: Theme.of(context).textTheme.bodyMedium
+            ?.copyWith(color: AppColors.inkSoft),
+      ),
     ],
   );
 }
@@ -54,12 +61,21 @@ class _SignInFormState extends State<SignInForm> {
     super.initState();
     _email.addListener(() => widget.entry.email = _email.text.trim());
     if (widget.entry.session.expired) {
-      _notice = (
-        tone: Tone.info,
-        icon: Icons.lock_clock,
-        title: 'Tu sesión ha caducado',
-        body: 'Entra otra vez para seguir.',
-      );
+      _notice = widget.entry.session.expiredKey
+          ? (
+              tone: Tone.info,
+              icon: Icons.qr_code_2,
+              title: 'Este móvil ya no tiene acceso',
+              body:
+                  'Para volver a entrar, pide otro QR a tu encargado o '
+                  'encargada. No necesitas correo.',
+            )
+          : (
+              tone: Tone.info,
+              icon: Icons.lock_clock,
+              title: 'Tu sesión ha caducado',
+              body: 'Entra otra vez para seguir.',
+            );
     }
   }
 

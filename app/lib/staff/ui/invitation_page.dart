@@ -119,7 +119,8 @@ class _InvitationPageState extends State<InvitationPage> {
       );
     }
 
-    final account = _entry.session.account;
+    // Whoever came in with a code needs an account of their own for this.
+    final account = _entry.session.hasNoAccount ? null : _entry.session.account;
     final text = Theme.of(context).textTheme;
     return EntryScaffold(
       title: _alreadyMember

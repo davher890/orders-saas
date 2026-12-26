@@ -55,6 +55,24 @@ Contrato entre `api/` y la app del personal en `app/` para entrar, elegir local 
 - Repetir `accept` quien ya la usó da `200`, salvo que haya dejado el local después.
 - Errores: `404 invitation_not_found` en `lookup`, sea cual sea el motivo, y en `accept` si no existe; `410 invitation_invalid` en `accept` si ya no sirve; `409 already_member` (el enlace no se gasta); `409 name_required`; `409 too_many_invitations` al llegar a 50 pendientes.
 
+## Personal sin correo
+
+Quien no tiene cuenta entra con un código que le enseña el encargado en un QR. Su móvil genera una clave propia y la usa como token en lugar del de Supabase.
+
+| Método y ruta | Quién | Petición y respuesta |
+|---|---|---|
+| `POST /v1/manager/staff` | Encargado | `{ "id", "name", "role" }` → `StaffEntry`. El `id` lo genera la app; `role` no puede ser `manager` |
+| `POST /v1/manager/staff/{id}/access` | Encargado | `{ "code", "expires_at" }`. Anula el acceso anterior de esa persona |
+| `POST /v1/access/lookup` | Cualquiera, sin entrar | `{ "code" }` → `{ "merchant_name", "name", "role" }`. No gasta el código |
+| `POST /v1/access/redeem` | Cualquiera, sin entrar | `{ "code", "key" }` → `{ "account": Account }` |
+
+- `key` es `qr_` y 32 bytes aleatorios en base64url. Después va en `Authorization: Bearer`. Ni `code` ni `key` se guardan: solo su SHA-256.
+- La app forma el enlace `<web>/enter#<code>`. Caduca a las 24 horas y sirve una vez. Repetir `redeem` con la misma `key` es un reintento.
+- La clave no se renueva ni caduca. Termina al crear otro código, desactivar a la persona, dejar el local o cerrar sesión: desde entonces, `401 session_expired`.
+- Con una clave solo se llega a su local. `GET /v1/account` y `logout` funcionan; las demás rutas de cuenta dan `403 account_required`.
+- Errores: `404 access_not_found`, sea cual sea el motivo; `409 has_account`; `409 staff_inactive`; `409 request_conflict`. Pasar a `manager` a quien no tiene cuenta da `409 account_required`.
+- `StaffEntry.access`: `null` si tiene cuenta; si no, `none`, `pending` (código sin usar) o `active`.
+
 ## Local
 
 `PUT /v1/manager/merchant` con `{ "name" }` → `200` `{ "id", "name" }`. Nombre de 1 a 80 caracteres.

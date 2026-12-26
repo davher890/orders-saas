@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm'
 import type { Context, Hono, MiddlewareHandler } from 'hono'
 import { isoDate, queryRows, withDb, type Db } from '../db/client'
 import { ApiError } from '../errors'
+import { sha256 } from '../hash'
 import { id, limitBody, limitLargeBody, parse } from '../validation'
 import { authenticate } from './supabase-auth'
 
@@ -21,16 +22,19 @@ export type Staff = {
 /** Somebody on the staff, who may not be the one making the request. */
 export type StaffRef = Pick<Staff, 'id' | 'merchantId'>
 
+/** Somebody with an account, or the phone of somebody without one. */
+type Caller = { userId: string } | { keyHash: string }
+
 type AppContext = Context<{ Bindings: Env }>
 type App = Hono<{ Bindings: Env }>
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
 /** The body of the 200 response, or nothing for a 204. */
 type Result = object | void
 
-type Route<Input, Caller> = {
+type Route<Input, Who> = {
   /** Reads and validates the request. It runs after the token check and before the database. */
   input?: (c: AppContext) => Input | Promise<Input>
-  run: (request: { db: Db; input: Input } & Caller) => Promise<Result> | Result
+  run: (request: { db: Db; input: Input } & Who) => Promise<Result> | Result
 }
 export type StaffRoute<Input> = Route<Input, { staff: Staff }> & {
   /** Who may call it. */
@@ -56,11 +60,11 @@ export function addStaffRoute<Input = undefined>(
   { roles, largeBody, input, run }: StaffRoute<Input>,
 ): void {
   app.on(method, path, noStore, largeBody ? limitLargeBody : limitBody, async (c) => {
-    const userId = await authenticate(c.env, parseAccessToken(c))
+    const caller = await identify(c)
     const merchantId = parse(id, c.req.header('X-Merchant-Id'))
     const parsed = (await input?.(c)) as Input
     const result = await withDb(c, async (db) => {
-      const staff = await findStaff(db, userId, merchantId)
+      const staff = await findStaff(db, caller, merchantId)
       if (!roles.includes(staff.role)) throw new ApiError(403, 'forbidden')
       return run({ db, staff, input: parsed })
     })
@@ -70,18 +74,32 @@ export function addStaffRoute<Input = undefined>(
 
 /**
  * Adds a route for anybody signed in, who may not belong to any merchant. It only knows who the
- * user is, so it must never read or change the data of a merchant on that alone.
+ * user is, so it must never read or change the data of a merchant on that alone. The phone of
+ * somebody without an account can only call it if there is a `runWithKey`.
  */
 export function addAccountRoute<Input = undefined>(
   app: App,
   method: Method,
   path: string,
-  { input, run }: Route<Input, { userId: string }>,
+  {
+    input,
+    run,
+    runWithKey,
+  }: Route<Input, { userId: string }> & {
+    runWithKey?: (request: { db: Db; keyHash: string }) => Promise<Result>
+  },
 ): void {
   app.on(method, path, noStore, limitBody, async (c) => {
-    const userId = await authenticate(c.env, parseAccessToken(c))
+    const caller = await identify(c)
+    if ('keyHash' in caller) {
+      if (!runWithKey) throw new ApiError(403, 'account_required')
+      return send(c, await withDb(c, (db) => runWithKey({ db, keyHash: caller.keyHash })))
+    }
     const parsed = (await input?.(c)) as Input
-    return send(c, await withDb(c, async (db) => run({ db, userId, input: parsed })))
+    return send(
+      c,
+      await withDb(c, async (db) => run({ db, userId: caller.userId, input: parsed })),
+    )
   })
 }
 
@@ -96,8 +114,23 @@ export function parseAccessToken(c: AppContext): string {
   return token
 }
 
+/** What the phone of somebody without an account sends. It made it up itself. */
+export const STAFF_KEY = /^qr_[\w-]{43}$/
+
+/** The hash of the key of a phone, if that is what the request brings. */
+export async function readKeyHash(c: AppContext): Promise<string | undefined> {
+  const token = /^[Bb]earer (.+)$/.exec(c.req.header('Authorization') ?? '')?.[1]
+  return token && STAFF_KEY.test(token) ? sha256(token) : undefined
+}
+
+/** A key is not checked here: that needs the database. Whoever uses it must do it. */
+async function identify(c: AppContext): Promise<Caller> {
+  const keyHash = await readKeyHash(c)
+  return keyHash ? { keyHash } : { userId: await authenticate(c.env, parseAccessToken(c)) }
+}
+
 /** Read on every request, so that deactivating someone or changing their role is immediate. */
-async function findStaff(db: Db, userId: string, merchantId: string): Promise<Staff> {
+async function findStaff(db: Db, caller: Caller, merchantId: string): Promise<Staff> {
   const [found] = await queryRows<{
     id: string
     merchant_id: string
@@ -112,10 +145,17 @@ async function findStaff(db: Db, userId: string, merchantId: string): Promise<St
       select sm.id, sm.merchant_id, sm.role, sm.display_name, sm.on_shift_since,
         m.name as merchant_name, now() as now
       from orders.staff_members sm join orders.merchants m on m.id = sm.merchant_id
-      where sm.user_id = ${userId} and sm.merchant_id = ${merchantId} and sm.is_active`,
+      where sm.is_active and ${
+        'userId' in caller
+          ? sql`sm.user_id = ${caller.userId} and sm.merchant_id = ${merchantId}`
+          : sql`sm.id = (select a.staff_member_id from orders.staff_access a
+              where a.key_hash = ${caller.keyHash} and a.revoked_at is null)`
+      }`,
   )
+  // The phone has been left out. It has nowhere else to go, so its session is over.
+  if (!found && 'keyHash' in caller) throw new ApiError(401, 'session_expired')
   // The same for a merchant that does not exist.
-  if (!found) throw new ApiError(403, 'not_staff')
+  if (!found || found.merchant_id !== merchantId) throw new ApiError(403, 'not_staff')
   return {
     id: found.id,
     merchantId: found.merchant_id,

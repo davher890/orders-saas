@@ -403,6 +403,107 @@ void main() {
     });
   });
 
+  group('a code', () {
+    Future<void> scan(WidgetTester tester) => goTo(tester, '/enter#$_token');
+    String key() => harness.store.session['access_token'] as String;
+
+    testWidgets('lets somebody in without an email', (tester) async {
+      await harness.open(tester);
+      await scan(tester);
+      expect(server.bodies('POST /access/lookup'), [
+        {'code': _token},
+      ]);
+      expect(find.text('Hola, Marta'), findsOneWidget);
+      // It works once: not until the person says so.
+      expect(server.count('POST /access/redeem'), 0);
+      await tapOn(tester, button('Entrar como Marta'));
+      expect(find.text('Nada por aceptar'), findsOneWidget);
+      expect(server.venues('GET /me'), ['m9']);
+      expect(key(), matches(RegExp(r'^qr_[\w-]{43}$')));
+      expect(server.bodies('POST /access/redeem'), [
+        {'code': _token, 'key': key()},
+      ]);
+
+      await tapOn(tester, find.byTooltip('Tu cuenta'));
+      await tester.pumpAndSettle();
+      expect(find.text('Entraste con un QR'), findsOneWidget);
+      expect(button('Cambiar tu nombre'), findsNothing);
+      expect(button('Cambiar de bar o crear otro'), findsNothing);
+      await tapOn(tester, button('Dejar este bar'));
+      await tapOn(tester, button('Dejar el bar'));
+      expect(find.text('Acceso del personal'), findsOneWidget);
+      expect(harness.store.values[StaffSession.storageKey], isEmpty);
+    });
+
+    testWidgets('uses the same key again if the answer is lost', (
+      tester,
+    ) async {
+      await harness.open(tester);
+      await scan(tester);
+      server.reply('POST /access/redeem', offline);
+      await tapOn(tester, button('Entrar como Marta'));
+      expect(find.text('Sin conexión'), findsOneWidget);
+      await tapOn(tester, button('Entrar como Marta'));
+      final sent = server.bodies('POST /access/redeem');
+      expect(sent, hasLength(2));
+      expect(sent.first, sent.last);
+      expect(find.text('Nada por aceptar'), findsOneWidget);
+    });
+
+    testWidgets('one that is no use says so', (tester) async {
+      await harness.open(tester);
+      server.reply(
+        'POST /access/lookup',
+        () => apiError(404, 'access_not_found'),
+      );
+      await scan(tester);
+      expect(find.text('Este QR no sirve'), findsOneWidget);
+      await tapOn(tester, button('Continuar sin el QR'));
+      expect(find.text('Acceso del personal'), findsOneWidget);
+    });
+
+    testWidgets('warns before taking the place of somebody else', (
+      tester,
+    ) async {
+      harness.signedInAs('waiter');
+      await harness.open(tester);
+      final before = key();
+      await scan(tester);
+      expect(find.text('Se cerrará la sesión de Ana'), findsOneWidget);
+      await tapOn(tester, button('Ahora no'));
+      expect(key(), before);
+      await scan(tester);
+      await tapOn(tester, button('Entrar como Marta'));
+      expect(server.count('POST /logout'), 1);
+      expect(harness.store.session['account']['name'], 'Marta');
+    });
+
+    testWidgets('once revoked, explains it without trying to renew', (
+      tester,
+    ) async {
+      await harness.open(tester);
+      await scan(tester);
+      await tapOn(tester, button('Entrar como Marta'));
+      server.always['GET /tasks'] = () => apiError(401, 'session_expired');
+      await tester.pump(const Duration(seconds: 6));
+      await settle(tester);
+      expect(find.text('Este móvil ya no tiene acceso'), findsOneWidget);
+      expect(server.count('POST /refresh'), 0);
+    });
+
+    testWidgets('it can be pasted', (tester) async {
+      await harness.open(tester);
+      await tapOn(tester, button('Tengo una invitación'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextField).last,
+        'https://staff.example.test/enter#$_token',
+      );
+      await tapOn(tester, button('Abrir'));
+      expect(find.text('Hola, Marta'), findsOneWidget);
+    });
+  });
+
   testWidgets('signing out leaves nothing behind', (tester) async {
     harness.signedInAs('waiter', onShift: false);
     await harness.open(tester);

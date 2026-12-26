@@ -30,6 +30,7 @@ class _AccountDialogState extends State<AccountDialog> {
   Exception? _problem;
 
   StaffController get _controller => widget.controller;
+  bool get _hasNoAccount => widget.entry.session.hasNoAccount;
 
   Future<void> _signOut({required bool endShift}) =>
       _leave(endShift: endShift, then: widget.entry.signOut);
@@ -117,8 +118,10 @@ class _AccountDialogState extends State<AccountDialog> {
       context,
       title: '¿Dejar ${staff.merchantName}?',
       body: [
-        'Ya no podrás entrar en este bar. Para volver necesitarás otra '
-            'invitación.',
+        _hasNoAccount
+            ? 'Ya no podrás entrar en este bar. Para volver necesitarás otro QR.'
+            : 'Ya no podrás entrar en este bar. Para volver necesitarás otra '
+                  'invitación.',
         if (staff.onShift)
           'Tu turno terminará y tus avisos sin terminar volverán a estar por '
               'aceptar.',
@@ -186,15 +189,25 @@ class _AccountDialogState extends State<AccountDialog> {
             children: [
               Text('${staff.role.label} · ${staff.merchantName}'),
               const SizedBox(height: 12),
-              _action(Icons.swap_horiz, 'Cambiar de bar o crear otro', _switch),
-              _action(Icons.badge_outlined, 'Cambiar tu nombre', _renameMyself),
+              if (!_hasNoAccount) ...[
+                _action(
+                  Icons.swap_horiz,
+                  'Cambiar de bar o crear otro',
+                  _switch,
+                ),
+                _action(
+                  Icons.badge_outlined,
+                  'Cambiar tu nombre',
+                  _renameMyself,
+                ),
+              ],
               if (_controller.manager != null)
                 _action(
                   Icons.storefront_outlined,
                   'Cambiar el nombre del bar',
                   _renameMerchant,
                 ),
-              const Divider(height: 17),
+              if (!_hasNoAccount) const Divider(height: 17),
               _action(
                 Icons.person_remove_outlined,
                 'Dejar este bar',
@@ -214,6 +227,17 @@ class _AccountDialogState extends State<AccountDialog> {
                   )
                 else
                   ManagerProblem(problem),
+              ],
+              if (_hasNoAccount) ...[
+                const SizedBox(height: 16),
+                const Notice(
+                  tone: Tone.info,
+                  icon: Icons.qr_code_2,
+                  title: 'Entraste con un QR',
+                  body:
+                      'Si cierras sesión, necesitarás otro para volver. Si solo '
+                      'vas a dejar el móvil, no hace falta que la cierres.',
+                ),
               ],
               if (staff.onShift) ...[
                 const SizedBox(height: 16),

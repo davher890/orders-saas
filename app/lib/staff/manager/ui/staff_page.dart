@@ -8,7 +8,6 @@ import '../../../shared/widgets.dart';
 import '../../device.dart';
 import '../../models.dart';
 import '../../ui/edit_dialog.dart';
-import '../../ui/invitation_page.dart';
 import '../../ui/merchants_page.dart';
 import '../../ui/parts.dart';
 import '../days.dart';
@@ -16,7 +15,9 @@ import '../manager_controller.dart';
 import '../manager_models.dart';
 import '../manager_place.dart';
 import '../table_qr.dart';
+import 'add_staff_dialog.dart';
 import 'manager_parts.dart';
+import 'role_choice.dart';
 
 /// `24 de diciembre a las 20:05`
 String _moment(DateTime time) =>
@@ -45,10 +46,15 @@ class StaffPage extends StatelessWidget {
       always: false,
     ),
     actions: [
-      FilledButton.icon(
+      OutlinedButton.icon(
         onPressed: () => _invite(context),
-        icon: const Icon(Icons.person_add_outlined),
+        icon: const Icon(Icons.mail_outline),
         label: const Text('Invitar'),
+      ),
+      FilledButton.icon(
+        onPressed: () => showAddStaff(context, manager, device),
+        icon: const Icon(Icons.qr_code_2),
+        label: const Text('Añadir con QR'),
       ),
     ],
     children: [
@@ -81,7 +87,12 @@ class StaffPage extends StatelessWidget {
   Widget _people(List<StaffEntry> people) => Sheet(
     children: [
       for (final person in people)
-        _PersonRow(key: ValueKey(person.id), person: person, manager: manager),
+        _PersonRow(
+          key: ValueKey(person.id),
+          person: person,
+          manager: manager,
+          device: device,
+        ),
     ],
   );
 
@@ -94,8 +105,8 @@ class StaffPage extends StatelessWidget {
         const SizedBox(height: 8),
         if (list.isEmpty)
           const Text(
-            'Ninguna. Al invitar a alguien se crea un enlace para que entre '
-            'con su propia cuenta.',
+            'Ninguna. «Invitar» crea un enlace para quien tiene correo. Quien no '
+            'tenga, entra con «Añadir con QR».',
           )
         else
           Sheet(
@@ -157,10 +168,31 @@ class StaffPage extends StatelessWidget {
 }
 
 class _PersonRow extends StatelessWidget {
-  const _PersonRow({super.key, required this.person, required this.manager});
+  const _PersonRow({
+    super.key,
+    required this.person,
+    required this.manager,
+    required this.device,
+  });
 
   final StaffEntry person;
   final ManagerController manager;
+  final Device device;
+
+  Future<void> _giveQr(BuildContext context) async {
+    if (person.access == PhoneAccess.none ||
+        await askFirst(
+          context,
+          title: '¿Dar otro QR a ${person.name}?',
+          body: person.access == PhoneAccess.active
+              ? 'El móvil que usa ahora dejará de funcionar en este momento.'
+              : 'El QR que le diste, y que aún no ha usado, dejará de servir.',
+          yes: 'Dar otro QR',
+          danger: true,
+        )) {
+      if (context.mounted) showStaffQr(context, manager, device, person);
+    }
+  }
 
   Future<void> _deactivate(BuildContext context) async {
     final pending = manager.invitations.data?.length ?? 0;
@@ -168,13 +200,17 @@ class _PersonRow extends StatelessWidget {
       context,
       title: '¿Desactivar a ${person.name}?',
       body: [
-        'Dejará de tener acceso a este bar en este momento. Su cuenta y sus '
-            'otros bares no cambian, y puedes reactivarlo cuando quieras.',
+        if (person.access == null)
+          'Dejará de tener acceso a este bar en este momento. Su cuenta y sus '
+              'otros bares no cambian, y puedes reactivarlo cuando quieras.'
+        else
+          'Su móvil dejará de tener acceso en este momento. Puedes reactivarlo '
+              'cuando quieras, y tendrás que darle otro QR.',
         if (person.onShiftSince != null)
           'Está en turno: su turno terminará'
               '${person.claimedTasks > 0 ? ' y sus avisos sin terminar volverán a estar por aceptar' : ''}.',
         // They could come back in with a link they were given.
-        if (pending > 0)
+        if (pending > 0 && person.access == null)
           'Hay ${pending == 1 ? '1 invitación pendiente' : '$pending invitaciones pendientes'}. '
               'Si tiene alguno de esos enlaces, podría volver a entrar: '
               'anúlalo también.',
@@ -223,12 +259,26 @@ class _PersonRow extends StatelessWidget {
                           label: 'Sin acceso',
                           color: AppColors.danger,
                         )
-                      else if (since != null)
-                        Tag(
-                          icon: Icons.schedule,
-                          label: 'En turno desde las ${formatTime(since)}',
-                          color: AppColors.success,
-                        ),
+                      else ...[
+                        if (person.access == PhoneAccess.none)
+                          const Tag(
+                            icon: Icons.qr_code_2,
+                            label: 'Falta darle un QR',
+                            color: AppColors.danger,
+                          )
+                        else if (person.access == PhoneAccess.pending)
+                          const Tag(
+                            icon: Icons.qr_code_2,
+                            label: 'QR sin usar',
+                            color: AppColors.accent,
+                          ),
+                        if (since != null)
+                          Tag(
+                            icon: Icons.schedule,
+                            label: 'En turno desde las ${formatTime(since)}',
+                            color: AppColors.success,
+                          ),
+                      ],
                       if (person.claimedTasks > 0)
                         Tag(
                           icon: Icons.notifications_none,
@@ -249,6 +299,15 @@ class _PersonRow extends StatelessWidget {
               of: name,
               enabled: !busy,
               actions: [
+                if (person.isActive && person.access != null)
+                  (
+                    icon: Icons.qr_code_2,
+                    label: person.access == PhoneAccess.active
+                        ? 'Cambiar de móvil'
+                        : 'Dar un QR',
+                    danger: false,
+                    run: () => _giveQr(context),
+                  ),
                 if (person.isActive)
                   (
                     icon: Icons.swap_horiz,
@@ -282,84 +341,6 @@ class _PersonRow extends StatelessWidget {
   }
 }
 
-/// The three roles, with what each one can do.
-class _RoleChoice extends StatelessWidget {
-  const _RoleChoice({required this.value, required this.onChanged});
-
-  final StaffRole value;
-  final ValueChanged<StaffRole>? onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final role in const [
-          StaffRole.waiter,
-          StaffRole.station,
-          StaffRole.manager,
-        ])
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: FocusRing(
-              child: MergeSemantics(
-                child: Semantics(
-                  checked: role == value,
-                  inMutuallyExclusiveGroup: true,
-                  child: Material(
-                    color: role == value
-                        ? AppColors.accentSoft
-                        : AppColors.paper,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppSizes.radius),
-                      side: BorderSide(
-                        color: role == value
-                            ? AppColors.accent
-                            : AppColors.outline,
-                        width: role == value ? 2 : 1.5,
-                      ),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: onChanged == null ? null : () => onChanged!(role),
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(
-                              role == value
-                                  ? Icons.radio_button_checked
-                                  : Icons.radio_button_off,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(role.label, style: text.titleMedium),
-                                  Text(
-                                    roleSummary(role),
-                                    style: text.bodyMedium,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
 class _RoleDialog extends StatefulWidget {
   const _RoleDialog({required this.person, required this.manager});
 
@@ -388,10 +369,16 @@ class _RoleDialogState extends State<_RoleDialog> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _RoleChoice(
+            RoleChoice(
               value: _role,
+              withManager: person.access == null,
               onChanged: (role) => setState(() => _role = role),
             ),
+            if (person.access != null)
+              const Text(
+                'Para que sea encargado o encargada necesita una cuenta con '
+                'correo: envíale una invitación.',
+              ),
             if (losesPanel)
               const Notice(
                 tone: Tone.waiting,
@@ -532,9 +519,12 @@ class _InviteDialogState extends State<_InviteDialog> {
   Widget _choice() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const Text('¿Qué puesto tendrá?'),
+      const Text(
+        'Para quien tiene correo: con el enlace se crea su propia cuenta. '
+        '¿Qué puesto tendrá?',
+      ),
       const SizedBox(height: 12),
-      _RoleChoice(
+      RoleChoice(
         value: _role,
         onChanged: _sending ? null : (role) => setState(() => _role = role),
       ),

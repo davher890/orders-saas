@@ -69,6 +69,7 @@ describe('creating a merchant', () => {
         on_shift_since: null,
         claimed_tasks: 0,
         me: true,
+        access: null,
       },
     ])
   })

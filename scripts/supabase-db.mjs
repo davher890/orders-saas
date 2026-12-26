@@ -12,6 +12,8 @@
 // Without the password of the database, the first installation can be done by hand:
 //        node scripts/supabase-db.mjs sql             writes a file for the SQL Editor of Supabase
 //        node scripts/supabase-db.mjs connect <host>  saves ORDERS_DATABASE_URL with its password
+// And so can each new migration, which needs no password:
+//        node scripts/supabase-db.mjs sql <migration>
 // <host> is that of the "Session pooler", in "Connect".
 import { createHash, randomBytes } from 'node:crypto'
 import { appendFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -24,6 +26,7 @@ const VARS = join(ROOT, 'api/.dev.vars')
 const MIGRATIONS = join(ROOT, 'supabase/migrations')
 // Git-ignored: it holds the password of the role.
 const INSTALL_SQL = join(ROOT, '.dev-db/supabase-install.sql')
+const UPDATE_SQL = join(ROOT, '.dev-db/supabase-update.sql')
 const pg = createRequire(join(ROOT, 'api/package.json'))('pg')
 
 const migrations = readdirSync(MIGRATIONS)
@@ -62,6 +65,36 @@ export function installSql(password) {
       `insert into orders_migrations.applied (name, sha256) values ('${name}', '${sha256}');`,
     ]),
     createRole(password),
+    GRANTS,
+    'commit;',
+    '',
+  ].join('\n')
+}
+
+/** One migration, to run by hand. It fails, without changes, unless it is the next one. */
+export function updateSql(name) {
+  const index = migrations.findIndex((migration) => migration.name === name)
+  if (index < 1) throw new Error(`There is no later migration called ${name}`)
+  const previous = migrations
+    .slice(0, index)
+    .map((each) => `('${each.name}', '${each.sha256}')`)
+    .join(', ')
+  const { text, sha256 } = migrations[index]
+  return [
+    `-- ${name}. All or nothing.`,
+    'begin;',
+    `set local lock_timeout = '3s';`,
+    'do $check$ begin',
+    `  if exists (select 1 from orders_migrations.applied where name = '${name}') then`,
+    `    raise exception 'This migration has already been applied';`,
+    '  end if;',
+    `  if (select count(*) from orders_migrations.applied) <> ${index} or exists (`,
+    `    (values ${previous}) except select name, sha256 from orders_migrations.applied) then`,
+    `    raise exception 'The migrations applied before are not the expected ones';`,
+    '  end if;',
+    'end $check$;',
+    text,
+    `insert into orders_migrations.applied (name, sha256) values ('${name}', '${sha256}');`,
     GRANTS,
     'commit;',
     '',
@@ -143,6 +176,12 @@ function writeInstallSql() {
   console.log(`Written: ${INSTALL_SQL}\nIt has a password: do not share it.`)
 }
 
+function writeUpdateSql(name) {
+  mkdirSync(join(ROOT, '.dev-db'), { recursive: true })
+  writeFileSync(UPDATE_SQL, updateSql(name))
+  console.log(`Written: ${UPDATE_SQL}`)
+}
+
 /** Without connecting: `npm run dev` will say whether it works. */
 function saveConnection(host) {
   if (!/^[a-z0-9-]+\.pooler\.supabase\.com$/.test(host ?? '')) {
@@ -161,7 +200,7 @@ function saveConnection(host) {
 }
 
 async function main(command, argument) {
-  if (command === 'sql') return writeInstallSql()
+  if (command === 'sql') return argument ? writeUpdateSql(argument) : writeInstallSql()
   if (command === 'connect') return saveConnection(argument)
   if (command !== 'check' && command !== 'apply') throw new Error('Use: check | apply | sql | connect')
   const { env, url } = readSettings()

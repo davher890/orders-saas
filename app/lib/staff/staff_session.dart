@@ -55,6 +55,9 @@ class _Saved {
   /// person who has signed in on another tab.
   final String owner;
 
+  /// The phone of somebody without an account: its key is never renewed.
+  bool get isKey => refresh.isEmpty;
+
   _Saved withAccount(Account account) =>
       _Saved(access: access, refresh: refresh, account: account, owner: owner);
 
@@ -73,12 +76,16 @@ class StaffSession extends ChangeNotifier {
 
   static const storageKey = 'staff.session.v2';
 
+  /// The code being used and the key made for it, in case the answer is lost.
+  static const pendingKey = 'staff.access.v1';
+
   final ApiClient _client;
   final KeyValueStore _store;
 
   _Saved? _current;
   bool _restored = false;
   bool _expired = false;
+  bool _expiredKey = false;
 
   /// Changes on every sign in and sign out, so that an answer that arrives late
   /// cannot bring back a session that has ended.
@@ -90,6 +97,12 @@ class StaffSession extends ChangeNotifier {
 
   /// Whether the app has signed out on its own.
   bool get expired => _expired;
+
+  /// Whether what has ended was the access of somebody without an account.
+  bool get expiredKey => _expired && _expiredKey;
+
+  /// Whether this person came in with a code, and has no account.
+  bool get hasNoAccount => _current?.isKey ?? false;
 
   Future<void> restore() async {
     _current = await _read();
@@ -107,17 +120,56 @@ class StaffSession extends ChangeNotifier {
     {'email': email, 'name': name, 'password': password},
   );
 
-  Future<void> _open(String path, Json body) async {
+  /// Comes in with the code that a manager has shown, in the place of whoever was
+  /// here. Throws like [signIn].
+  Future<void> useCode(String code) async {
+    final previous = _current;
+    final key = await _keyFor(code);
+    await _open('/v1/access/redeem', {
+      'code': code,
+      'key': key,
+    }, complete: (json) => {...json, 'access_token': key, 'refresh_token': ''});
+    unawaited(_write(pendingKey, ''));
+    if (previous != null) {
+      unawaited(
+        _client
+            .post('/v1/auth/logout', token: previous.access)
+            .then<void>((_) {}, onError: (_) {}),
+      );
+    }
+  }
+
+  /// The same one on every attempt with this [code], so that trying again after a
+  /// lost answer works. The server only keeps its hash.
+  Future<String> _keyFor(String code) async {
+    try {
+      final saved = jsonDecode(await _store.read(pendingKey) ?? '') as Json;
+      if (saved['code'] == code) return saved['key'] as String;
+    } catch (_) {
+      // There is none.
+    }
+    final bytes = base64Url.encode(randomBytes(32)).replaceAll('=', '');
+    final made = 'qr_$bytes';
+    await _write(pendingKey, jsonEncode({'code': code, 'key': made}));
+    return made;
+  }
+
+  Future<void> _open(
+    String path,
+    Json body, {
+    Json Function(Json json)? complete,
+  }) async {
     final epoch = _epoch;
-    final session = _parse(
-      await _client.post(path, body: jsonEncode(body)),
-      owner: newUuid(),
-    );
+    final json = await _client.post(path, body: jsonEncode(body));
+    final session = _parse(complete?.call(json) ?? json, owner: newUuid());
     if (epoch != _epoch) return;
     _epoch++;
     _expired = false;
     await _keep(session);
   }
+
+  /// The server has already ended it.
+  Future<void> forget() => _end(_epoch, expired: false);
 
   /// Signs out on this device whatever happens with the request.
   Future<void> signOut() async {
@@ -228,6 +280,10 @@ class StaffSession extends ChangeNotifier {
     }
 
     _checkEpoch(epoch);
+    if (used.isKey) {
+      await _end(epoch, expired: true);
+      throw const ApiError(401, 'session_expired');
+    }
     // If another request has already renewed it, the new key is there.
     if (_current!.access == used.access) {
       await (_renewing ??= _renew().whenComplete(() => _renewing = null));
@@ -289,28 +345,29 @@ class StaffSession extends ChangeNotifier {
 
   Future<void> _keep(_Saved session) async {
     _current = session;
-    await _write(jsonEncode(session.toJson()));
+    _unsaved = !await _write(storageKey, jsonEncode(session.toJson()));
     notifyListeners();
   }
 
   Future<void> _end(int epoch, {required bool expired}) async {
     if (epoch != _epoch || _current == null) return;
     _epoch++;
+    _expiredKey = _current!.isKey;
     _current = null;
     _expired = expired;
     notifyListeners();
     // An empty text is "nobody": the store only reads and writes.
-    await _write('');
+    _unsaved = !await _write(storageKey, '');
   }
 
-  Future<void> _write(String value) async {
+  /// Whether it has been saved. If not, all works until the app is closed.
+  Future<bool> _write(String key, String value) async {
     try {
-      await _store.write(storageKey, value);
-      _unsaved = false;
+      await _store.write(key, value);
+      return true;
     } catch (_) {
-      // Works until the app is closed. The browser throws errors that are not
-      // an Exception.
-      _unsaved = true;
+      // The browser throws errors that are not an Exception.
+      return false;
     }
   }
 
