@@ -18,6 +18,7 @@ import {
 import { renameMerchant } from './merchant'
 import { readActiveOrders, readOrderHistory } from './orders'
 import { changeStaff, readStaffList } from './staff'
+import { readStats } from './stats'
 import {
   createTables,
   readManagedTables,
@@ -38,6 +39,7 @@ import {
   parseSection,
   parseSectionOrder,
   parseStaffChange,
+  parseStatsDay,
   parseTable,
 } from './validation'
 
@@ -144,4 +146,8 @@ add('GET', '/orders/active', { run: ({ db, staff }) => readActiveOrders(db, staf
 add('GET', '/orders/history', {
   input: parseHistory,
   run: ({ db, staff, input }) => readOrderHistory(db, staff, input),
+})
+add('GET', '/stats', {
+  input: parseStatsDay,
+  run: ({ db, staff, input: day }) => readStats(db, staff, day),
 })

@@ -202,8 +202,17 @@ void main() {
         await visit('/manage$empty');
       }
       await visit('/manage/orders/history');
+      await visit('/manage/stats');
 
       panel
+        ..stats = {
+          'm1': statsJson(
+            sales: 1234567,
+            tables: 112,
+            now: nowJson(onShift: 0, late: 12),
+            weekAgo: 987654,
+          ),
+        }
         ..tables = [
           managedTableJson('t1', 'Terraza junto a la fuente 12'),
           managedTableJson('t2', 'Terraza 2', status: 'open'),

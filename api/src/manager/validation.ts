@@ -83,11 +83,14 @@ const availabilityRequest = z.strictObject({ is_available: z.boolean() })
 
 // Postgres has no year 0.
 const cursor = z.tuple([z.iso.datetime({ precision: 6 }).refine((at) => at > '0001'), id])
+const day = z.iso
+  .date()
+  .refine((day) => day > '0001')
+  .optional()
+// The week before is read too.
+const statsRequest = z.strictObject({ day: day.refine((day) => !day || day > '0002') })
 const historyRequest = z.strictObject({
-  day: z.iso
-    .date()
-    .refine((day) => day > '0001')
-    .optional(),
+  day,
   cursor: z
     .string()
     .max(200)
@@ -130,6 +133,8 @@ export const parseStaffChange = async (c: Context) => {
   const { role, is_active } = await parseBody(c, staffRequest)
   return { id, role, isActive: is_active }
 }
+
+export const parseStatsDay = (c: Context) => parse(statsRequest, c.req.query()).day ?? null
 
 export function parseHistory(c: Context) {
   const { day = null, cursor } = parse(historyRequest, c.req.query())

@@ -12,6 +12,7 @@ import '../days.dart';
 import '../manager_controller.dart';
 import '../manager_models.dart';
 import '../manager_place.dart';
+import 'day_picker.dart';
 import 'manager_parts.dart';
 
 /// The tables being attended now, or those closed on one day.
@@ -124,21 +125,6 @@ class _HistoryState extends State<_History> {
   void _go(DateTime day) =>
       manager.go(ManagerPlace.history(day == manager.today ? null : day));
 
-  Future<void> _pick(BuildContext context, DateTime day) async {
-    DateTime plain(DateTime day) => DateTime(day.year, day.month, day.day);
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: plain(day),
-      firstDate: DateTime(2026),
-      lastDate: plain(manager.today),
-      currentDate: plain(manager.today),
-      initialEntryMode: DatePickerEntryMode.calendarOnly,
-    );
-    if (picked != null) {
-      _go(DateTime.utc(picked.year, picked.month, picked.day));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final today = manager.today;
@@ -151,31 +137,7 @@ class _HistoryState extends State<_History> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 4,
-          children: [
-            IconButton(
-              onPressed: () => _go(addDays(day, -1)),
-              tooltip: 'Día anterior',
-              icon: const Icon(Icons.chevron_left),
-            ),
-            TextButton.icon(
-              onPressed: () => _pick(context, day),
-              icon: const Icon(Icons.calendar_today_outlined),
-              label: Text(
-                dayLabel(day, today: today),
-                semanticsLabel:
-                    '${dayLabel(day, today: today)}. Elegir otro día',
-              ),
-            ),
-            IconButton(
-              onPressed: day == today ? null : () => _go(addDays(day, 1)),
-              tooltip: 'Día siguiente',
-              icon: const Icon(Icons.chevron_right),
-            ),
-          ],
-        ),
+        DayPicker(day: day, today: today, onChanged: _go),
         const SizedBox(height: 12),
         Align(
           alignment: Alignment.centerLeft,

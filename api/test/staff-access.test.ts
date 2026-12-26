@@ -101,6 +101,7 @@ const ROUTES: Route[] = [
   }),
   forManager('GET', '/orders/active'),
   forManager('GET', '/orders/history'),
+  forManager('GET', '/stats'),
   // Last, because whoever calls it stops being on the staff.
   route(everyone, 'POST', '/staff/leave', { status: 204 }),
 ]

@@ -20,6 +20,9 @@ class FakePanel {
   Map<String?, ({List<Row> sessions, String? next})> history = {};
   int _made = 0;
 
+  /// By venue.
+  Map<String, Row> stats = {};
+
   /// Whether products are saved but the answer never arrives.
   bool losesSaves = false;
 
@@ -130,6 +133,9 @@ class FakePanel {
       case ('DELETE', ['invitations', final id]):
         invitations = [...invitations.where((i) => i['id'] != id)];
         return done;
+
+      case ('GET', ['stats']):
+        return json(stats[request.headers['X-Merchant-Id']] ?? statsJson());
 
       case ('GET', ['orders', 'active']):
         return json({'server_time': at(0), 'sessions': active});
@@ -321,3 +327,38 @@ Row orderSessionJson(
     ],
   };
 }
+
+Row statsJson({int sales = 0, int tables = 0, Row? now, int weekAgo = 0}) => {
+  'tables': tables,
+  'rejected_tables': tables == 0 ? 0 : 1,
+  'sales_cents': sales,
+  'units': tables * 4,
+  'cancelled_units': tables == 0 ? 0 : 2,
+  'confirm_seconds': tables == 0 ? null : 45,
+  'kitchen_seconds': tables == 0 ? null : 840,
+  'bar_seconds': tables == 0 ? null : 260,
+  'hours': [
+    if (sales > 0) ...[
+      {'hour': 13, 'sales_cents': sales ~/ 4},
+      {'hour': 15, 'sales_cents': sales - sales ~/ 4},
+    ],
+  ],
+  'top_products': [
+    if (sales > 0)
+      {
+        'name': 'Bocadillo de calamares con alioli',
+        'quantity': 14,
+        'sales_cents': 9800,
+      },
+  ],
+  'week_ago': {'tables': 1, 'sales_cents': weekAgo},
+  'now': now,
+};
+
+Row nowJson({int onShift = 2, int late = 0}) => {
+  'tables': 3,
+  'unconfirmed': 1,
+  'sales_cents': 5400,
+  'on_shift': onShift,
+  'late_tasks': late,
+};

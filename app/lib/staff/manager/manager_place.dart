@@ -1,6 +1,6 @@
 import 'days.dart';
 
-enum ManagerPage { home, tables, menu, product, staff, orders, history }
+enum ManagerPage { home, tables, menu, product, staff, orders, history, stats }
 
 /// Where one is in the panel. Each place has its own address, so that it can be
 /// reloaded and the back button of the browser works.
@@ -23,6 +23,11 @@ class ManagerPlace {
 
   const ManagerPlace.history([this.day])
     : page = ManagerPage.history,
+      sectionId = null,
+      productId = null;
+
+  const ManagerPlace.stats([this.day])
+    : page = ManagerPage.stats,
       sectionId = null,
       productId = null;
 
@@ -51,6 +56,7 @@ class ManagerPlace {
       ['orders', 'history'] => ManagerPlace.history(
         parseDay(uri.queryParameters['day']),
       ),
+      ['stats'] => ManagerPlace.stats(parseDay(uri.queryParameters['day'])),
       _ => home,
     };
   }
@@ -75,6 +81,7 @@ class ManagerPlace {
     ManagerPage.staff => const ['staff'],
     ManagerPage.orders => const ['orders'],
     ManagerPage.history => const ['orders', 'history'],
+    ManagerPage.stats => const ['stats'],
   };
 
   /// The place above this one. Null at the top.

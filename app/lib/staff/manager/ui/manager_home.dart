@@ -120,6 +120,8 @@ class ManagerHome extends StatelessWidget {
         final active = staff.where((person) => person.isActive);
         return '${_count(active.length, 'persona', 'personas')}, '
             '${active.where((p) => p.onShiftSince != null).length} en turno';
+      case ManagerPage.stats:
+        return 'Cómo va el día, en todos tus locales';
       default:
         return 'En curso e historial';
     }

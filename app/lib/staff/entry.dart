@@ -304,6 +304,13 @@ class Entry extends ChangeNotifier {
     unawaited(_enter(access));
   }
 
+  /// How all the venues that this person manages are doing, in the panel of one.
+  void openStats() {
+    final managed = session.account!.managed;
+    _wanted = const ManagerPlace.stats().uri;
+    enter(managed.where((m) => m.id == _lastId).firstOrNull ?? managed.first);
+  }
+
   Future<void> retryEnter() async {
     if (_access case final access? when _problem != null) {
       _problem = null;

@@ -92,6 +92,15 @@ class MerchantAccess extends ChangeNotifier {
   Future<Json> get(String path) =>
       _send((token) => _client.get(path, token: token, merchant: merchant.id));
 
+  /// About another venue of the same person: being refused there says nothing of
+  /// this one.
+  Future<Json> getFrom(String merchantId, String path) =>
+      merchantId == merchant.id
+      ? get(path)
+      : session.send(
+          (token) => _client.get(path, token: token, merchant: merchantId),
+        );
+
   Future<Json> post(String path, [Json? body]) => _send(
     (token) => _client.post(
       path,
