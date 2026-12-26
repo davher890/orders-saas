@@ -13,6 +13,7 @@ import 'manager_models.dart';
 import 'manager_place.dart';
 import 'order_history.dart';
 import 'product_draft.dart';
+import 'stats_board.dart';
 
 /// All the state of the panel of one venue.
 ///
@@ -25,6 +26,8 @@ class ManagerController extends ChangeNotifier {
     required this.actions,
     required this._now,
     required this._onStaffChanged,
+    required this._merchantId,
+    required this._managed,
   }) {
     for (final part in _parts) {
       part.addListener(notifyListeners);
@@ -38,6 +41,11 @@ class ManagerController extends ChangeNotifier {
   /// The role or the name of whoever is signed in may be another one now.
   final Future<void> Function() _onStaffChanged;
 
+  final String _merchantId;
+
+  /// The venues that this person manages, [_merchantId] among them.
+  final List<Merchant> Function() _managed;
+
   late final tables = Loader(_api.tables, onRefused: _onRefused);
   late final menu = Loader(_api.menu, onRefused: _onRefused);
   late final staff = Loader(_api.staff, onRefused: _onRefused);
@@ -49,6 +57,13 @@ class ManagerController extends ChangeNotifier {
   );
   late final history = OrderHistory(_api.history, onRefused: _onRefused);
 
+  late final stats = StatsBoard(
+    _api.stats,
+    home: _merchantId,
+    managed: _managed,
+    onRefused: _onRefused,
+  );
+
   List<ChangeNotifier> get _parts => [
     tables,
     menu,
@@ -56,6 +71,7 @@ class ManagerController extends ChangeNotifier {
     invitations,
     activeOrders,
     history,
+    stats,
   ];
 
   bool _disposed = false;
@@ -64,6 +80,12 @@ class ManagerController extends ChangeNotifier {
 
   ManagerPlace get place => _place;
   DateTime get today => spainDay(_now());
+
+  /// The day of the statistics, never after today.
+  DateTime get statsDay {
+    final day = _place.day ?? today;
+    return day.isAfter(today) ? today : day;
+  }
 
   /// Whether the panel is on screen.
   set active(bool active) {
@@ -83,6 +105,7 @@ class ManagerController extends ChangeNotifier {
 
   void _sync() {
     activeOrders.active = _active && _place.page == ManagerPage.orders;
+    if (!_active || _place.page != ManagerPage.stats) stats.pause();
     if (_active) unawaited(_load());
   }
 
@@ -95,6 +118,7 @@ class ManagerController extends ChangeNotifier {
     ManagerPage.staff => Future.wait([staff.load(), invitations.load()]),
     ManagerPage.orders => Future.value(),
     ManagerPage.history => history.show(_place.day ?? today),
+    ManagerPage.stats => stats.show(statsDay, live: statsDay == today),
   };
 
   void _onRefused(ApiError error) {

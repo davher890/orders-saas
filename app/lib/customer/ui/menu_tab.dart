@@ -305,8 +305,8 @@ class _MenuTabState extends State<MenuTab> {
     final total = formatEuros(controller.cartTotalCents);
     return BottomAction(
       icon: _justAdded ? Icons.check_circle : Icons.shopping_basket_outlined,
-      label: 'Ver carrito · $units · $total',
-      semanticsLabel: 'Ver carrito, ${unitsText(units)}, $total',
+      label: 'Ver cuenta · $units · $total',
+      semanticsLabel: 'Ver cuenta, ${unitsText(units)}, $total',
       onPressed: widget.onOpenCart,
     );
   }
@@ -326,7 +326,7 @@ class _MenuTabState extends State<MenuTab> {
     unawaited(
       SemanticsService.sendAnnouncement(
         View.of(context),
-        '${product.name}: añadido al carrito. '
+        '${product.name}: añadido a la cuenta. '
         'Llevas ${unitsText(widget.controller.cartUnits)}, '
         '${formatEuros(widget.controller.cartTotalCents)}.',
         TextDirection.ltr,

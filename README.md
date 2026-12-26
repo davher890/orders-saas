@@ -8,7 +8,7 @@ En desarrollo, en la fase 1 del [diseño](docs/diseno.md). Desplegado para prueb
 
 **Funciona, en local**
 - Carta de la mesa con opciones, alérgenos y agotados.
-- Carrito y envío del pedido. Con mala cobertura se reintenta solo, sin duplicarlo.
+- Cuenta (lo elegido antes de enviarlo) y envío del pedido. Con mala cobertura se reintenta solo, sin duplicarlo.
 - Pedido común de la mesa, con el estado de cada artículo, desde varios móviles.
 - Pedir la cuenta desde el móvil, con tarjeta o en efectivo. Cobra el camarero.
 - App del personal, con correo y contraseña:
@@ -21,6 +21,7 @@ En desarrollo, en la fase 1 del [diseño](docs/diseno.md). Desplegado para prueb
   - Carta: secciones, productos, opciones, alérgenos, orden y agotados.
   - Personal: enlaces de invitación, que sirven una vez y caducan a los 7 días, puestos y bajas.
   - Pedidos en curso, e historial con quién confirmó y quién cerró cada mesa.
+  - Estadísticas por día: ventas, mesas, media por mesa, esperas, horas y lo más pedido. Quien lleva varios locales los ve juntos.
 
 **Todavía no**
 - Notificaciones: la app del personal consulta cada 5 segundos y solo avisa si está abierta.

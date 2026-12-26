@@ -88,6 +88,14 @@ class _MerchantsPageState extends State<MerchantsPage> {
         _ => null,
       },
       children: [
+        if (account.managed.length > 1) ...[
+          FilledButton.icon(
+            onPressed: entry.openStats,
+            icon: const Icon(Icons.bar_chart),
+            label: const Text('Ver cómo van mis locales'),
+          ),
+          const SizedBox(height: 16),
+        ],
         if (!none)
           Sheet(
             children: [

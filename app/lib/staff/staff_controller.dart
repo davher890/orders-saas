@@ -103,6 +103,8 @@ class StaffController extends ChangeNotifier {
           actions: actions,
           now: _now,
           onStaffChanged: refreshMe,
+          merchantId: _access.merchant.id,
+          managed: () => _access.session.account?.managed ?? const [],
         )
       : null;
 

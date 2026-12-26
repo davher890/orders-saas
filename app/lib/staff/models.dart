@@ -56,6 +56,11 @@ class Account {
   Merchant? merchant(String? id) =>
       merchants.where((merchant) => merchant.id == id).firstOrNull;
 
+  List<Merchant> get managed => [
+    for (final merchant in merchants)
+      if (merchant.role == StaffRole.manager) merchant,
+  ];
+
   Account withMerchant(Merchant merchant) => Account(
     name: name,
     merchants: [

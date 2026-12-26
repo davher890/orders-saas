@@ -821,6 +821,115 @@ void main() {
     });
   });
 
+  group('statistics', () {
+    const route = 'GET /manager/stats';
+    void twoVenues() {
+      server.account = {
+        'name': 'Ana',
+        'merchants': [
+          merchantJson('m1', 'Bar Uno', 'manager'),
+          merchantJson('m2', 'Bar Dos', 'manager'),
+          merchantJson('m3', 'Bar Ajeno'),
+        ],
+      };
+      panel.stats = {
+        'm1': statsJson(
+          sales: 24000,
+          tables: 12,
+          now: nowJson(),
+          weekAgo: 20000,
+        ),
+        'm2': statsJson(
+          sales: 10000,
+          tables: 4,
+          now: nowJson(onShift: 0, late: 2),
+        ),
+      };
+    }
+
+    testWidgets('of one venue, with the week before', (tester) async {
+      panel.stats = {
+        'm1': statsJson(
+          sales: 24000,
+          tables: 12,
+          now: nowJson(),
+          weekAgo: 20000,
+        ),
+      };
+      await open(tester, '/manage/stats');
+      expect(find.text('Todos tus locales'), findsNothing);
+      expect(find.text('240,00\u00A0€'), findsOneWidget);
+      expect(find.textContaining('20 % más que el'), findsOneWidget);
+      expect(find.text('20,00\u00A0€'), findsOneWidget);
+      expect(find.text('45 s'), findsOneWidget);
+      expect(find.text('14 min'), findsOneWidget);
+      // The hours in between are not skipped.
+      expect(find.text('14 h'), findsOneWidget);
+      expect(find.text('16 h'), findsNothing);
+      expect(
+        find.text('14 × Bocadillo de calamares con alioli'),
+        findsOneWidget,
+      );
+
+      final before = server.count(route);
+      await tester.pump(const Duration(minutes: 1));
+      expect(server.count(route), before + 1);
+      // A day that is over does not change.
+      await tapOn(tester, find.byTooltip('Día anterior'));
+      final then = server.count(route);
+      await tester.pump(const Duration(minutes: 3));
+      expect(server.count(route), then);
+      await goTo(tester, '/manage/staff');
+      await tester.pump(const Duration(minutes: 3));
+      expect(server.count(route), then);
+    });
+
+    /// From the choice of venue, without entering each of them.
+    Future<void> openAll(WidgetTester tester) async {
+      await harness.session.restore();
+      await harness.session.loadAccount();
+      await open(tester, '/merchants');
+      await tapOn(tester, button('Ver cómo van mis locales'));
+      await settle(tester);
+    }
+
+    testWidgets('of all the venues one manages, and only those', (
+      tester,
+    ) async {
+      twoVenues();
+      await openAll(tester);
+      expect(server.venues(route).toSet(), {'m1', 'm2'});
+      expect(find.text('Bar Ajeno'), findsNothing);
+      expect(find.text('340,00\u00A0€'), findsOneWidget);
+      expect(tag('2 avisos con retraso'), findsOneWidget);
+      expect(tag('Nadie en turno'), findsOneWidget);
+      expect(find.text('75,00\u00A0€'), findsNothing);
+      await tapOn(tester, find.text('Bar Dos'));
+      // At 15 h, only in its detail.
+      expect(find.text('75,00\u00A0€'), findsOneWidget);
+      expect(tag('2 avisos con retraso'), findsNWidgets(2));
+    });
+
+    testWidgets('one that fails does not hide the others', (tester) async {
+      twoVenues();
+      server.always[route] = offline;
+      await openAll(tester);
+      expect(find.text('No hemos podido cargarlo'), findsNWidgets(2));
+      expect(find.text('Faltan 2 locales por cargar.'), findsOneWidget);
+      server.always.clear();
+      server
+        ..reply(route, () => json(panel.stats['m1']!))
+        ..reply(route, () => apiError(403, 'not_staff'));
+      await tapOn(tester, button('Actualizar'));
+      await settle(tester);
+      expect(find.text('No hemos podido cargarlo'), findsNothing);
+      expect(find.text('240,00\u00A0€'), findsOneWidget);
+      // It has been removed from the second, not from the open one.
+      expect(find.text('Estadísticas'), findsWidgets);
+      expect(find.text('Bar Dos'), findsNothing);
+    });
+  });
+
   group('orders', () {
     testWidgets('those in progress are polled only while seen', (tester) async {
       panel.active = [orderSessionJson('a', 'Terraza 1', status: 'open')];

@@ -1,6 +1,7 @@
 import '../../shared/api_client.dart';
 import '../merchant_access.dart';
 import '../models.dart';
+import 'day_stats.dart';
 import 'manager_models.dart';
 import 'product_draft.dart';
 
@@ -108,6 +109,15 @@ class ManagerApi {
       queryParameters: {'day': day, 'cursor': ?cursor},
     ).toString(),
     HistoryPage.fromJson,
+  );
+
+  /// Of any venue that this person manages, not only the one of the panel.
+  Future<DayStats> stats(String merchantId, String day) async => _parse(
+    await _access.getFrom(
+      merchantId,
+      Uri(path: '$_root/stats', queryParameters: {'day': day}).toString(),
+    ),
+    DayStats.fromJson,
   );
 
   static String _activeAction(bool active) => active ? 'restore' : 'retire';

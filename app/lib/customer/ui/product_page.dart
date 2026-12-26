@@ -85,7 +85,7 @@ class _ProductPageState extends State<ProductPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'El carrito está lleno. Envía este pedido y haz otro con el resto.',
+            'La cuenta está llena. Envía este pedido y haz otro con el resto.',
           ),
         ),
       );

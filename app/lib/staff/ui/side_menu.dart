@@ -39,6 +39,7 @@ const managerAreas = {
   ManagerPage.menu: (label: 'Carta', icon: Icons.menu_book_outlined),
   ManagerPage.staff: (label: 'Personal', icon: Icons.group_outlined),
   ManagerPage.orders: (label: 'Pedidos', icon: Icons.receipt_long_outlined),
+  ManagerPage.stats: (label: 'Estadísticas', icon: Icons.bar_chart),
 };
 
 /// The icon of a view, with how many tasks nobody has accepted.

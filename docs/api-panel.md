@@ -184,3 +184,28 @@ Incluye lo retirado (`is_active: false`) y lo agotado (`is_available: false`). L
 - `rejected` indica que se rechazó sin llegar a confirmarse.
 - Los nombres son `null` si no se conocen o la cuenta se borró. Una mesa con otro nombre aparece con el actual.
 - El total es orientativo: el ticket oficial lo emite el TPV.
+
+## Estadísticas
+
+### `GET /v1/manager/stats?day=2026-12-24`
+Cómo va un día en el local de `X-Merchant-Id`. `day` es opcional, en hora de España; por defecto, hoy. Quien lleva varios locales hace una petición por cada uno: la API comprueba en todas que es su encargado.
+
+```json
+{
+  "server_time": "…", "merchant_name": "Bar Uno", "day": "2026-12-24",
+  "tables": 12, "rejected_tables": 1, "sales_cents": 24500,
+  "units": 63, "cancelled_units": 2,
+  "confirm_seconds": 95, "kitchen_seconds": 840, "bar_seconds": 260,
+  "hours": [{ "hour": 13, "sales_cents": 8200 }],
+  "top_products": [{ "name": "Café", "quantity": 14, "sales_cents": 2100 }],
+  "week_ago": { "tables": 10, "sales_cents": 21000 },
+  "now": { "tables": 3, "unconfirmed": 1, "sales_cents": 5400, "on_shift": 2, "late_tasks": 0 }
+}
+```
+
+- Cuenta las mesas **cerradas** ese día, igual que el historial. Las rechazadas solo suman en `rejected_tables`, y lo cancelado solo en `cancelled_units`.
+- `confirm_seconds` va del primer pedido a la confirmación. `kitchen_seconds` y `bar_seconds`, de pedir (o de confirmar la mesa, si fue después) a servir. Son medias por mesa y por artículo, y `null` si no hay datos.
+- `hours` usa la hora en que se pidió y omite las que no tienen ventas. `top_products` son los 5 más pedidos.
+- `week_ago` es el mismo día de la semana anterior. Si `day` es hoy, solo hasta esta misma hora.
+- `now` es la situación actual y es `null` si `day` no es hoy. `sales_cents` es lo pedido en mesas confirmadas sin cerrar, que no está en el total del día. `late_tasks` cuenta los avisos que se retrasan: 2 minutos para confirmar y 3 para el resto.
+- Solo incluye lo pedido con el QR. Los importes son orientativos.

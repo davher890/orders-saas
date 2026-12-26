@@ -242,7 +242,7 @@ La parte del cliente y la del personal se descargan por separado, según la dire
 - Para reducir el impacto: mensaje de carga inmediato, archivos guardados en el móvil para las siguientes visitas, y carta sin fotos.
 - La fase 1 mide la carga en una terraza real. Si el percentil 75 supera 5 segundos (*), se propondrá rehacer solo la web del cliente en HTML ligero. La API no cambiaría.
 - La carta se guarda en la red de Cloudflare durante 30 segundos (*). La API vuelve a comprobar precio y disponibilidad al pedir.
-- El carrito y los envíos pendientes se guardan en el móvil. El botón distingue entre «Enviando», «Recibido» y «Sin conexión, reintentando».
+- La cuenta (lo elegido, aún sin enviar) y los envíos pendientes se guardan en el móvil. El botón distingue entre «Enviando», «Recibido» y «Sin conexión, reintentando».
 
 **Envío de avisos**
 - Al guardar un aviso, la API avisa al Durable Object del local, que lo envía por WebSocket y como notificación.
@@ -315,7 +315,7 @@ Un evento solo indica que algo ha cambiado. La base de datos siempre tiene la ve
 
 ## 10. Pantallas
 
-**Cliente:** carta, con comida y bebida separadas · producto y opciones · carrito · mesa (artículos, estado y total) · pedir la cuenta · sesión cerrada.
+**Cliente:** carta, con comida y bebida separadas · producto y opciones · cuenta (lo elegido, sin enviar) · mesa (artículos, estado y total) · pedir la cuenta · sesión cerrada.
 
 **Camarero:** inicio de sesión · avisos (principal, con turno y conexión visibles) · mesas · detalle de mesa · resumen para el TPV.
 
@@ -344,6 +344,10 @@ Criterios comunes: botones grandes, uso con una mano para el camarero, contraste
 | Protección de datos | No se piden datos al cliente; hay que documentar los del personal y revisar las notas libres |
 
 Antes del piloto conviene que un asesor revise alérgenos, protección de datos e idioma obligatorio de la carta según la comunidad autónoma.
+
+### Estadísticas del dueño
+
+Para quien no puede estar en todos sus locales. En un mismo día ve lo cobrado en cada uno, lo que está abierto ahora, los avisos con retraso y si no hay nadie en turno. La app pregunta por cada local por separado, así que la API comprueba en cada petición que es su encargado. Los totales coinciden con el historial y son orientativos: solo incluyen lo pedido con el QR.
 
 ## 12. Métricas del piloto
 

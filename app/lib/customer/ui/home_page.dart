@@ -196,7 +196,7 @@ class _HomePageState extends State<HomePage> {
           child: NavigationDestination(
             icon: cartIcon(Icons.shopping_basket_outlined),
             selectedIcon: cartIcon(Icons.shopping_basket, selected: true),
-            label: 'Carrito',
+            label: 'Cuenta',
           ),
         ),
         const FocusRing(

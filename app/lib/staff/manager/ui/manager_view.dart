@@ -8,6 +8,7 @@ import 'menu_page.dart';
 import 'orders_page.dart';
 import 'product_form.dart';
 import 'staff_page.dart';
+import 'stats_page.dart';
 import 'tables_page.dart';
 
 /// The page of the panel for the place one is in.
@@ -42,6 +43,7 @@ class ManagerView extends StatelessWidget {
         manager: manager,
         device: controller.device,
       ),
+      ManagerPage.stats => StatsPage(manager: manager),
       ManagerPage.orders ||
       ManagerPage.history => OrdersPage(key: ValueKey(place), manager: manager),
     };
