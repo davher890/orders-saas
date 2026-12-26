@@ -80,25 +80,25 @@ void main() {
     expect(find.text('Falta elegir: Mezcla'), findsNothing);
     expect(enabled(tester, 'Añadir 1'), isTrue);
     await tap(tester, button('Añadir 1'));
-    await tap(tester, find.text('Ver carrito · 1 · 3,50\u00A0€'));
-    expect(find.text('Tu carrito'), findsOneWidget);
+    await tap(tester, find.text('Ver cuenta · 1 · 3,50\u00A0€'));
+    expect(find.text('Tu cuenta'), findsOneWidget);
   });
 
   testWidgets('the cart bar is there while the cart has something', (
     tester,
   ) async {
-    final bar = find.textContaining('Ver carrito');
+    final bar = find.textContaining('Ver cuenta');
     await open(tester);
     expect(bar, findsNothing);
     await tap(tester, find.text('Agua mineral'));
     await tap(tester, find.byTooltip('Añadir una unidad de Agua mineral'));
     tester.takeAnnouncements();
     await tap(tester, button('Añadir 2'));
-    expect(find.text('Ver carrito · 2 · 4,00\u00A0€'), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('Ver carrito, 2 unidades')), findsOne);
+    expect(find.text('Ver cuenta · 2 · 4,00\u00A0€'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Ver cuenta, 2 unidades')), findsOne);
     expect(
       tester.takeAnnouncements().single.message,
-      'Agua mineral: añadido al carrito. Llevas 2 unidades, 4,00\u00A0€.',
+      'Agua mineral: añadido a la cuenta. Llevas 2 unidades, 4,00\u00A0€.',
     );
 
     // It takes its own space instead of covering the menu.
@@ -109,7 +109,7 @@ void main() {
     expect(
       tester.getRect(menu).bottom,
       lessThanOrEqualTo(
-        tester.getRect(button('Ver carrito · 2 · 4,00\u00A0€')).top,
+        tester.getRect(button('Ver cuenta · 2 · 4,00\u00A0€')).top,
       ),
     );
 
@@ -142,7 +142,7 @@ void main() {
       await tap(tester, find.text('Carta'));
       await tap(tester, find.text('Agua mineral'));
       await tap(tester, button('Añadir 1'));
-      await tap(tester, find.text('Carrito'));
+      await tap(tester, find.text('Cuenta'));
     }
 
     await open(tester);
@@ -356,7 +356,7 @@ void main() {
     await tap(tester, find.text('Bocadillo de tortilla'));
     await tap(tester, find.text('Queso'));
     await tap(tester, button('Añadir 1'));
-    await tap(tester, find.text('Carrito'));
+    await tap(tester, find.text('Cuenta'));
     expect(find.text('Alérgenos: gluten, huevo, leche'), findsOneWidget);
     server.menu = () => json(menuJson(withCheese: false));
     server.orderReplies.add(
@@ -407,7 +407,7 @@ void main() {
     await open(tester);
     await tap(tester, find.text('Agua mineral'));
     await tap(tester, button('Añadir 1'));
-    await tap(tester, find.text('Carrito'));
+    await tap(tester, find.text('Cuenta'));
     await tester.tap(button('Enviar pedido'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -431,7 +431,7 @@ void main() {
     await open(tester);
     await tap(tester, find.text('Agua mineral'));
     await tap(tester, button('Añadir 1'));
-    await tap(tester, find.text('Carrito'));
+    await tap(tester, find.text('Cuenta'));
     await tap(tester, button('Enviar pedido'));
     expect(find.text('Pedido recibido'), findsOneWidget);
     expect(find.textContaining('todavía no se está preparando'), findsOne);
@@ -457,7 +457,7 @@ void main() {
     await open(tester);
     await tap(tester, find.text('Agua mineral'));
     await tap(tester, button('Añadir 1'));
-    await tap(tester, find.text('Carrito'));
+    await tap(tester, find.text('Cuenta'));
     server.menu = () => json(menuJson(accepting: false));
     await tap(tester, button('Enviar pedido'));
     const title = 'Ahora no se puede pedir desde el móvil';
@@ -482,7 +482,7 @@ void main() {
       await open(tester);
       await tap(tester, find.text('Bocadillo de tortilla'));
       await tap(tester, button('Añadir 1'));
-      await tap(tester, find.text('Carrito'));
+      await tap(tester, find.text('Cuenta'));
       server.menu = () => json(menuJson(tortillaCents: cents));
       await tap(tester, button('Enviar pedido'));
       expect(find.text(title), findsOneWidget);
@@ -580,16 +580,16 @@ void main() {
       await tap(tester, button('Añadir 1'));
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
-      await tap(tester, find.text('Carrito'));
+      await tap(tester, find.text('Cuenta'));
       await checkAccessibility();
       await tester.tap(button('Enviar pedido'));
       await tester.pumpAndSettle();
       expect(find.text('La mesa se había cerrado'), findsOneWidget);
       // The refusal, the cart bar and the menu fit together.
       await tap(tester, find.text('Carta'));
-      expect(find.textContaining('Ver carrito'), findsOneWidget);
+      expect(find.textContaining('Ver cuenta'), findsOneWidget);
       await checkAccessibility();
-      await tap(tester, find.text('Carrito'));
+      await tap(tester, find.text('Cuenta'));
       await tester.tap(button('Enviar pedido'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));

@@ -134,7 +134,7 @@ class OrderStatus extends StatelessWidget {
             if (onOpenCart != null)
               OutlinedButton(
                 onPressed: onOpenCart,
-                child: const Text('Ver el carrito'),
+                child: const Text('Ver la cuenta'),
               ),
           ],
         );
@@ -159,18 +159,18 @@ class OrderStatus extends StatelessWidget {
       ),
     Refusal.menuChanged => (
       'La carta ha cambiado',
-      'No se ha enviado el pedido. En el carrito está marcado lo que ha '
+      'No se ha enviado el pedido. En la cuenta está marcado lo que ha '
           'cambiado. Revísalo y, si te parece bien, envíalo de nuevo.',
     ),
     Refusal.sessionClosed => (
       'La mesa se había cerrado',
-      'No se ha enviado el pedido, pero tu carrito sigue aquí. Si sigues en la '
+      'No se ha enviado el pedido, pero tu cuenta sigue aquí. Si sigues en la '
           'mesa, envíalo de nuevo y un camarero vendrá a confirmarlo.',
     ),
     Refusal.notAccepting => (
       'Ahora no se puede pedir desde el móvil',
-      'No se ha enviado el pedido. Pide a un camarero; tu carrito se queda '
-          'guardado.',
+      'No se ha enviado el pedido. Pide a un camarero; tu cuenta se queda '
+          'guardada.',
     ),
     Refusal.tableNotFound => (
       'Este QR ya no es válido',
@@ -189,7 +189,7 @@ class OrderStatus extends StatelessWidget {
     ),
     Refusal.requestConflict || Refusal.unknown || null => (
       'No se ha enviado el pedido',
-      'Tu carrito sigue aquí. Envíalo de nuevo y, si vuelve a fallar, pide a '
+      'Tu cuenta sigue aquí. Envía el pedido de nuevo y, si vuelve a fallar, pide a '
           'un camarero.',
     ),
   };

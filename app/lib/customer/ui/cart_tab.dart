@@ -22,8 +22,12 @@ class CartTab extends StatelessWidget {
     if (entries.isEmpty) {
       return MessageScreen(
         icon: Icons.shopping_basket_outlined,
-        title: 'Tu carrito está vacío',
-        body: 'Elige algo de la carta y aparecerá aquí.',
+        title: 'Tu cuenta está vacía',
+        // Otherwise it would seem that what they have ordered is lost.
+        body: controller.view == null
+            ? 'Elige algo de la carta y aparecerá aquí.'
+            : 'Elige algo de la carta y aparecerá aquí. Lo que ya habéis pedido '
+                  'está en «Mesa».',
         action: FilledButton(
           onPressed: onOpenMenu,
           child: const Text('Ver la carta'),
@@ -46,7 +50,7 @@ class CartTab extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Heading.page('Tu carrito'),
+                  Heading.page('Tu cuenta'),
                   const SizedBox(height: 14),
                   Sheet(
                     children: [
@@ -114,7 +118,7 @@ class CartTab extends StatelessWidget {
             tone: Tone.waiting,
             icon: Icons.record_voice_over_outlined,
             title: 'Ahora no se puede pedir desde el móvil',
-            body: 'Pide a un camarero. Tu carrito se queda guardado.',
+            body: 'Pide a un camarero. Tu cuenta se queda guardada.',
           ),
         ),
       );
