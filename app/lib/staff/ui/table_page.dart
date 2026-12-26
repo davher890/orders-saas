@@ -7,6 +7,7 @@ import '../../shared/widgets.dart';
 import '../close_table.dart';
 import '../models.dart';
 import '../staff_controller.dart';
+import 'cancel_item_dialog.dart';
 import 'parts.dart';
 
 /// One table: its orders, and confirming, rejecting or closing it.
@@ -101,6 +102,19 @@ class TablePage extends StatelessWidget {
     );
   }
 
+  Future<void> _cancelItem(
+    BuildContext context,
+    TableDetail table,
+    TableItem item,
+  ) async {
+    final units = await askCancelItem(
+      context,
+      item,
+      unconfirmed: table.status == TableStatus.pending,
+    );
+    if (units != null) await controller.cancelItem(table, item, units);
+  }
+
   List<Widget> _details(BuildContext context, TableDetail table) {
     final text = Theme.of(context).textTheme;
     return [
@@ -168,6 +182,10 @@ class TablePage extends StatelessWidget {
               _ItemRow(
                 item: item,
                 unconfirmed: table.status == TableStatus.pending,
+                onCancel: item.isUnserved && table.status != TableStatus.closed
+                    ? () => _cancelItem(context, table, item)
+                    : null,
+                busy: controller.isTableBusy(table.sessionId),
               ),
           ],
         ),
@@ -183,45 +201,67 @@ class TablePage extends StatelessWidget {
 }
 
 class _ItemRow extends StatelessWidget {
-  const _ItemRow({required this.item, required this.unconfirmed});
+  const _ItemRow({
+    required this.item,
+    required this.unconfirmed,
+    required this.onCancel,
+    required this.busy,
+  });
 
   final TableItem item;
   final bool unconfirmed;
 
+  /// Null when it can no longer be cancelled.
+  final VoidCallback? onCancel;
+  final bool busy;
+
   @override
-  Widget build(BuildContext context) => MergeSemantics(
-    child: Padding(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          OrderedItem(
-            quantity: item.quantity,
-            name: item.name,
-            options: item.options,
-            notes: item.notes,
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      MergeSemantics(child: _content(context)),
+      if (onCancel != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(2, 0, 6, 6),
+          child: TextButton(
+            onPressed: busy ? null : onCancel,
+            child: Text('Quitar', semanticsLabel: 'Quitar ${item.name}'),
           ),
-          const SizedBox(height: 6),
-          SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              spacing: 14,
-              children: [
-                ItemStatusTag(item.status, unconfirmed: unconfirmed),
-                // A cancelled item is not part of the total.
-                if (item.status != ItemStatus.cancelled)
-                  Text(
-                    formatEuros(item.totalCents),
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+        ),
+    ],
+  );
+
+  Widget _content(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(14, 14, 14, onCancel == null ? 14 : 4),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        OrderedItem(
+          quantity: item.quantity,
+          name: item.name,
+          options: item.options,
+          notes: item.notes,
+        ),
+        const SizedBox(height: 6),
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 14,
+            children: [
+              ItemStatusTag(item.status, unconfirmed: unconfirmed),
+              // A cancelled item is not part of the total.
+              if (item.status != ItemStatus.cancelled)
+                Text(
+                  formatEuros(item.totalCents),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     ),
   );
 }

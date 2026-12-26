@@ -91,7 +91,7 @@ void main() {
     await open(tester);
     expect(bar, findsNothing);
     await tap(tester, find.text('Agua mineral'));
-    await tap(tester, find.byTooltip('Añadir una unidad de Agua mineral'));
+    await tap(tester, find.byTooltip('Una unidad más de Agua mineral'));
     tester.takeAnnouncements();
     await tap(tester, button('Añadir 2'));
     expect(find.text('Ver cuenta · 2 · 4,00\u00A0€'), findsOneWidget);
@@ -377,7 +377,7 @@ void main() {
     await tap(tester, find.text('Beicon'));
     await tap(
       tester,
-      find.byTooltip('Añadir una unidad de Bocadillo de tortilla'),
+      find.byTooltip('Una unidad más de Bocadillo de tortilla'),
     );
     expect(find.text('Alérgenos: gluten, huevo, leche'), findsOneWidget);
     expect(find.text('Añadir 2'), findsOneWidget);

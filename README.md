@@ -26,7 +26,7 @@ En desarrollo, en la fase 1 del [diseño](docs/diseno.md). Desplegado para prueb
 **Todavía no**
 - Notificaciones: la app del personal consulta cada 5 segundos y solo avisa si está abierta.
 - Recuperar la contraseña y verificar el correo.
-- Límites de uso, cancelar artículos sueltos, resumen de la cuenta para el TPV e inglés en la web.
+- Límites de uso, que el cliente cancele desde su móvil, resumen de la cuenta para el TPV e inglés en la web.
 
 **Sin comprobar:**
 - La app en un móvil real, y la versión de iOS, que no se ha compilado. En Android solo se ha compilado.

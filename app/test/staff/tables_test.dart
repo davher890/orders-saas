@@ -238,4 +238,75 @@ void main() {
     expect(server.count(close), 0);
     expect(button('Cerrar mesa'), findsOneWidget);
   });
+
+  group('removing an item', () {
+    const cancel = 'POST /items/cancel';
+
+    testWidgets('only what is unserved, and as many as asked', (tester) async {
+      await openTable(tester);
+      // Neither the served nor the cancelled one.
+      expect(button('Quitar'), findsNWidgets(2));
+      await tapOn(tester, button('Quitar').first);
+      expect(find.text('¿Quitar Bocadillo de tortilla?'), findsOneWidget);
+      expect(find.text('Ya lo están preparando'), findsNothing);
+      expect(server.count(cancel), 0, reason: 'asks first');
+      final reads = server.count('GET /sessions/session-1');
+      await tapOn(tester, button('Quitar 1'));
+      await tester.pumpAndSettle();
+      expect(server.bodies(cancel), [
+        {'item_id': 'i1', 'remaining': 1},
+      ]);
+      expect(find.text('Quitado: 1 × Bocadillo de tortilla'), findsOneWidget);
+      expect(server.count('GET /sessions/session-1'), greaterThan(reads));
+    });
+
+    testWidgets('all of what is ready, telling the kitchen', (tester) async {
+      await openTable(tester);
+      await tapOn(tester, button('Quitar').last);
+      expect(find.text('Ya está hecho'), findsOneWidget);
+      expect(find.textContaining('Avisa también en cocina'), findsOneWidget);
+      await tapOn(
+        tester,
+        find.byTooltip('Una unidad más de Bocadillo de tortilla'),
+      );
+      await tapOn(tester, button('Quitar 2'));
+      await tester.pumpAndSettle();
+      expect(server.bodies(cancel), [
+        {'item_id': 'i4', 'remaining': 0},
+      ]);
+    });
+
+    testWidgets('going back removes nothing', (tester) async {
+      await openTable(tester);
+      await tapOn(tester, button('Quitar').first);
+      await tapOn(tester, button('Volver'));
+      await tester.pumpAndSettle();
+      expect(server.count(cancel), 0);
+    });
+
+    testWidgets('says when it was served meanwhile', (tester) async {
+      server.reply(cancel, () => apiError(409, 'already_served'));
+      await openTable(tester);
+      await tapOn(tester, button('Quitar').first);
+      await tapOn(tester, button('Quitar 1'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Bocadillo de tortilla ya consta como servido'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('without connection, repeats exactly the same', (tester) async {
+      server.reply(cancel, offline);
+      await openTable(tester);
+      await tapOn(tester, button('Quitar').first);
+      await tapOn(tester, button('Quitar 1'));
+      await tester.pumpAndSettle();
+      await tapOn(tester, button('Reintentar'));
+      await tester.pumpAndSettle();
+      expect(server.bodies(cancel), [
+        for (var i = 0; i < 2; i++) {'item_id': 'i1', 'remaining': 1},
+      ]);
+    });
+  });
 }

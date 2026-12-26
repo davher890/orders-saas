@@ -559,6 +559,94 @@ describe('tables', () => {
   })
 })
 
+describe('cancelling an item', () => {
+  const cancel = (id: unknown, remaining: unknown = 0) =>
+    as('waiter', 'POST', '/items/cancel', { item_id: id, remaining })
+  const detail = async (id: string) => (await as('waiter', 'GET', `/sessions/${id}`)).body
+  const setQuantity = (id: string, quantity: number) =>
+    query('update orders.order_items set quantity = $2 where id = $1', [id, quantity])
+
+  it('takes it off the total, also for the customer, and can be repeated', async () => {
+    const { sessionId, itemIds, customer } = await seat([4, 9])
+    for (let i = 0; i < 2; i++) {
+      expect(answer(await cancel(itemIds[1]))).toEqual([200, { id: itemIds[1], remaining: 0 }])
+    }
+    expect(await statuses()).toEqual(['pending', 'cancelled'])
+    expect((await detail(sessionId)).total_cents).toBe(200)
+    const view = (await call('GET', '/v1/session', customer)).body
+    expect(view.total_cents).toBe(200)
+    expect(view.items.map((item: any) => item.status)).toEqual(['pending', 'cancelled'])
+    expect((await as('station', 'GET', '/stations/kitchen/items')).body.items).toEqual([])
+  })
+
+  it('takes off some units and keeps them as cancelled, with their options', async () => {
+    const { sessionId, itemIds } = await seat([4])
+    await setQuantity(itemIds[0]!, 3)
+    await query(
+      `insert into orders.order_item_options (merchant_id, order_item_id, group_name, name, price_delta_cents)
+       select merchant_id, id, 'Extras', 'Limón', 0 from orders.order_items where id = $1`,
+      [itemIds[0]],
+    )
+    await ready(itemIds[0]!)
+    for (let i = 0; i < 2; i++) expect((await cancel(itemIds[0], 1)).status).toBe(200)
+    const { items, total_cents } = await detail(sessionId)
+    expect(total_cents).toBe(200)
+    expect(
+      items.map((item: any) => [item.status, item.quantity, item.options[0].name]).sort(),
+    ).toEqual([
+      ['cancelled', 2, 'Limón'],
+      ['ready', 1, 'Limón'],
+    ])
+    const delivery = (await tasks()).find((task) => task.kind === 'deliver')
+    expect(delivery.items.map((item: any) => item.quantity)).toEqual([1])
+    // Somebody else had seen more units than there are now.
+    expect(answer(await cancel(itemIds[0], 2))).toEqual([409, { error: 'item_changed' }])
+  })
+
+  it('ends a delivery only when nothing is left in it, even if claimed', async () => {
+    const { itemIds } = await seat([1, 4])
+    await ready(...itemIds)
+    const [delivery] = await tasks()
+    await as('waiter', 'POST', `/tasks/${delivery.id}/claim`)
+    await cancel(itemIds[0])
+    expect((await tasks())[0].items.map((item: any) => item.id)).toEqual([itemIds[1]])
+    await cancel(itemIds[1])
+    expect(await tasks()).toEqual([])
+    const res = await as('waiter', 'POST', `/tasks/${delivery.id}/complete`)
+    expect(answer(res)).toEqual([409, { error: 'task_finished' }])
+  })
+
+  it('corrects the bill already asked for', async () => {
+    const { itemIds, customer } = await seat([4, 9])
+    expect((await call('POST', '/v1/session/bill', customer, { payment_method: 'cash' })).status).toBe(200)
+    await cancel(itemIds[1])
+    expect((await tasks()).map((task) => [task.kind, task.total_cents])).toEqual([['bill', 200]])
+  })
+
+  it('works before the table is confirmed, and leaves it waiting', async () => {
+    const { sessionId, itemIds } = await seat([4, 9], { confirmed: false })
+    expect((await cancel(itemIds[0])).status).toBe(200)
+    expect((await detail(sessionId)).session.status).toBe('pending')
+    expect((await tasks())[0].items).toHaveLength(1)
+  })
+
+  it('refuses what is served', async () => {
+    const { itemIds } = await seat([4])
+    await ready(itemIds[0]!)
+    const [delivery] = await tasks()
+    await as('waiter', 'POST', `/tasks/${delivery.id}/claim`)
+    await as('waiter', 'POST', `/tasks/${delivery.id}/complete`)
+    expect(answer(await cancel(itemIds[0]))).toEqual([409, { error: 'already_served' }])
+    expect(await statuses()).toEqual(['served'])
+  })
+
+  it('rejects malformed data', async () => {
+    for (const [id, remaining] of [['x', 0], [randomUUID(), -1], [randomUUID(), 1.5], [randomUUID(), null]]) {
+      expect((await cancel(id, remaining)).status).toBe(400)
+    }
+  })
+})
+
 describe('kitchen and bar', () => {
   const queue = async (station: string, who: Parameters<typeof as>[0] = 'station') =>
     (await as(who, 'GET', `/stations/${station}/items`)).body.items as any[]

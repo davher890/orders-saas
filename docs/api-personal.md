@@ -128,6 +128,15 @@ Solo mesas `pending`. Cierra la sesión y cancela sus artículos. `200` con `{ "
 - Si entra un pedido mientras decide, se rechaza otra vez con la lista nueva. Así nada se cancela sin que lo haya visto.
 - `409 not_confirmed` si la mesa sigue `pending`: hay que confirmarla o rechazarla.
 
+### `POST /v1/staff/items/cancel`
+`{ "item_id": "uuid", "remaining": 0 }`. Deja `remaining` unidades del artículo y cancela el resto; `0` lo cancela entero. `200` con `{ "id", "remaining" }`.
+
+- Se indica lo que debe quedar, no lo que se quita: repetir, o que dos personas quiten lo mismo a la vez, no descuenta dos veces.
+- Las unidades canceladas de una línea que sigue viva pasan a otra línea `cancelled`, con sus opciones y su nota. Así las ven el cliente, el historial y las estadísticas.
+- Si la entrega se queda sin nada que llevar, su aviso se cancela, aunque alguien lo haya aceptado.
+- También sirve en mesas sin confirmar, que siguen pendientes de confirmar.
+- `409 already_served` si ya se ha servido, `409 item_changed` si quedan menos unidades de las indicadas, `409 session_closed`, `404 item_not_found`.
+
 ## Cocina y barra
 
 ### `GET /v1/staff/stations/{station}/items`

@@ -56,6 +56,10 @@ class StaffApi {
   Future<void> closeTable(String sessionId, List<String> cancelItemIds) =>
       _post('/sessions/$sessionId/close', {'cancel_item_ids': cancelItemIds});
 
+  /// Leaves [remaining] units of an item. The rest are cancelled.
+  Future<void> cancelItem(String itemId, {required int remaining}) =>
+      _post('/items/cancel', {'item_id': itemId, 'remaining': remaining});
+
   Future<StationItems> stationItems(Station station) =>
       _get('/stations/${station.name}/items', StationItems.fromJson);
 

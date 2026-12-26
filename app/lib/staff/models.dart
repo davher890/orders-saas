@@ -325,6 +325,7 @@ class TableItem {
     : id = json['id'] as String,
       orderId = json['order_id'] as String,
       orderedAt = _date(json['ordered_at']),
+      station = Station.values.byName(json['station'] as String),
       name = json['name'] as String,
       quantity = json['quantity'] as int,
       unitPriceCents = json['unit_price_cents'] as int,
@@ -336,6 +337,7 @@ class TableItem {
   final String id;
   final String orderId;
   final DateTime orderedAt;
+  final Station station;
   final String name;
   final int quantity;
   final int unitPriceCents;
