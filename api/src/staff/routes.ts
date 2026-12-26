@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { addStaffRoute, type Role } from '../auth/access'
 import { leaveMerchant } from '../manager/staff'
 import { parseId } from '../validation'
-import { markItemsReady, readStationQueue, startItems } from './items'
+import { cancelItem, markItemsReady, readStationQueue, startItems } from './items'
 import {
   closeSession,
   confirmSession,
@@ -12,7 +12,7 @@ import {
 } from './sessions'
 import { endShift, startShift } from './shift'
 import { claimTask, completeTask, readTaskList, releaseTask } from './tasks'
-import { parseClose, parseItemIds, parseShift, parseStation } from './validation'
+import { parseCancel, parseClose, parseItemIds, parseShift, parseStation } from './validation'
 
 /** Routes for the staff app. The contract is docs/api-personal.md. */
 export const staffRoutes = new Hono<{ Bindings: Env }>()
@@ -83,6 +83,12 @@ addStaffRoute(staffRoutes, 'POST', '/staff/sessions/:id/close', {
   roles: floor,
   input: parseClose,
   run: ({ db, staff, input }) => closeSession(db, staff, input.sessionId, input.cancelItemIds),
+})
+
+addStaffRoute(staffRoutes, 'POST', '/staff/items/cancel', {
+  roles: floor,
+  input: parseCancel,
+  run: ({ db, staff, input }) => cancelItem(db, staff, input.item_id, input.remaining),
 })
 
 // A waiter only gets the bar: these check the station too.

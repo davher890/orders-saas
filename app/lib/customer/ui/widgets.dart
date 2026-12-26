@@ -9,56 +9,6 @@ const allergyAdvice =
     'Si tienes alguna alergia o intolerancia, consulta al personal antes de '
     'pedir.';
 
-/// Minus, number, plus.
-class QuantityStepper extends StatelessWidget {
-  const QuantityStepper({
-    super.key,
-    required this.quantity,
-    required this.max,
-    required this.onChanged,
-    required this.itemName,
-  });
-
-  final int quantity;
-  final int max;
-
-  /// Receives -1 or 1.
-  final ValueChanged<int> onChanged;
-  final String itemName;
-
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      border: Border.all(color: AppColors.outline, width: 1.5),
-      borderRadius: BorderRadius.circular(AppSizes.radius),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton(
-          onPressed: quantity > 1 ? () => onChanged(-1) : null,
-          tooltip: 'Quitar una unidad de $itemName',
-          icon: const Icon(Icons.remove),
-        ),
-        ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 32),
-          child: Text(
-            '$quantity',
-            textAlign: TextAlign.center,
-            semanticsLabel: 'Cantidad: $quantity',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-        ),
-        IconButton(
-          onPressed: quantity < max ? () => onChanged(1) : null,
-          tooltip: 'Añadir una unidad de $itemName',
-          icon: const Icon(Icons.add),
-        ),
-      ],
-    ),
-  );
-}
-
 /// The main action of a screen, always within reach of the thumb.
 class BottomAction extends StatelessWidget {
   const BottomAction({

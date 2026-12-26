@@ -697,6 +697,36 @@ class StaffController extends ChangeNotifier {
     settled: () => !_isPending(sessionId),
   );
 
+  /// Cancels [units] of an item that has not been served.
+  Future<bool> cancelItem(TableDetail table, TableItem item, int units) {
+    final TableDetail(:sessionId, :label) = table;
+    final remaining = item.quantity - units;
+    return actions.run(
+      'table:$sessionId',
+      () async {
+        await _api.cancelItem(item.id, remaining: remaining);
+        _say(
+          'Quitado: $units × ${item.name}',
+          'El total de $label ya no lo incluye.',
+        );
+      },
+      failure: 'quitar ${item.name} de $label',
+      onRefused: (error) => switch (error.code) {
+        'already_served' => ActionNotice(
+          kind: NoticeKind.info,
+          title: '${item.name} ya consta como servido',
+          body: 'No se ha quitado. Si no hay que cobrarlo, descuéntalo al cobrar.',
+        ),
+        'item_changed' => ActionNotice(
+          kind: NoticeKind.info,
+          title: '${item.name} ha cambiado',
+          body: 'Alguien ha quitado más unidades antes. Mira cómo está ahora.',
+        ),
+        _ => _tableRefusal(label, error),
+      },
+    );
+  }
+
   void _say(String title, String body) => actions.show(
     'done',
     ActionNotice(kind: NoticeKind.done, title: title, body: body),

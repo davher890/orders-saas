@@ -199,6 +199,7 @@ class FakeServer {
           ],
         });
     }
+    if (route == 'POST /items/cancel') return json(jsonDecode(request.body));
     if (parts[1] == 'stations') {
       return json({
         'server_time': at(0),

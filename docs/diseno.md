@@ -94,7 +94,7 @@ stateDiagram-v2
     ready --> cancelled: solo personal
 ```
 
-El pedido no tiene estado propio. Una línea con cantidad 2 avanza completa.
+El pedido no tiene estado propio. Una línea con cantidad 2 avanza completa. El personal puede cancelar solo algunas de sus unidades: pasan a otra línea cancelada.
 
 ### Aviso al personal
 
@@ -295,7 +295,6 @@ Las de acceso, turno, avisos, mesas, cocina y barra están detalladas en [api-pe
 | `PUT /v1/staff/device` | Registrar el teléfono para recibir avisos |
 | `POST /v1/staff/sessions/{id}/move` | Cambiar un grupo de mesa |
 | `GET /v1/staff/sessions/{id}/summary` | Resumen para el TPV |
-| `POST /v1/staff/items/cancel` | Cancelar artículos |
 | `PUT /v1/staff/products/{id}/availability` | Marcar como agotado |
 | `GET /v1/staff/live` | WebSocket con los cambios del local |
 

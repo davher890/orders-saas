@@ -40,7 +40,7 @@ Al terminar, cerrad las mesas y después el turno. El turno no se termina solo.
 - Si son varios, cada uno puede pedir desde su móvil. Todo va a la misma mesa.
 - Pueden pedir más veces mientras la mesa siga abierta.
 - Si falla la cobertura, el pedido queda guardado en su móvil y se envía solo mientras tenga la página abierta. No se duplica.
-- **El cliente no puede cancelar desde el móvil lo que ya ha enviado.** Tiene que decírselo a un camarero.
+- **El cliente no puede cancelar desde el móvil lo que ya ha enviado.** Tiene que decírselo a un camarero, que puede quitarlo.
 
 ## 3. El trabajo del camarero
 
@@ -70,9 +70,13 @@ El primer pedido lo confirma siempre un camarero. Hasta entonces, cocina y barra
 Los siguientes pedidos van directos a cocina y barra. Si llega uno de un móvil que no había pedido antes, la mesa muestra **Pedido de un móvil nuevo**: suele ser alguien que ha llegado más tarde. Antes de servirlo, pregunta si es suyo.
 
 ### Si el cliente quiere cambiar algo
-Todavía no se puede cancelar un solo artículo desde la aplicación.
 - **Quiere añadir algo:** que haga otro pedido desde su móvil.
-- **Quiere quitar algo:** avisa de palabra a cocina o a barra para que no lo preparen. Seguirá apareciendo en el total, así que descuéntalo al cobrar. Al cerrar la mesa saldrá como pendiente de servir: acéptalo y quedará cancelado.
+- **Quiere quitar algo:** en **Mesas**, abre la suya y pulsa **Quitar** en ese artículo. Si pidió varias unidades, elige cuántas. El total se corrige solo y el cliente lo ve como cancelado. No se puede deshacer.
+- **Quiere cambiarlo por otra cosa:** quítalo y que pida lo nuevo.
+
+Si ya lo están preparando, avisa también de palabra: en cocina y barra desaparece de la pantalla, pero no salta ningún aviso.
+
+**Lo que ya está servido no se puede quitar.** Si no lo vas a cobrar, descuéntalo en tu TPV.
 
 ## 4. Cocina y barra
 

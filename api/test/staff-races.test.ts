@@ -234,3 +234,36 @@ describe('confirming and rejecting a table at once', () => {
     expect(ordered.body.view.session.id).not.toBe(sessionId)
   })
 })
+
+describe('cancelling an item at the same time as something else', () => {
+  const cancel = (id: string, remaining = 0) =>
+    as('waiter', 'POST', '/items/cancel', { item_id: id, remaining })
+
+  it('leaves no empty delivery when the kitchen finishes it', async () => {
+    for (const cancelFirst of [true, false]) {
+      const { sessionId, itemIds } = await seat([9], { table: cancelFirst ? 1 : 2 })
+      const steps = [() => cancel(itemIds[0]!), () => markReady(itemIds)]
+      const [one, two] = cancelFirst ? steps : steps.reverse()
+      const results = await race(session(sessionId), one!, two!)
+      expect(results.map((res) => res.status)).toEqual([200, 200])
+    }
+    expect(await statuses()).toEqual(['cancelled', 'cancelled'])
+    expect(await tasks()).toEqual([])
+  })
+
+  it('takes the units off once when two people do it', async () => {
+    const { sessionId, itemIds } = await seat([4])
+    await query('update orders.order_items set quantity = 3 where id = $1', [itemIds[0]])
+    const results = await race(
+      session(sessionId),
+      () => cancel(itemIds[0]!, 2),
+      () => cancel(itemIds[0]!, 2),
+    )
+    expect(results.map((res) => res.status)).toEqual([200, 200])
+    const rows = await query('select status, quantity from orders.order_items order by quantity')
+    expect(rows).toEqual([
+      { status: 'cancelled', quantity: 1 },
+      { status: 'pending', quantity: 2 },
+    ])
+  })
+})

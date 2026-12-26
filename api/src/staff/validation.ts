@@ -12,8 +12,11 @@ const itemsRequest = z.strictObject({
     .transform((ids) => [...new Set(ids)]),
 })
 
+const cancelRequest = z.strictObject({ item_id: id, remaining: z.int().min(0).max(1000) })
+
 export const parseShift = async (c: Context) => (await parseBody(c, shiftRequest)).on_shift
 export const parseItemIds = async (c: Context) => (await parseBody(c, itemsRequest)).item_ids
+export const parseCancel = (c: Context) => parseBody(c, cancelRequest)
 export const parseStation = (c: Context) =>
   parse(z.enum(['kitchen', 'bar']), c.req.param('station'))
 

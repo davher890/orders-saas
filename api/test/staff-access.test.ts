@@ -60,6 +60,10 @@ const ROUTES: Route[] = [
   route(everyone, 'GET', '/staff/stations/:station/items', {
     url: () => '/staff/stations/bar/items',
   }),
+  route(floor, 'POST', '/staff/items/cancel', {
+    body: (id) => ({ item_id: id, remaining: 0 }),
+    missing: 'item_not_found',
+  }),
   route(everyone, 'POST', '/staff/items/start', { body: itemBody, missing: 'item_not_found' }),
   route(everyone, 'POST', '/staff/items/ready', { body: itemBody, missing: 'item_not_found' }),
 
@@ -275,7 +279,7 @@ describe('another merchant', () => {
       staff_not_found: ['70000000-0000-4000-8000-000000000001'],
     }
     const withId = ROUTES.filter((each) => each.missing)
-    expect(withId).toHaveLength(ROUTES.filter((each) => each.path.includes(':id')).length + 1)
+    expect(withId).toHaveLength(ROUTES.filter((each) => each.path.includes(':id')).length + 2)
     for (const each of withId) {
       for (const id of ids[each.missing!]!) {
         const res = await send(each, tokenOf('otherManager'), merchantId(2), id)
