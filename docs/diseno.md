@@ -232,7 +232,7 @@ Un solo Worker publica la web y la API en la misma dirección. `/v1/...` es la A
 
 Hay **una sola web**, con una única dirección (acordado el 24 de diciembre de 2026):
 - `/t/{qr_token}`: cliente, sin registro. Es a donde lleva el QR.
-- `/`: personal y panel, con acceso por correo y contraseña.
+- `/`: personal y panel, con acceso por correo y contraseña, o por QR para quien no tiene correo (`/enter`).
 
 La parte del cliente y la del personal se descargan por separado, según la dirección, para que el cliente no cargue el código del personal. En Android e iOS solo está la app del personal.
 
@@ -400,6 +400,8 @@ Alta de cuentas y locales, invitaciones, carta, opciones, mesas, impresión de Q
 4. Dentro del local, el encargado accede a Mesas y a Carta. En Carta crea las secciones y los productos de cada una.
 
 **Personal:** el encargado genera un enlace de invitación con el puesto. Quien lo abre crea su cuenta o entra, y queda añadido. El enlace caduca a los 7 días y sirve una sola vez.
+
+**Personal sin correo:** el encargado escribe su nombre y puesto y le enseña un QR, o le envía el enlace. El móvil que lo usa queda recordado. El código caduca a las 24 horas y sirve una vez; cada persona tiene un solo móvil, y dar otro QR deja fuera al anterior. Los encargados siguen necesitando una cuenta con correo. Se explica a los bares en el [manual](manual.md).
 
 **Cuentas:** se guardan en un proyecto de Supabase compartido con otra aplicación. Quien ya tenga cuenta allí entra con su misma contraseña. El nombre de usuario se guarda en nuestra base de datos, y no se cambia ningún ajuste ni usuario ajeno.
 

@@ -152,6 +152,23 @@ class FakeServer {
         });
       case 'POST /invitations/accept':
         return json(_join('m9', 'Bar Nuevo', role: 'waiter'));
+      case 'POST /access/lookup':
+        return json({
+          'merchant_name': 'Bar Nuevo',
+          'name': 'Marta',
+          'role': 'waiter',
+        });
+      case 'POST /access/redeem':
+        member = {
+          ...staffJson(role: 'waiter', onShift: false),
+          'name': 'Marta',
+          'merchant_name': 'Bar Nuevo',
+        };
+        account = {
+          'name': 'Marta',
+          'merchants': [merchantJson('m9', 'Bar Nuevo', 'waiter')],
+        };
+        return json({'account': account});
       case 'POST /leave':
         return http.Response('', 204);
       case 'POST /logout':

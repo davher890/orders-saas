@@ -1,15 +1,18 @@
 import { Hono, type Context } from 'hono'
-import { addAccountRoute, noStore, parseAccessToken } from '../auth/access'
+import { addAccountRoute, noStore, parseAccessToken, readKeyHash } from '../auth/access'
 import { refreshSession, signIn, signOut, signUp, type Session } from '../auth/supabase-auth'
 import { logError, withDb } from '../db/client'
 import { acceptInvitation, lookUpInvitation } from '../manager/invitations'
+import { endAccess, lookUpAccess, readAccountOfKey, redeemAccess } from '../manager/staff-access'
 import { limitBody } from '../validation'
 import { createMerchant, NO_NAME, readAccount, saveName, type Account } from './account'
 import {
   parseAccountName,
+  parseCodeHash,
   parseInvitationHash,
   parseLogin,
   parseNewMerchant,
+  parseRedeem,
   parseRefresh,
   parseSignUp,
 } from './validation'
@@ -17,7 +20,7 @@ import {
 /** Routes to sign in and to choose a merchant. The contract is docs/api-panel.md. */
 export const accountRoutes = new Hono<{ Bindings: Env }>()
 
-// The only five routes of the staff app for somebody who is not signed in. Signing out is one of
+// The only seven routes of the staff app for somebody who is not signed in. Signing out is one of
 // them because only Supabase can say whether that token still has a session to end.
 accountRoutes.post('/auth/sign-up', noStore, limitBody, async (c) => {
   const { email, name, password } = await parseSignUp(c)
@@ -50,13 +53,25 @@ accountRoutes.post('/auth/refresh', noStore, limitBody, async (c) => {
 })
 
 accountRoutes.post('/auth/logout', noStore, async (c) => {
-  await signOut(c.env, parseAccessToken(c))
+  const keyHash = await readKeyHash(c)
+  if (keyHash) await withDb(c, (db) => endAccess(db, keyHash))
+  else await signOut(c.env, parseAccessToken(c))
   return c.body(null, 204)
 })
 
 accountRoutes.post('/invitations/lookup', noStore, limitBody, async (c) => {
   const tokenHash = await parseInvitationHash(c)
   return c.json(await withDb(c, (db) => lookUpInvitation(db, tokenHash)))
+})
+
+accountRoutes.post('/access/lookup', noStore, limitBody, async (c) => {
+  const codeHash = await parseCodeHash(c)
+  return c.json(await withDb(c, (db) => lookUpAccess(db, codeHash)))
+})
+
+accountRoutes.post('/access/redeem', noStore, limitBody, async (c) => {
+  const input = await parseRedeem(c)
+  return c.json({ account: await withDb(c, (db) => redeemAccess(db, input)) })
 })
 
 const sendSession = (c: Context, session: Session, account: Account) =>
@@ -69,6 +84,7 @@ const sendSession = (c: Context, session: Session, account: Account) =>
 
 addAccountRoute(accountRoutes, 'GET', '/account', {
   run: ({ db, userId }) => readAccount(db, userId),
+  runWithKey: ({ db, keyHash }) => readAccountOfKey(db, keyHash),
 })
 addAccountRoute(accountRoutes, 'PUT', '/account', {
   input: parseAccountName,

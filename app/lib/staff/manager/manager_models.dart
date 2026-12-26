@@ -209,6 +209,9 @@ class ManagedMenu {
 
 // ------------------------------------------------------------------------ Staff
 
+/// The phone of somebody without an account. [pending] is a code not used yet.
+enum PhoneAccess { none, pending, active }
+
 class StaffEntry {
   StaffEntry.fromJson(Json json)
     : id = json['id'] as String,
@@ -217,7 +220,11 @@ class StaffEntry {
       isActive = json['is_active'] as bool,
       onShiftSince = _dateOrNull(json['on_shift_since']),
       claimedTasks = json['claimed_tasks'] as int,
-      isMe = json['me'] as bool;
+      isMe = json['me'] as bool,
+      access = switch (json['access']) {
+        final String access => PhoneAccess.values.byName(access),
+        _ => null,
+      };
 
   static List<StaffEntry> listFromJson(Json json) =>
       _list(json['staff'], StaffEntry.fromJson);
@@ -231,6 +238,19 @@ class StaffEntry {
   final DateTime? onShiftSince;
   final int claimedTasks;
   final bool isMe;
+
+  /// Null for somebody who comes in with an account.
+  final PhoneAccess? access;
+}
+
+/// The only time its code is known.
+class NewAccess {
+  NewAccess.fromJson(Json json)
+    : code = json['code'] as String,
+      expiresAt = _date(json['expires_at']);
+
+  final String code;
+  final DateTime expiresAt;
 }
 
 class Invitation {

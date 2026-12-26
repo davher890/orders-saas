@@ -42,7 +42,7 @@ En desarrollo, en la fase 1 del [diseño](docs/diseno.md). Desplegado para prueb
 | [`app/`](app/README.md) | Flutter: web del cliente y app del personal |
 | `supabase/` | Migraciones y datos de ejemplo |
 | `scripts/` | Base de datos local, cuentas simuladas y usuarios de prueba |
-| `docs/` | [Diseño](docs/diseno.md) y contrato de la API: [cliente](docs/api.md), [cuentas y panel](docs/api-panel.md) y [personal](docs/api-personal.md) |
+| `docs/` | [Diseño](docs/diseno.md) y contrato de la API: [cliente](docs/api.md), [cuentas y panel](docs/api-panel.md) y [personal](docs/api-personal.md). [Manual](docs/manual.md) para enseñar a los bares |
 
 ## Requisitos
 

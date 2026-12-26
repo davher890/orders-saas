@@ -1,6 +1,6 @@
 import type { Context } from 'hono'
 import { z } from 'zod'
-import { merchantName } from '../account/validation'
+import { accountName, merchantName } from '../account/validation'
 import { id, parse, parseBody, parseId, text } from '../validation'
 
 const areUnique = (values: unknown[]) => new Set(values).size === values.length
@@ -8,6 +8,8 @@ const role = z.enum(['manager', 'waiter', 'station'])
 
 const merchantRequest = z.strictObject({ name: merchantName })
 const invitationRequest = z.strictObject({ role })
+/** A manager needs an account. */
+const newStaffRequest = z.strictObject({ id, name: accountName, role: role.exclude(['manager']) })
 const staffRequest = z.strictObject({ role, is_active: z.boolean() })
 
 const label = text(1, 40)
@@ -128,6 +130,7 @@ export const parseAvailability = async (c: Context) => ({
   id: parseId(c),
   isAvailable: (await parseBody(c, availabilityRequest)).is_available,
 })
+export const parseNewStaff = (c: Context) => parseBody(c, newStaffRequest)
 export const parseStaffChange = async (c: Context) => {
   const id = parseId(c)
   const { role, is_active } = await parseBody(c, staffRequest)

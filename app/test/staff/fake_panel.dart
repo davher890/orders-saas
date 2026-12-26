@@ -115,6 +115,21 @@ class FakePanel {
 
       case ('GET', ['staff']):
         return json({'staff': staff});
+      case ('POST', ['staff']):
+        final person = personJson(
+          body['id']! as String,
+          body['name']! as String,
+          role: body['role']! as String,
+          access: 'none',
+        );
+        staff = [...staff.where((p) => p['id'] != person['id']), person];
+        return json(person);
+      case ('POST', ['staff', final id, 'access']):
+        staff.firstWhere((p) => p['id'] == id)['access'] = 'pending';
+        return json({
+          'code': 'code-$id-0123456789',
+          'expires_at': at(-24 * 60),
+        });
       case ('PUT', ['staff', final id]):
         return json(staff.firstWhere((p) => p['id'] == id)..addAll(body));
 
@@ -268,7 +283,9 @@ Row personJson(
   bool onShift = false,
   bool me = false,
   int tasks = 0,
+  String? access,
 }) => {
+  'access': access,
   'id': id,
   'name': name,
   'role': role,

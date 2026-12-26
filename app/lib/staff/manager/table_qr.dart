@@ -33,6 +33,10 @@ String tableLink(String qrToken, Device device) =>
 String invitationLink(String token, Device device) =>
     '${webUrl(device)}/invite#$token';
 
+/// What somebody without an account scans to come in.
+String accessLink(String code, Device device) =>
+    '${webUrl(device)}/enter#$code';
+
 /// The squares of a QR code.
 class QrSquares {
   factory QrSquares(String text) => QrSquares._(

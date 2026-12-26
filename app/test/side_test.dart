@@ -8,7 +8,14 @@ void main() {
     for (final path in ['/t', '/t/', '/t/abc', '/t/abc/']) {
       expect(isCustomerPath(path), isTrue, reason: path);
     }
-    for (final path in ['/', '/tasks', '/tables', '/invite', '/manage/t/x']) {
+    for (final path in [
+      '/',
+      '/tasks',
+      '/tables',
+      '/invite',
+      '/enter',
+      '/manage/t/x',
+    ]) {
       expect(isCustomerPath(path), isFalse, reason: path);
     }
   });

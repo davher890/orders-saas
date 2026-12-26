@@ -17,7 +17,8 @@ import {
 } from './menu'
 import { renameMerchant } from './merchant'
 import { readActiveOrders, readOrderHistory } from './orders'
-import { changeStaff, readStaffList } from './staff'
+import { addStaff, changeStaff, readStaffList } from './staff'
+import { createAccess } from './staff-access'
 import { readStats } from './stats'
 import {
   createTables,
@@ -32,6 +33,7 @@ import {
   parseHistory,
   parseLabels,
   parseMerchantName,
+  parseNewStaff,
   parseProduct,
   parseProductOrder,
   parseRenewal,
@@ -137,6 +139,14 @@ add('PUT', '/options/:id/availability', {
 })
 
 add('GET', '/staff', { run: ({ db, staff }) => readStaffList(db, staff) })
+add('POST', '/staff', {
+  input: parseNewStaff,
+  run: ({ db, staff, input }) => addStaff(db, staff, input),
+})
+add('POST', '/staff/:id/access', {
+  input: parseId,
+  run: ({ db, staff, input: id }) => createAccess(db, staff, id),
+})
 add('PUT', '/staff/:id', {
   input: parseStaffChange,
   run: ({ db, staff, input }) => changeStaff(db, staff, input),

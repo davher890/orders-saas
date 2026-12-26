@@ -22,6 +22,9 @@ enum EntryStep {
 
   /// A link to join a venue, whether signed in or not.
   invitation,
+
+  /// A code for somebody without an account.
+  access,
   merchants,
   newMerchant,
 
@@ -34,6 +37,10 @@ enum EntryStep {
 typedef LeftMerchant = ({String name, bool byThemselves});
 
 typedef InvitationInfo = ({String merchantName, StaffRole role});
+typedef AccessInfo = ({String merchantName, String name, StaffRole role});
+
+/// Whether [text] is a link like `https://…/enter#code`.
+bool isAccessLink(String text) => text.contains('/enter#');
 
 /// The token of a link like `https://…/invite#token`, or of the token alone.
 String? invitationToken(String text) {
@@ -79,6 +86,7 @@ class Entry extends ChangeNotifier {
   bool _quitting = false;
   Uri? _wanted;
   String? _invitation;
+  String? _code;
   MerchantAccess? _access;
   StaffController? _controller;
   Exception? _problem;
@@ -90,6 +98,7 @@ class Entry extends ChangeNotifier {
 
   StaffController? get controller => _controller;
   String? get invitation => _invitation;
+  String? get code => _code;
 
   /// The one being entered.
   Merchant? get merchant => _access?.merchant;
@@ -104,6 +113,7 @@ class Entry extends ChangeNotifier {
   EntryStep get step {
     final account = session.account;
     if (!session.restored) return EntryStep.opening;
+    if (_code != null) return EntryStep.access;
     if (account != null && account.name == null) return EntryStep.name;
     if (_invitation != null) return EntryStep.invitation;
     if (account == null) {
@@ -116,6 +126,7 @@ class Entry extends ChangeNotifier {
 
   /// What the browser shows as the address of this step.
   Uri get address => switch (step) {
+    _ when _code != null => Uri(path: '/enter', fragment: _code),
     // Until it is accepted, so that reloading the page does not lose it.
     _ when _invitation != null => Uri(path: '/invite', fragment: _invitation),
     EntryStep.signUp => Uri(path: '/sign-up'),
@@ -148,14 +159,16 @@ class Entry extends ChangeNotifier {
       ...uri.pathSegments.where((segment) => segment.isNotEmpty),
     ];
     final first = segments.firstOrNull;
-    final token = first == 'invite' ? invitationToken(uri.fragment) : null;
+    final isLink = first == 'invite' || first == 'enter';
+    final token = isLink ? invitationToken(uri.fragment) : null;
     if (token != null) {
-      openInvitation(token);
+      first == 'enter' ? openAccess(token) : openInvitation(token);
       return;
     }
     // Back from an invitation is leaving it for later.
-    final hadInvitation = _invitation != null;
+    final hadInvitation = _invitation != null || _code != null;
     _invitation = null;
+    _code = null;
     if (_controller case final controller?) {
       controller.open(uri);
       notifyListeners();
@@ -163,7 +176,13 @@ class Entry extends ChangeNotifier {
     }
     _signingUp = first == 'sign-up';
     _creating = first == 'merchants' && segments.length > 1;
-    if (!const {null, 'invite', 'sign-up', 'merchants'}.contains(first)) {
+    if (!const {
+      null,
+      'invite',
+      'enter',
+      'sign-up',
+      'merchants',
+    }.contains(first)) {
       _wanted = uri;
     }
     if (hadInvitation) _goIn(rememberLast: true);
@@ -204,11 +223,13 @@ class Entry extends ChangeNotifier {
     // Back to where it was cut short.
     final again = session.expired;
     await session.signIn(email, password);
+    await _forgetMember();
     _goIn(rememberLast: again);
   }
 
   Future<void> signUp(String email, String name, String password) async {
     await session.signUp(email, name, password);
+    await _forgetMember();
     _signingUp = false;
     _goIn();
   }
@@ -227,6 +248,7 @@ class Entry extends ChangeNotifier {
     await _controller?.sendWaiting();
     _wanted = null;
     _invitation = null;
+    _code = null;
     await session.signOut();
   }
 
@@ -237,6 +259,7 @@ class Entry extends ChangeNotifier {
         account == null ||
         account.name == null ||
         _invitation != null ||
+        _code != null ||
         _access != null) {
       notifyListeners();
       return;
@@ -394,6 +417,11 @@ class Entry extends ChangeNotifier {
     // Meanwhile, the session may have ended.
     if (controller != _controller) return;
     leave();
+    if (session.hasNoAccount) {
+      // It was the only place they could go.
+      await session.forget();
+      return;
+    }
     _left = (name: name, byThemselves: true);
     notifyListeners();
   }
@@ -415,6 +443,7 @@ class Entry extends ChangeNotifier {
   void openInvitation(String token) {
     if (token == _invitation) return;
     _drop();
+    _code = null;
     _invitation = token;
     notifyListeners();
   }
@@ -457,6 +486,48 @@ class Entry extends ChangeNotifier {
 
   void dismissInvitation() {
     _invitation = null;
+    _goIn(rememberLast: true);
+  }
+
+  // --------------------------------------------------------------------- Access
+
+  void openAccess(String code) {
+    if (code == _code) return;
+    _drop();
+    _invitation = null;
+    _code = code;
+    notifyListeners();
+  }
+
+  Future<AccessInfo> lookUpAccess() async {
+    final json = await _client.post(
+      '/v1/access/lookup',
+      body: jsonEncode({'code': _code}),
+    );
+    try {
+      return (
+        merchantName: json['merchant_name'] as String,
+        name: json['name'] as String,
+        role: StaffRole.values.byName(json['role'] as String),
+      );
+    } catch (_) {
+      throw const ApiUnavailable(reached: true);
+    }
+  }
+
+  Future<void> useAccess() async {
+    final code = _code;
+    if (code == null) return;
+    await session.useCode(code);
+    // What was known of whoever used this device before.
+    await _forgetMember();
+    if (code != _code) return;
+    dismissAccess();
+  }
+
+  void dismissAccess() {
+    _code = null;
+    _wanted = null;
     _goIn(rememberLast: true);
   }
 

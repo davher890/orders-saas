@@ -173,6 +173,9 @@ void main() {
       await goTo(tester, '/invite#abcDEF-_0123456789abcDEF-_0123456789abcdefg');
       await check(tester);
       await tapOn(tester, button('Ahora no'));
+      await goTo(tester, '/enter#abcDEF-_0123456789abcDEF-_0123456789abcdefg');
+      await check(tester);
+      await tapOn(tester, button('Ahora no'));
       server.account = {
         'name': 'Ana',
         'merchants': [
@@ -298,6 +301,16 @@ void main() {
       await tapOn(tester, button('Descartar lo mío'));
 
       await visit('/manage/staff');
+      await tapOn(tester, button('Añadir con QR'));
+      await tester.pumpAndSettle();
+      await check(tester);
+      await tester.enterText(find.byType(TextField), 'Marta');
+      await tapOn(tester, button('Crear QR'));
+      await tester.pumpAndSettle();
+      await check(tester);
+      await tapOn(tester, button('Hecho'));
+      await tester.pumpAndSettle();
+      await check(tester);
       await tapOn(tester, button('Invitar'));
       await tester.pumpAndSettle();
       await check(tester);

@@ -299,6 +299,16 @@ class ManagerController extends ChangeNotifier {
               'Es la única persona encargada y el bar no puede quedarse sin '
               'nadie que lo administre. Da antes ese puesto a otra persona.',
         ),
+        'account_required' => (
+          title: 'Necesita una cuenta con correo',
+          body:
+              'Para dar el puesto de encargado o encargada, usa «Invitar»: así '
+              'podrá recuperar su acceso.',
+        ),
+        'staff_inactive' => (
+          title: 'Esa persona no tiene acceso',
+          body: 'Reactívala antes de darle un QR.',
+        ),
         'invitation_used' => (
           title: 'Esa invitación ya se ha usado',
           body: 'La persona ya está en la lista del personal.',
@@ -528,6 +538,14 @@ class ManagerController extends ChangeNotifier {
   }
 
   bool isStaffBusy(StaffEntry person) => actions.isBusy('staff:${person.id}');
+
+  /// Somebody without an account. The [id] is the same on every attempt.
+  Future<void> addStaff(String id, String name, StaffRole role) =>
+      _change(staff, () => _api.addStaff(id, name, role));
+
+  /// A code to come in with a phone. The phone used until now is left out.
+  Future<NewAccess> newAccess(String staffId) =>
+      _change(staff, () => _api.newAccess(staffId));
 
   Future<NewInvitation> invite(StaffRole role) =>
       _change(invitations, () => _api.invite(role));

@@ -12,6 +12,7 @@ import '../device.dart';
 import '../entry.dart';
 import '../staff_controller.dart';
 import '../staff_session.dart';
+import 'access_page.dart';
 import 'home_page.dart';
 import 'invitation_page.dart';
 import 'merchants_page.dart';
@@ -127,12 +128,12 @@ class _Addresses extends PlatformRouteInformationProvider {
   /// form that has been sent. An invitation must not stay in the history.
   static bool _replaces(Uri from, Uri to) =>
       _part(from) != _part(to) ||
-      _part(from) == 'invite' ||
+      const {'invite', 'enter'}.contains(_part(from)) ||
       from.pathSegments.lastOrNull == 'new';
 
   static String _part(Uri uri) => switch (uri.pathSegments.firstOrNull) {
     null || '' || 'sign-up' => 'sign-in',
-    final part && ('invite' || 'merchants') => part,
+    final part && ('invite' || 'enter' || 'merchants') => part,
     _ => 'inside',
   };
 }
@@ -245,6 +246,7 @@ class _Page extends StatelessWidget {
         key: ValueKey(entry.invitation),
         entry: entry,
       ),
+      EntryStep.access => AccessPage(key: ValueKey(entry.code), entry: entry),
       EntryStep.merchants => MerchantsPage(entry: entry),
       EntryStep.newMerchant => NewMerchantPage(entry: entry),
       EntryStep.entering => EnteringPage(entry: entry),

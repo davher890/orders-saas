@@ -95,6 +95,10 @@ const ROUTES: Route[] = [
   forManager('PUT', '/products/:id/availability', { body: available, missing: 'product_not_found' }),
   forManager('PUT', '/options/:id/availability', { body: available, missing: 'option_not_found' }),
   forManager('GET', '/staff'),
+  forManager('POST', '/staff', {
+    body: () => ({ id: randomUUID(), name: 'Marta', role: 'waiter' }),
+  }),
+  forManager('POST', '/staff/:id/access', { missing: 'staff_not_found' }),
   forManager('PUT', '/staff/:id', {
     body: () => ({ role: 'waiter', is_active: true }),
     missing: 'staff_not_found',
@@ -119,6 +123,8 @@ const PUBLIC_ROUTES = [
   'POST /auth/refresh',
   'POST /auth/logout',
   'POST /invitations/lookup',
+  'POST /access/lookup',
+  'POST /access/redeem',
 ]
 /** With the phone's own token: see session.test.ts and requests.test.ts. */
 const CUSTOMER_ROUTES = [

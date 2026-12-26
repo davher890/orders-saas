@@ -50,7 +50,9 @@ class _PasteDialogState extends State<_PasteDialog> {
       return;
     }
     // The app closes this dialog when it moves on.
-    widget.entry.openInvitation(token);
+    isAccessLink(_link.text)
+        ? widget.entry.openAccess(token)
+        : widget.entry.openInvitation(token);
   }
 
   @override

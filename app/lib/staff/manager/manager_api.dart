@@ -86,6 +86,13 @@ class ManagerApi {
     'is_active': isActive,
   });
 
+  /// Somebody without an account. The [id] is the same on every attempt.
+  Future<void> addStaff(String id, String name, StaffRole role) =>
+      _access.post('$_root/staff', {'id': id, 'name': name, 'role': role.name});
+
+  Future<NewAccess> newAccess(String id) async =>
+      _parse(await _access.post('$_root/staff/$id/access'), NewAccess.fromJson);
+
   Future<List<Invitation>> invitations() =>
       _get('/invitations', Invitation.listFromJson);
 

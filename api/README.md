@@ -14,7 +14,7 @@ Contrato de las rutas: [cliente](../docs/api.md), [cuentas y panel](../docs/api-
 3. Instala el schema `orders`: `node scripts/supabase-db.mjs apply`. Crea también el usuario `orders_api`, que solo accede a ese schema, y guarda su conexión en `ORDERS_DATABASE_URL`.
 4. `npm run dev`.
 
-Sin la contraseña de la base de datos, la primera instalación se puede hacer a mano: `node scripts/supabase-db.mjs sql` escribe un archivo para el «SQL Editor» de Supabase, y `node scripts/supabase-db.mjs connect <servidor>` guarda después la conexión.
+Sin la contraseña de la base de datos, la primera instalación se puede hacer a mano: `node scripts/supabase-db.mjs sql` escribe un archivo para el «SQL Editor» de Supabase, y `node scripts/supabase-db.mjs connect <servidor>` guarda después la conexión. Cada migración nueva también se puede aplicar así: `node scripts/supabase-db.mjs sql <archivo de la migración>`. Aplícala antes de publicar el código que la necesita.
 
 `SUPABASE_DB_URL` solo la usa ese script: puedes borrarla después y volver a ponerla para aplicar otra migración.
 

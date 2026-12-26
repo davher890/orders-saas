@@ -269,6 +269,7 @@ describe('staff', () => {
       on_shift_since: null,
       claimed_tasks: 0,
       me: false,
+      access: null,
       ...more,
     })
     expect(await list(bar.manager)).toEqual([
@@ -292,6 +293,7 @@ describe('staff', () => {
           on_shift_since: null,
           claimed_tasks: 0,
           me: false,
+          access: null,
         },
       ])
       expect((await waiter.call('GET', '/staff/me')).status).toBe(is_active ? 200 : 403)
