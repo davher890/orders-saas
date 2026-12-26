@@ -1,8 +1,154 @@
 # Manual para el bar
 
-Para dueños, encargados y encargadas. Explica cómo entra tu equipo en la aplicación y qué hacer cuando algo cambia.
+Para dueños, encargados y encargadas. Tus clientes piden desde su móvil con el QR de la mesa, y el pedido llega a cocina, a barra y a tus camareros.
 
-## Quién necesita correo
+1. [Antes de abrir](#1-antes-de-abrir)
+2. [Cómo pide el cliente](#2-cómo-pide-el-cliente)
+3. [El trabajo del camarero](#3-el-trabajo-del-camarero)
+4. [Cocina y barra](#4-cocina-y-barra)
+5. [La cuenta](#5-la-cuenta)
+6. [La carta](#6-la-carta)
+7. [Las mesas y sus QR](#7-las-mesas-y-sus-qr)
+8. [Pedidos anteriores y estadísticas](#8-pedidos-anteriores-y-estadísticas)
+9. [El acceso del personal](#9-el-acceso-del-personal)
+10. [Para tener cuidado](#10-para-tener-cuidado)
+
+## 1. Antes de abrir
+
+**La primera vez**, desde **Gestión**:
+1. En **Mesas y QR**, crea las mesas, imprime los QR y coloca cada uno en la suya.
+2. En **Carta**, crea las secciones y los productos.
+3. En **Personal**, da acceso a tu equipo.
+4. Haz un pedido de prueba con tu móvil, de principio a fin.
+
+**Cada día:**
+1. Cada camarero abre la aplicación y activa su turno, arriba en la pantalla.
+2. Las tablets de cocina y barra se dejan encendidas, con la aplicación abierta.
+3. Marca como **Agotado** lo que no tengas.
+
+> **Si no hay nadie en turno, los clientes ven la carta pero no pueden pedir.** Cuenta el turno de un camarero o de un encargado; las tablets de cocina y barra no tienen turno.
+
+Al terminar, cerrad las mesas y después el turno. El turno no se termina solo.
+
+## 2. Cómo pide el cliente
+
+1. Escanea el QR de su mesa. No instala nada ni se registra.
+2. Elige en la carta. Lo elegido se guarda en **Cuenta**, todavía sin enviar.
+3. Pulsa **Enviar pedido**.
+4. En **Mesa** ve lo que ha pedido el grupo, cómo va cada cosa y el total.
+
+- Si son varios, cada uno puede pedir desde su móvil. Todo va a la misma mesa.
+- Pueden pedir más veces mientras la mesa siga abierta.
+- Si falla la cobertura, el pedido queda guardado en su móvil y se envía solo mientras tenga la página abierta. No se duplica.
+- **El cliente no puede cancelar desde el móvil lo que ya ha enviado.** Tiene que decírselo a un camarero.
+
+## 3. El trabajo del camarero
+
+### Los avisos
+En **Avisos** aparece lo que hay que hacer, sin tener que buscarlo:
+
+| Aviso | Qué hacer |
+|---|---|
+| **Confirmar mesa** | Ir a la mesa y comprobar su primer pedido |
+| **Llevar de cocina** o **Llevar de barra** | Recogerlo y llevarlo |
+| **Cobrar** | Cobrar y cerrar la mesa |
+
+1. Pulsa **Aceptar**. Desde ese momento es tuyo, y tus compañeros ven tu nombre. Si dos lo pulsan a la vez, solo se lo queda uno.
+2. Hazlo y márcalo como terminado; por ejemplo, con **Entregado**.
+3. Si no puedes, pulsa **Dejar para otro**. Si alguien aceptó un aviso y no puede atenderlo, un encargado puede devolverlo a la lista con **Liberar aviso**.
+
+Si pulsas **Entregado** por error, tienes 5 segundos para **Deshacer**.
+
+> **Los avisos solo suenan con la aplicación abierta en la pantalla.** Con el móvil bloqueado o en otra aplicación no llega nada. Tenedla a la vista durante el turno, miradla a menudo y tocad la pantalla una vez al abrirla: sin eso, el navegador no deja que suene.
+
+### El primer pedido de cada mesa
+El primer pedido lo confirma siempre un camarero. Hasta entonces, cocina y barra no lo ven. Así, nadie puede hacer pedidos falsos con una foto del QR a una mesa vacía.
+
+- Si hay alguien en la mesa y el pedido es suyo, pulsa **Confirmar mesa**.
+- Si no, pulsa **Rechazar**: no se prepara nada y la mesa queda libre.
+
+Los siguientes pedidos van directos a cocina y barra. Si llega uno de un móvil que no había pedido antes, la mesa muestra **Pedido de un móvil nuevo**: suele ser alguien que ha llegado más tarde. Antes de servirlo, pregunta si es suyo.
+
+### Si el cliente quiere cambiar algo
+Todavía no se puede cancelar un solo artículo desde la aplicación.
+- **Quiere añadir algo:** que haga otro pedido desde su móvil.
+- **Quiere quitar algo:** avisa de palabra a cocina o a barra para que no lo preparen. Seguirá apareciendo en el total, así que descuéntalo al cobrar. Al cerrar la mesa saldrá como pendiente de servir: acéptalo y quedará cancelado.
+
+## 4. Cocina y barra
+
+Cada pantalla muestra lo suyo: **Cocina** o **Barra**. Los encargados ven las dos, y los camareros, la barra.
+
+1. El pedido aparece solo en **Por preparar**, con la mesa y las notas del cliente.
+2. Pulsa **Empezar** al ponerte con ello. El cliente lo verá como «Preparándose».
+3. Pulsa **Listo** al terminar. Les llega el aviso a los camareros para que lo lleven.
+
+- La bebida y la comida van por separado: la bebida sale sin esperar a la comida.
+- Con **Empezar todo** y **Todo listo** marcas el pedido entero.
+- Si te equivocas con **Listo**, tienes 5 segundos para **Deshacer**.
+
+La primera vez, la tablet pregunta si está en cocina o en barra. Se puede cambiar cuando quieras. Suena cuando llega un pedido, siempre que la aplicación esté a la vista; al abrirla, toca la pantalla una vez para que el navegador permita el sonido.
+
+## 5. La cuenta
+
+La aplicación **no cobra ni hace tickets**. Se cobra como siempre, y el ticket oficial es el de tu TPV: tenéis que pasar allí lo que se ha pedido.
+
+1. El cliente pulsa **Pedir la cuenta** y elige **Con tarjeta** o **En efectivo**.
+2. A los camareros les llega el aviso **Cobrar**, con el total y la forma de pago. Quien lo acepte ya sabe si llevar el datáfono.
+3. Pulsa **Ver la mesa y cobrar** para ver el detalle y, cuando hayas cobrado, **Cobrada: cerrar mesa**.
+
+- Si el cliente pide algo más después, la petición de la cuenta se anula y tendrá que volver a pedirla.
+- Si pide la cuenta de palabra, entra en **Mesas**, abre la suya y pulsa **Cerrar mesa** después de cobrar.
+- Si quedan cosas sin servir, la aplicación te las enseña antes de cerrar. Si sigues, se cancelan y no cuentan en el total.
+
+> **Cierra siempre la mesa cuando se vaya el grupo.** Mientras esté abierta, lo que pidan los siguientes se sumará a la cuenta anterior y no pasará por la confirmación. Al cerrarla, los móviles de antes ya no pueden ver ni añadir nada.
+
+## 6. La carta
+
+En **Gestión**, abre **Carta**. La carta se organiza en secciones, como Bebidas o Raciones, y cada sección tiene sus productos.
+
+### Crear un producto
+Dentro de una sección, pulsa **Crear producto** y rellena:
+- **Nombre y precio**, con impuestos incluidos.
+- **Qué es:** comida, bebida u otra cosa. Al cliente se le muestran por separado.
+- **Dónde se prepara:** cocina o barra. El pedido aparecerá en esa pantalla.
+- **Alérgenos:** es obligatorio. Márcalos todos o indica que no tiene ninguno. El cliente los ve antes de pedir, así que compruébalos bien: la responsabilidad de que sean correctos es del bar.
+- **Opciones**, si hay algo que elegir: el tipo de café, el punto de la carne o los extras. Cada opción puede tener un suplemento y sus propios alérgenos.
+
+### Agotado o retirado
+| Situación | Qué hacer |
+|---|---|
+| Hoy se ha acabado | Márcalo como **Agotado**. Se sigue viendo, pero no se puede pedir |
+| Vuelve a haber | Márcalo como **Disponible**. No cambia solo al día siguiente |
+| Se ha acabado una opción | **Opciones agotadas**, en el menú del producto |
+| Ya no lo vendes | **Retirar producto**. Desaparece de la carta y puedes restaurarlo |
+
+Solo los encargados pueden hacerlo.
+
+**Si cambias un precio**, vale para los pedidos nuevos. Lo ya pedido conserva el suyo. Si un cliente tenía el producto elegido sin enviar, la aplicación le enseña el precio nuevo antes de enviarlo.
+
+## 7. Las mesas y sus QR
+
+En **Gestión**, abre **Mesas y QR**.
+
+- **Crear mesas:** puedes crear varias a la vez, por ejemplo de Terraza 1 a Terraza 12.
+- **Imprimir:** hazlo desde un ordenador con impresora. Salen seis QR por hoja para recortar, o uno grande si imprimes una sola mesa.
+- **Comprueba cada QR** antes de colocarlo: al escanearlo debe salir el nombre de esa mesa.
+- **Cambiar el nombre** no cambia el QR.
+- **Retirar una mesa** hace que su QR deje de funcionar. Tiene que estar cerrada. Si la restauras, el mismo QR vuelve a servir.
+- **Renovar QR:** úsalo si alguien pide desde fuera con una foto. El impreso deja de servir al momento, y hay que imprimir y colocar el nuevo. Si hay un grupo sentado, tendrá que escanearlo para volver a pedir.
+
+Si cambias a un grupo de sitio, el pedido se queda en la mesa donde empezó: todavía no se puede mover a otra. Avisa a tus compañeros.
+
+## 8. Pedidos anteriores y estadísticas
+
+- **Pedidos:** lo que está en curso y el historial por días, con la hora y quién confirmó y cerró cada mesa.
+- **Estadísticas:** lo cobrado, la media por mesa, lo más pedido, las ventas por hora y cuánto esperan los clientes. Si llevas varios locales, los ves todos juntos.
+
+Cada mesa cuenta en el día en que se **cerró**. Los totales son orientativos, porque solo incluyen lo pedido con el QR y no los descuentos que hagas al cobrar.
+
+## 9. El acceso del personal
+
+### Quién necesita correo
 
 | Persona | Cómo entra |
 |---|---|
@@ -14,7 +160,7 @@ Para dueños, encargados y encargadas. Explica cómo entra tu equipo en la aplic
 
 Consejo: ten al menos dos encargados. Así, si uno no puede entrar, el otro sigue llevando el bar.
 
-## Dar acceso a un camarero sin correo
+### Dar acceso a un camarero sin correo
 
 1. En **Gestión**, abre **Personal** y pulsa **Añadir con QR**.
 2. Escribe su nombre, elige el puesto y pulsa **Crear QR**.
@@ -31,11 +177,11 @@ El móvil le recuerda: no tiene que escribir nada cada día.
 
 La tablet de cocina o barra se prepara igual: ponle un nombre, como «Cocina», y elige su puesto.
 
-## Dar acceso a alguien con correo
+### Dar acceso a alguien con correo
 
 En **Personal**, pulsa **Invitar**, elige el puesto y envíale el enlace. Creará su propia cuenta. El enlace sirve una vez y caduca a los 7 días. Es la forma de añadir a otro encargado.
 
-## Qué hacer si…
+### Qué hacer si…
 
 **Pierde el móvil o se lo roban.** Hazlo cuanto antes: en **Personal**, abre el menú de su nombre y pulsa **Cambiar de móvil**. El anterior deja de funcionar en ese momento, aunque todavía no haya escaneado el QR nuevo.
 
@@ -53,8 +199,9 @@ En **Personal**, pulsa **Invitar**, elige el puesto y envíale el enlace. Crear�
 
 **Quieres que sea encargado.** Necesita correo. Envíale una invitación con ese puesto y, cuando haya entrado, desactiva su acceso anterior.
 
-## Para tener cuidado
+## 10. Para tener cuidado
 
 - El acceso con QR no caduca. **Desactiva a quien deje de trabajar contigo**: nadie lo hará por ti.
 - Quien tenga el móvil desbloqueado en la mano puede usar la aplicación. Pide a tu equipo que lo proteja con código, huella o cara.
 - No compartáis un mismo acceso: en los avisos y en las mesas queda el nombre de quien los atiende.
+- **Si se cae internet**, aparece «Sin conexión» y los datos en pantalla pueden no estar al día. Tomad nota a mano hasta que vuelva.
