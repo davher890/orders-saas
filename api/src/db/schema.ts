@@ -13,6 +13,7 @@ const position = () => integer('position').notNull().default(0)
 export const merchants = ordersSchema.table('merchants', {
   id: id(),
   name: text('name').notNull(),
+  googleReviewUrl: text('google_review_url'),
 })
 
 export const staffMembers = ordersSchema.table('staff_members', {
@@ -96,6 +97,8 @@ export const tableSessions = ordersSchema.table('table_sessions', {
     .default('pending'),
   paymentMethod: text('payment_method', { enum: ['card', 'cash'] }),
   createdAt: createdAt(),
+  // Null while nobody has confirmed it, and for ever if it was rejected.
+  openedAt: timestamp('opened_at', { withTimezone: true }),
 })
 
 export const sessionGuests = ordersSchema.table('session_guests', {

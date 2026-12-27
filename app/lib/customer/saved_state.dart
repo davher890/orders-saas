@@ -115,6 +115,7 @@ class SavedState {
     this.pending,
     this.joined = false,
     this.closed = false,
+    this.reviewUrl,
   });
 
   factory SavedState.fromJson(Map<String, dynamic> json) => SavedState(
@@ -128,6 +129,7 @@ class SavedState {
         : PendingOrder.fromJson(json['pending'] as Map<String, dynamic>),
     joined: json['joined'] as bool,
     closed: json['closed'] as bool,
+    reviewUrl: json['review_url'] as String?,
   );
 
   final String? token;
@@ -140,18 +142,23 @@ class SavedState {
   /// Whether the last session of this phone at this table was closed.
   final bool closed;
 
+  /// Where to review the venue of that session. Null if it does not ask for it.
+  final String? reviewUrl;
+
   SavedState copyWith({
     String? token,
     List<CartLine>? cart,
     PendingOrder? Function()? pending,
     bool? joined,
     bool? closed,
+    String? Function()? reviewUrl,
   }) => SavedState(
     token: token ?? this.token,
     cart: cart ?? this.cart,
     pending: pending == null ? this.pending : pending(),
     joined: joined ?? this.joined,
     closed: closed ?? this.closed,
+    reviewUrl: reviewUrl == null ? this.reviewUrl : reviewUrl(),
   );
 
   Map<String, dynamic> toJson() => {
@@ -160,6 +167,7 @@ class SavedState {
     'pending': pending?.toJson(),
     'joined': joined,
     'closed': closed,
+    'review_url': reviewUrl,
   };
 }
 

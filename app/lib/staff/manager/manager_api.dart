@@ -20,6 +20,11 @@ class ManagerApi {
   Future<void> renameMerchant(String name) =>
       _access.put('$_root/merchant', {'name': name});
 
+  Future<Venue> venue() => _get('/merchant', Venue.fromJson);
+
+  Future<void> saveReviewUrl(String? url) =>
+      _access.put('$_root/merchant/review-url', {'google_review_url': url});
+
   // --------------------------------------------------------------------- Tables
 
   Future<List<ManagedTable>> tables() =>

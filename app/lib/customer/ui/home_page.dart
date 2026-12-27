@@ -13,9 +13,10 @@ import '../../shared/language.dart';
 
 /// Menu, cart and table, with the state of the last order always in sight.
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, required this.controller});
+  const HomePage({super.key, required this.controller, required this.openLink});
 
   final CustomerController controller;
+  final ValueChanged<String> openLink;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -174,7 +175,11 @@ class _HomePageState extends State<HomePage> {
     children: [
       MenuTab(controller: _controller, onOpenCart: () => _open(_cartTab)),
       CartTab(controller: _controller, onOpenMenu: () => _open(_menuTab)),
-      TableTab(controller: _controller, onOpenCart: () => _open(_cartTab)),
+      TableTab(
+        controller: _controller,
+        onOpenCart: () => _open(_cartTab),
+        openLink: widget.openLink,
+      ),
     ],
   );
 

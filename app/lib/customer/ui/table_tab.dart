@@ -14,10 +14,14 @@ class TableTab extends StatelessWidget {
     super.key,
     required this.controller,
     required this.onOpenCart,
+    required this.openLink,
   });
 
   final CustomerController controller;
   final VoidCallback onOpenCart;
+
+  /// Opens another page, without leaving this one.
+  final ValueChanged<String> openLink;
 
   @override
   Widget build(BuildContext context) {
@@ -55,6 +59,24 @@ class TableTab extends StatelessWidget {
       ),
       const SizedBox(height: 20),
     ],
+    if (controller.reviewUrl case final url?) ...[
+      Notice(
+        tone: Tone.info,
+        icon: Icons.star_outline,
+        title: tr('¿Qué tal ha ido?', 'How was it?'),
+        body: tr(
+          'Cuéntalo en Google: ayuda al bar y a quien busca dónde ir.',
+          'Tell others on Google: it helps the bar and people looking for a place to go.',
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => openLink(url),
+            child: Text(tr('Dejar una reseña', 'Write a review')),
+          ),
+        ],
+      ),
+      const SizedBox(height: 20),
+    ],
     Text(
       controller.tableClosed
           ? tr(
@@ -69,16 +91,22 @@ class TableTab extends StatelessWidget {
       style: text.bodyLarge,
     ),
     const SizedBox(height: 14),
-    FilledButton(
-      onPressed: controller.joining ? null : controller.joinTable,
-      child: Text(
-        controller.joining
-            ? tr('Buscando…', 'Looking…')
-            : tr('Ver el pedido de la mesa', 'See the order of the table'),
-      ),
-    ),
+    _joinButton(),
     if (_joinNotice case final notice?) ...[const SizedBox(height: 14), notice],
   ];
+
+  Widget _joinButton() {
+    final join = controller.joining ? null : controller.joinTable;
+    final label = Text(
+      controller.joining
+          ? tr('Buscando…', 'Looking…')
+          : tr('Ver el pedido de la mesa', 'See the order of the table'),
+    );
+    // After leaving, the review comes first.
+    return controller.reviewUrl == null
+        ? FilledButton(onPressed: join, child: label)
+        : OutlinedButton(onPressed: join, child: label);
+  }
 
   Widget? get _joinNotice => switch (controller.tableNotice) {
     null => null,

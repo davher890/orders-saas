@@ -6,8 +6,12 @@ import 'package:orders_app/customer/ui/customer_app.dart';
 import 'support.dart';
 
 void main() {
+  final opened = <String>[];
   late FakeServer server;
-  setUp(() => server = FakeServer());
+  setUp(() {
+    server = FakeServer();
+    opened.clear();
+  });
 
   // The real font: the one of the tests is much wider and proves nothing.
   setUpAll(() async {
@@ -20,7 +24,12 @@ void main() {
 
   Future<void> open(WidgetTester tester, {String? token = qrToken}) async {
     await tester.pumpWidget(
-      CustomerApp(qrToken: token, api: server.api, store: server.store),
+      CustomerApp(
+        qrToken: token,
+        api: server.api,
+        store: server.store,
+        openLink: opened.add,
+      ),
     );
     await tester.pumpAndSettle();
   }
@@ -517,6 +526,44 @@ void main() {
     await tap(tester, button('Actualizar'));
     expect(find.text('La mesa está cerrada'), findsOneWidget);
     expect(find.text('Sin conexión'), findsNothing);
+  });
+
+  testWidgets('a closed table can be reviewed, also after a reload', (
+    tester,
+  ) async {
+    const url = 'https://g.page/r/abc/review';
+    server.join = () => json(viewJson(status: 'open'));
+    server.session = server.join;
+    await open(tester);
+    await tap(tester, find.text('Mesa'));
+    await tap(tester, button('Ver el pedido de la mesa'));
+    expect(button('Dejar una reseña'), findsNothing);
+    server.session = () => apiError(410, 'session_closed', {'review_url': url});
+    await tap(tester, button('Actualizar'));
+    await tap(tester, button('Dejar una reseña'));
+    expect(opened, [url]);
+
+    await tester.pumpWidget(const SizedBox());
+    await open(tester);
+    await tap(tester, find.text('Mesa'));
+    expect(button('Dejar una reseña'), findsOneWidget);
+    // Not while they are at a table again.
+    server.session = () => json(viewJson(status: 'open'));
+    await tap(tester, button('Ver el pedido de la mesa'));
+    expect(button('Dejar una reseña'), findsNothing);
+  });
+
+  testWidgets('nothing to review if the venue does not ask for it', (
+    tester,
+  ) async {
+    server.join = () => json(viewJson(status: 'open'));
+    server.session = () => apiError(410, 'session_closed');
+    await open(tester);
+    await tap(tester, find.text('Mesa'));
+    await tap(tester, button('Ver el pedido de la mesa'));
+    await tap(tester, button('Actualizar'));
+    expect(find.text('La mesa está cerrada'), findsOneWidget);
+    expect(button('Dejar una reseña'), findsNothing);
   });
 
   testWidgets('the back button returns to the menu before leaving', (

@@ -92,7 +92,7 @@ describe('GET /v1/session', () => {
     await send(token, orderBody(200, line(4)))
     await closeSessions()
     const closed = await session(token)
-    expect([closed.status, closed.body]).toEqual([410, { error: 'session_closed' }])
+    expect([closed.status, closed.body]).toEqual([410, { error: 'session_closed', review_url: null }])
   })
 
   it('never shows the items of another table or merchant', async () => {

@@ -7,6 +7,7 @@ import '../../ui/side_menu.dart';
 import '../manager_controller.dart';
 import '../manager_place.dart';
 import 'manager_parts.dart';
+import 'review_dialog.dart';
 import 'tables_page.dart';
 
 /// The start of the panel: what is missing to take orders, and its areas.
@@ -88,6 +89,16 @@ class ManagerHome extends StatelessWidget {
                 label: area.label,
                 detail: _detail(page),
                 onTap: () => manager.go(ManagerPlace(page)),
+              ),
+            // Not before what there is now is known: it would seem that there is none.
+            if (manager.venue.data case final venue?)
+              _AreaCard(
+                icon: Icons.star_outline,
+                label: 'Reseñas en Google',
+                detail: venue.reviewUrl == null
+                    ? 'Pídelas al cerrar cada mesa'
+                    : 'Se piden al cerrar cada mesa',
+                onTap: () => editReviewLink(context, manager),
               ),
           ],
         ),

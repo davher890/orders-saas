@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, eq, isNotNull } from 'drizzle-orm'
 import type { Db } from '../db/client'
 import {
   diningTables,
@@ -92,4 +92,24 @@ export async function readSessionView(db: Db, tokenHash: string) {
       .filter((item) => item.status !== 'cancelled')
       .reduce((sum, item) => sum + item.unit_price_cents * item.quantity, 0),
   }
+}
+
+/**
+ * Where to review the venue, for who has just been there: null if their table was rejected, or if
+ * the venue has no link.
+ */
+export async function readReviewUrl(db: Db, tokenHash: string): Promise<string | null> {
+  const [row] = await db
+    .select({ url: merchants.googleReviewUrl })
+    .from(sessionGuests)
+    .innerJoin(
+      tableSessions,
+      and(
+        eq(tableSessions.id, sessionGuests.tableSessionId),
+        eq(tableSessions.merchantId, sessionGuests.merchantId),
+      ),
+    )
+    .innerJoin(merchants, eq(merchants.id, tableSessions.merchantId))
+    .where(and(eq(sessionGuests.tokenHash, tokenHash), isNotNull(tableSessions.openedAt)))
+  return row?.url ?? null
 }

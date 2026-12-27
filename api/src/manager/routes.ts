@@ -16,7 +16,7 @@ import {
   sortProducts,
   sortSections,
 } from './menu'
-import { renameMerchant } from './merchant'
+import { readMerchant, renameMerchant, saveReviewUrl } from './merchant'
 import { readActiveOrders, readOrderHistory } from './orders'
 import { deletePhoto, savePhoto } from './photos'
 import { addStaff, changeStaff, readStaffList } from './staff'
@@ -39,6 +39,7 @@ import {
   parsePhoto,
   parseProduct,
   parseProductEnglish,
+  parseReviewUrl,
   parseProductOrder,
   parseRenewal,
   parseRole,
@@ -62,9 +63,14 @@ function add<Input = undefined>(
   addStaffRoute(managerRoutes, method, `/manager${path}`, { ...route, roles: ['manager'] })
 }
 
+add('GET', '/merchant', { run: ({ db, staff }) => readMerchant(db, staff) })
 add('PUT', '/merchant', {
   input: parseMerchantName,
   run: ({ db, staff, input: name }) => renameMerchant(db, staff, name),
+})
+add('PUT', '/merchant/review-url', {
+  input: parseReviewUrl,
+  run: ({ db, staff, input: url }) => saveReviewUrl(db, staff, url),
 })
 
 add('GET', '/invitations', { run: ({ db, staff }) => readInvitations(db, staff) })
