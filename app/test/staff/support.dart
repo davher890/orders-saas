@@ -87,6 +87,7 @@ class FakeServer {
   List<Map<String, Object?>> tables = [];
   List<Map<String, Object?>> items = [];
   Map<String, Object?> member = staffJson();
+  String? pausedUntil;
 
   /// Whose keys these are. By default, of somebody with one venue.
   Map<String, Object?>? account;
@@ -183,7 +184,15 @@ class FakeServer {
           'released_tasks': 0,
         });
       case 'GET /tasks':
-        return json({'server_time': at(0), 'tasks': tasks});
+        return json({
+          'server_time': at(0),
+          'orders_paused_until': pausedUntil,
+          'tasks': tasks,
+        });
+      case 'PUT /orders-pause':
+        final minutes = (jsonDecode(request.body) as Map)['minutes'] as int;
+        pausedUntil = minutes == 0 ? null : at(-minutes);
+        return json({'orders_paused_until': pausedUntil});
       case 'GET /tables':
         return json({'server_time': at(0), 'tables': tables});
       case 'POST /items/start' || 'POST /items/ready':
@@ -203,6 +212,7 @@ class FakeServer {
     if (parts[1] == 'stations') {
       return json({
         'server_time': at(0),
+        'orders_paused_until': pausedUntil,
         'items': parts[2] == 'bar' ? items : <Object>[],
       });
     }

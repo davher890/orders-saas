@@ -48,6 +48,7 @@ const available = () => ({ is_available: false })
 const ROUTES: Route[] = [
   route(everyone, 'GET', '/staff/me'),
   route(floor, 'PUT', '/staff/shift', { body: () => ({ on_shift: true }) }),
+  route(everyone, 'PUT', '/staff/orders-pause', { body: () => ({ minutes: 10 }) }),
   route(floor, 'GET', '/staff/tasks'),
   route(floor, 'POST', '/staff/tasks/:id/claim', { missing: 'task_not_found' }),
   route(floor, 'POST', '/staff/tasks/:id/release', { missing: 'task_not_found' }),

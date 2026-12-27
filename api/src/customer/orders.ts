@@ -13,7 +13,7 @@ import {
 import { ApiError } from '../errors'
 import { withdrawBill } from './bill'
 import { priceCart, type MenuChange } from './cart'
-import { findProducts, isAcceptingOrders } from './menu'
+import { findProducts, readOrdering } from './menu'
 import type { OrderRequest } from './validation'
 
 type Table = { id: string; merchantId: string }
@@ -42,7 +42,7 @@ export function createOrder(
     }
     const activeSessionId = known?.sessionId ?? (await lockActiveSession(tx, table))
 
-    if (!(await isAcceptingOrders(tx, table.merchantId))) {
+    if (!(await readOrdering(tx, table.merchantId)).accepting) {
       throw new ApiError(423, 'not_accepting_orders')
     }
     const items = await checkCart(tx, table, request)

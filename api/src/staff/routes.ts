@@ -10,9 +10,17 @@ import {
   readTables,
   rejectSession,
 } from './sessions'
+import { pauseOrders } from './pause'
 import { endShift, startShift } from './shift'
 import { claimTask, completeTask, readTaskList, releaseTask } from './tasks'
-import { parseCancel, parseClose, parseItemIds, parseShift, parseStation } from './validation'
+import {
+  parseCancel,
+  parseClose,
+  parseItemIds,
+  parsePause,
+  parseShift,
+  parseStation,
+} from './validation'
 
 /** Routes for the staff app. The contract is docs/api-personal.md. */
 export const staffRoutes = new Hono<{ Bindings: Env }>()
@@ -38,6 +46,13 @@ addStaffRoute(staffRoutes, 'PUT', '/staff/shift', {
   roles: floor,
   input: parseShift,
   run: ({ db, staff, input: onShift }) => (onShift ? startShift(db, staff) : endShift(db, staff)),
+})
+
+// The kitchen too: it is the first to know that it cannot keep up.
+addStaffRoute(staffRoutes, 'PUT', '/staff/orders-pause', {
+  roles: everyone,
+  input: parsePause,
+  run: ({ db, staff, input: minutes }) => pauseOrders(db, staff, minutes),
 })
 
 addStaffRoute(staffRoutes, 'GET', '/staff/tasks', {

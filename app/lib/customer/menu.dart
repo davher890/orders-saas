@@ -4,6 +4,7 @@ class Menu {
     required this.merchantName,
     required this.tableLabel,
     required this.acceptingOrders,
+    required this.ordersPausedUntil,
     required this.sections,
   });
 
@@ -11,12 +12,19 @@ class Menu {
     merchantName: json['merchant']['name'] as String,
     tableLabel: json['table']['label'] as String,
     acceptingOrders: json['accepting_orders'] as bool,
+    ordersPausedUntil: switch (json['orders_paused_until']) {
+      final String until => DateTime.parse(until),
+      _ => null,
+    },
     sections: _list(json['sections'], MenuSection.fromJson),
   );
 
   final String merchantName;
   final String tableLabel;
   final bool acceptingOrders;
+
+  /// Null if the staff has not paused them.
+  final DateTime? ordersPausedUntil;
   final List<MenuSection> sections;
 
   /// Food and drinks apart, in the order in which the menu first has them. A section
@@ -114,6 +122,22 @@ class Product {
             group.minChoices,
       );
 
+  /// The ids of the options with these names, as an order keeps them. Null if
+  /// some is no longer in the menu.
+  Set<String>? optionIdsOf(Iterable<OptionName> names) {
+    final ids = <String>{};
+    for (final (:group, :name) in names) {
+      final option = optionGroups
+          .where((other) => other.name == group)
+          .expand((group) => group.options)
+          .where((option) => option.name == name)
+          .firstOrNull;
+      if (option == null) return null;
+      ids.add(option.id);
+    }
+    return ids;
+  }
+
   Iterable<Option> chosen(Set<String> optionIds) => optionGroups
       .expand((group) => group.options)
       .where((option) => optionIds.contains(option.id));
@@ -151,6 +175,8 @@ class Product {
         invalidGroups(optionIds).isEmpty;
   }
 }
+
+typedef OptionName = ({String group, String name});
 
 class OptionGroup {
   OptionGroup({

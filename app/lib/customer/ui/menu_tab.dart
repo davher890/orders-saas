@@ -345,7 +345,12 @@ class _NotAccepting extends StatelessWidget {
     tone: Tone.waiting,
     icon: Icons.record_voice_over_outlined,
     title: 'Ahora no se puede pedir desde el móvil',
-    body: 'Puedes ver la carta y pedir directamente a un camarero.',
+    body: switch (controller.menu?.ordersPausedUntil) {
+      null => 'Puedes ver la carta y pedir directamente a un camarero.',
+      final until =>
+        'El local ha pausado los pedidos hasta las ${formatTime(until)}. '
+            'Mientras, puedes ver la carta.',
+    },
     actions: [
       OutlinedButton(
         onPressed: controller.loadingMenu

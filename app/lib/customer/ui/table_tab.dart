@@ -4,13 +4,19 @@ import '../../shared/theme.dart';
 import '../customer_controller.dart';
 import '../format.dart';
 import '../session_view.dart';
+import 'cart_tab.dart';
 import 'widgets.dart';
 
 /// The shared order of the table, whoever ordered it.
 class TableTab extends StatelessWidget {
-  const TableTab({super.key, required this.controller});
+  const TableTab({
+    super.key,
+    required this.controller,
+    required this.onOpenCart,
+  });
 
   final CustomerController controller;
+  final VoidCallback onOpenCart;
 
   @override
   Widget build(BuildContext context) {
@@ -91,6 +97,35 @@ class TableTab extends StatelessWidget {
     ),
   };
 
+  Future<void> _repeat() async {
+    if (await controller.repeatRound()) onOpenCart();
+  }
+
+  List<Widget> _round(TextTheme text) {
+    final round = controller.lastRound;
+    return [
+      if (controller.notRepeated.isNotEmpty) ...[
+        const SizedBox(height: 14),
+        NotRepeatedNotice(controller: controller),
+      ],
+      if (round.isNotEmpty) ...[
+        const SizedBox(height: 14),
+        OutlinedButton.icon(
+          onPressed: _repeat,
+          icon: const Icon(Icons.replay),
+          label: const Text('Repetir bebidas'),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          '${[for (final item in round) '${item.quantity} × ${item.name}'].join(', ')}. '
+          'Podrás cambiarlo antes de enviarlo.',
+          style: text.bodyMedium,
+          textAlign: TextAlign.center,
+        ),
+      ],
+    ];
+  }
+
   Future<void> _askBill(BuildContext context, SessionView view) async {
     final method = await showDialog<PaymentMethod>(
       context: context,
@@ -143,6 +178,7 @@ class TableTab extends StatelessWidget {
           ),
         ],
       ),
+      ..._round(text),
       // Where the button was, so that whoever has just pressed it sees it.
       if (view.billRequested) ...[
         const SizedBox(height: 14),

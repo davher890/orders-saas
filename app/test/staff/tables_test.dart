@@ -116,6 +116,65 @@ void main() {
   Finder inDialog(Finder finder) =>
       find.descendant(of: find.byType(AlertDialog), matching: finder);
 
+  testWidgets('sums up the same things for the till', (tester) async {
+    final detail = detailJson();
+    final [first, ...] = (detail['items']! as List)
+        .cast<Map<String, Object?>>();
+    Map<String, Object?> beer(String id, int cents) => {
+      ...first,
+      'id': id,
+      'order_id': 'order-3',
+      'name': 'Caña',
+      'station': 'bar',
+      'quantity': 1,
+      'unit_price_cents': cents,
+      'status': 'served',
+      'options': <Object>[],
+    };
+    server.detail = {
+      ...detail,
+      'items': [
+        ...detail['items']! as List,
+        // Without cheese, it is another thing to type.
+        {...first, 'id': 'plain', 'status': 'served', 'options': <Object>[]},
+        beer('b1', 250),
+        beer('b2', 250),
+        // Its price changed in the middle of the evening.
+        beer('b3', 300),
+      ],
+      'total_cents': 5200,
+    };
+    await openTable(tester);
+    await tapOn(tester, button('Resumen para el TPV'));
+    // The bar first, and nothing that was cancelled.
+    final lines = [
+      '2 × Caña',
+      '1 × Caña',
+      '6 × Bocadillo de tortilla',
+      '2 × Bocadillo de tortilla',
+    ];
+    final tops = [
+      for (final line in lines) tester.getTopLeft(inDialog(find.text(line))).dy,
+    ];
+    expect(tops, [...tops]..sort());
+    for (final amount in ['5,00', '3,00', '33,00', '11,00', '52,00']) {
+      expect(inDialog(find.text('$amount\u00A0€')), findsOneWidget);
+    }
+    expect(find.text('Incluye 4 artículos sin servir'), findsOneWidget);
+
+    // Somebody orders while the waiter is reading it.
+    server.detail = {
+      ...server.detail,
+      'items': [...server.detail['items']! as List, beer('b4', 300)],
+      'total_cents': 5500,
+    };
+    await tester.pump(const Duration(seconds: 5));
+    await settle(tester);
+    expect(inDialog(find.text('55,00\u00A0€')), findsOneWidget);
+    await tapOn(tester, button('Volver'));
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+
   testWidgets('says at once what is cancelled, and closes in one step', (
     tester,
   ) async {

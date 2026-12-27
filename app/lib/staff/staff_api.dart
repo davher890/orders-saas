@@ -28,6 +28,18 @@ class StaffApi {
     );
   }
 
+  /// Stops the orders from the customers' phones for some [minutes], or starts
+  /// them again with zero. Returns until when they are stopped.
+  Future<DateTime?> pauseOrders(int minutes) async {
+    final json = await _access.put('/v1/staff/orders-pause', {
+      'minutes': minutes,
+    });
+    return _parse(() {
+      final until = json['orders_paused_until'] as String?;
+      return until == null ? null : DateTime.parse(until);
+    });
+  }
+
   Future<TaskList> tasks() => _get('/tasks', TaskList.fromJson);
 
   /// Returns the task as it is now: it may have more items than on the list.

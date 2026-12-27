@@ -44,6 +44,7 @@ export async function readStationQueue(db: Db, staff: Staff, station: Station) {
   )
   return {
     server_time: rows[0] ? isoDate(rows[0].server_time) : staff.now,
+    orders_paused_until: staff.ordersPausedUntil,
     items: rows.map((item) => ({
       id: item.id,
       order_id: item.order_id,

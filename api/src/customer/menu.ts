@@ -1,5 +1,5 @@
-import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm'
-import type { Db } from '../db/client'
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
+import { isoDate, queryRows, type Db } from '../db/client'
 import {
   diningTables,
   menuSections,
@@ -7,7 +7,6 @@ import {
   optionGroups,
   options,
   products,
-  staffMembers,
 } from '../db/schema'
 import { ApiError } from '../errors'
 
@@ -23,7 +22,7 @@ export async function readMenu(db: Db, qrToken: string) {
     .where(and(eq(diningTables.qrToken, qrToken), eq(diningTables.isActive, true)))
   if (!table) throw new ApiError(404, 'table_not_found')
 
-  const acceptingOrders = await isAcceptingOrders(db, table.merchantId)
+  const ordering = await readOrdering(db, table.merchantId)
   const sections = await db.query.menuSections.findMany({
     where: and(eq(menuSections.merchantId, table.merchantId), eq(menuSections.isActive, true)),
     orderBy: [asc(menuSections.position), asc(menuSections.id)],
@@ -39,7 +38,8 @@ export async function readMenu(db: Db, qrToken: string) {
   return {
     merchant: { name: table.merchantName },
     table: { label: table.label },
-    accepting_orders: acceptingOrders,
+    accepting_orders: ordering.accepting,
+    orders_paused_until: ordering.pausedUntil,
     sections: sections
       .filter((section) => section.products.length > 0)
       .map((section) => ({
@@ -71,21 +71,27 @@ export async function readMenu(db: Db, qrToken: string) {
   }
 }
 
-/** Orders are accepted only while a waiter or manager is on shift to confirm them. */
-export async function isAcceptingOrders(db: Db, merchantId: string): Promise<boolean> {
-  const onShift = await db
-    .select({ id: staffMembers.id })
-    .from(staffMembers)
-    .where(
-      and(
-        eq(staffMembers.merchantId, merchantId),
-        inArray(staffMembers.role, ['waiter', 'manager']),
-        eq(staffMembers.isActive, true),
-        isNotNull(staffMembers.onShiftSince),
-      ),
-    )
-    .limit(1)
-  return onShift.length > 0
+/**
+ * Orders are accepted only while a waiter or manager is on shift to confirm them, and the staff
+ * has not paused them. `pausedUntil` is null when they are not paused.
+ */
+export async function readOrdering(
+  db: Db,
+  merchantId: string,
+): Promise<{ accepting: boolean; pausedUntil: string | null }> {
+  const [row] = await queryRows<{ paused_until: string | null; on_shift: boolean }>(
+    db,
+    sql`
+      select case when m.orders_paused_until > now() then m.orders_paused_until end as paused_until,
+        exists (
+          select 1 from orders.staff_members sm
+          where sm.merchant_id = m.id and sm.role in ('waiter', 'manager') and sm.is_active
+            and sm.on_shift_since is not null
+        ) as on_shift
+      from orders.merchants m where m.id = ${merchantId}`,
+  )
+  const pausedUntil = isoDate(row?.paused_until ?? null)
+  return { accepting: (row?.on_shift ?? false) && !pausedUntil, pausedUntil }
 }
 
 export type MenuProduct = Awaited<ReturnType<typeof findProducts>>[number]

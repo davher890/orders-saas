@@ -63,6 +63,7 @@ export function useTestDatabase(env: Partial<Env> = {}) {
   beforeEach(async () => {
     await db.query('truncate orders.table_sessions cascade')
     await db.query(read('supabase/seed.sql'))
+    await db.query('update orders.merchants set orders_paused_until = null')
   })
 
   afterAll(async () => {

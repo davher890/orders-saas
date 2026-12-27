@@ -17,6 +17,7 @@ Sin clave. `Cache-Control: public, max-age=30`.
   "merchant": { "name": "Bar La Gaviota Inventada" },
   "table": { "label": "Terraza 1" },
   "accepting_orders": true,
+  "orders_paused_until": null,
   "sections": [{
     "id": "uuid", "name": { "es": "Bebidas", "en": "Drinks" },
     "products": [{
@@ -38,6 +39,8 @@ Sin clave. `Cache-Control: public, max-age=30`.
 ```
 
 Solo incluye secciones y productos activos, por posición. Los agotados aparecen con `is_available: false`. Las secciones sin productos se omiten.
+
+`accepting_orders` es `false` si no hay camarero ni encargado en turno, o si el personal ha pausado los pedidos. En ese segundo caso, `orders_paused_until` dice hasta cuándo.
 
 Los alérgenos de una opción se suman a los del producto cuando se elige.
 
@@ -83,8 +86,8 @@ Con clave. Cuerpo: `{ "payment_method": "card" | "cash" }`. Avisa al personal de
     "merchant_name": "Bar La Gaviota Inventada", "table_label": "Terraza 1"
   },
   "items": [{
-    "id": "uuid", "order_id": "uuid", "name": { "es": "Café", "en": "Coffee" },
-    "quantity": 2, "unit_price_cents": 150, "status": "pending",
+    "id": "uuid", "order_id": "uuid", "product_id": "uuid", "name": { "es": "Café", "en": "Coffee" },
+    "category": "drink", "quantity": 2, "unit_price_cents": 150, "status": "pending",
     "options": [{ "group_name": "Tipo", "name": "Solo", "price_delta_cents": 0 }],
     "notes": null, "mine": true, "created_at": "2026-12-23T20:30:00Z"
   }],
@@ -96,6 +99,7 @@ Con clave. Cuerpo: `{ "payment_method": "card" | "cash" }`. Avisa al personal de
 - `session.payment_method`: `card` o `cash` desde que piden la cuenta; `null` si no.
 - `items[].status`: `pending`, `preparing`, `ready`, `served` o `cancelled`.
 - Incluye los artículos de todos los móviles de la mesa. `mine` indica si los pidió este.
+- `product_id`, `category` y las opciones sirven para repetir bebidas. El producto puede haber salido ya de la carta.
 - `name.es` se copia al pedir; `name.en` es el nombre actual del producto. Las opciones elegidas solo están en español.
 - `unit_price_cents` incluye los suplementos. `total_cents` excluye los cancelados.
 
@@ -110,7 +114,7 @@ Con clave. Cuerpo: `{ "payment_method": "card" | "cash" }`. Avisa al personal de
 | `409 not_confirmed` | Se pide la cuenta de una mesa sin confirmar |
 | `409 request_conflict` | Otro móvil ya usó ese `client_request_id` |
 | `410 session_closed` | La sesión de esta clave está cerrada o es de otra mesa |
-| `423 not_accepting_orders` | No hay camarero ni encargado en turno |
+| `423 not_accepting_orders` | No hay camarero ni encargado en turno, o el personal ha pausado los pedidos. Reintentar un pedido ya creado sí responde `200` |
 | `503 try_again` | Bloqueo temporal; se puede reintentar con los mismos datos |
 
 `reason` es `unavailable`, `price_changed` u `options_changed`.

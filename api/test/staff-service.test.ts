@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { answer, ISO, staffId, useStaffApi } from './staff-support'
-import { merchantId, newToken, tableId } from './support'
+import { line, merchantId, newToken, orderBody, qr, tableId } from './support'
 
 const {
   as,
@@ -71,6 +71,66 @@ describe('shift', () => {
   })
 })
 
+describe('pausing the orders', () => {
+  const pause = (who: Parameters<typeof as>[0], minutes: unknown) =>
+    as(who, 'PUT', '/orders-pause', { minutes })
+  const menu = async (table = 1) => (await call('GET', `/v1/t/${qr(table)}/menu`)).body
+  const REFUSED = [423, { error: 'not_accepting_orders' }]
+
+  it('stops new orders, and only those, until somebody starts them again', async () => {
+    const { customer, itemIds } = await seat([4])
+    const paused = await pause('station', 20)
+    expect(answer(paused)).toEqual([200, { orders_paused_until: ISO }])
+    const until = paused.body.orders_paused_until
+    expect(Math.abs(Date.parse(until) - Date.now() - 20 * 60_000)).toBeLessThan(5000)
+
+    expect(await menu()).toMatchObject({ accepting_orders: false, orders_paused_until: until })
+    expect(answer(await order(customer, [4]))).toEqual(REFUSED)
+    expect(answer(await order(newToken(), [4], 2))).toEqual(REFUSED)
+    // Everybody at work sees it, and what was ordered goes on.
+    for (const path of ['/tasks', '/stations/bar/items']) {
+      expect((await as('manager', 'GET', path)).body.orders_paused_until).toBe(until)
+    }
+    await ready(itemIds[0]!)
+    expect(await tasks()).toHaveLength(1)
+
+    expect(answer(await pause('waiter', 0))).toEqual([200, { orders_paused_until: null }])
+    expect(await menu()).toMatchObject({ accepting_orders: true, orders_paused_until: null })
+    expect((await order(customer, [4])).status).toBe(201)
+  })
+
+  it('ends by itself', async () => {
+    await pause('manager', 10)
+    await query(`update orders.merchants set orders_paused_until = now() - interval '1 second'`)
+    expect(await menu()).toMatchObject({ accepting_orders: true, orders_paused_until: null })
+    expect((await as('waiter', 'GET', '/tasks')).body.orders_paused_until).toBeNull()
+    expect((await order(newToken(), [4])).status).toBe(201)
+  })
+
+  it('still answers a phone that repeats an order made before', async () => {
+    const token = newToken()
+    const body = orderBody(200, line(4))
+    const send = () => call('POST', `/v1/t/${qr(1)}/orders`, token, body)
+    const first = await send()
+    await pause('waiter', 10)
+    const again = await send()
+    expect(again.status).toBeLessThan(300)
+    expect(again.body.order_id).toBe(first.body.order_id)
+  })
+
+  it('is only for its own merchant', async () => {
+    await onShift('otherWaiter')
+    await pause('waiter', 10)
+    expect((await menu(4)).accepting_orders).toBe(true)
+  })
+
+  it('rejects malformed data', async () => {
+    for (const minutes of [undefined, null, '10', -1, 1.5, 121]) {
+      expect(answer(await pause('waiter', minutes))).toEqual([400, { error: 'invalid_request' }])
+    }
+  })
+})
+
 describe('tasks', () => {
   const act = (who: Parameters<typeof as>[0], action: string, id: string) =>
     as(who, 'POST', `/tasks/${id}/${action}`)
@@ -93,6 +153,7 @@ describe('tasks', () => {
       200,
       {
         server_time: ISO,
+        orders_paused_until: null,
         tasks: [
           {
             id: expect.any(String),
@@ -133,7 +194,7 @@ describe('tasks', () => {
 
   it('has the time even when there is nothing to do', async () => {
     const res = await as('waiter', 'GET', '/tasks')
-    expect(res.body).toEqual({ server_time: ISO, tasks: [] })
+    expect(res.body).toEqual({ server_time: ISO, orders_paused_until: null, tasks: [] })
     expect(Math.abs(Date.parse(res.body.server_time) - Date.now())).toBeLessThan(5000)
   })
 
