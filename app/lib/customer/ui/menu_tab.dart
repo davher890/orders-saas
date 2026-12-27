@@ -159,7 +159,7 @@ class _MenuTabState extends State<MenuTab> {
                 children: [
                   Heading.page(menu.merchantName),
                   const SizedBox(height: 2),
-                  Text(menu.tableLabel, style: text.titleMedium),
+                  Text(widget.controller.tableLabel, style: text.titleMedium),
                   const SizedBox(height: 16),
                   if (!menu.acceptingOrders) ...[
                     _NotAccepting(controller: widget.controller),

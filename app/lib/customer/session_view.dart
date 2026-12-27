@@ -8,6 +8,7 @@ export '../shared/payment_method.dart';
 /// The shared order of a table: `SessionView` in the API contract.
 class SessionView {
   SessionView({
+    required this.tableLabel,
     required this.status,
     required this.paymentMethod,
     required this.items,
@@ -15,6 +16,7 @@ class SessionView {
   });
 
   factory SessionView.fromJson(Map<String, dynamic> json) => SessionView(
+    tableLabel: json['session']['table_label'] as String,
     status: json['session']['status'] as String,
     paymentMethod: PaymentMethod.fromJson(json['session']['payment_method']),
     items: [
@@ -24,6 +26,7 @@ class SessionView {
     totalCents: json['total_cents'] as int,
   );
 
+  final String tableLabel;
   final String status;
 
   /// Null until they ask for the bill.

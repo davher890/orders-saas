@@ -204,6 +204,41 @@ export function rejectSession(db: Db, staff: Staff, sessionId: string) {
   })
 }
 
+/**
+ * Takes a group to a free table with everything it has: orders, phones and tasks belong to the
+ * session, so they follow it. Joining two groups is not supported.
+ */
+export function moveSession(db: Db, staff: Staff, sessionId: string, tableId: string) {
+  return inTransaction(db, async (tx) => {
+    // Before the session, as customers do: nobody can start ordering there meanwhile.
+    const [table] = await queryRows<{ label: string; is_active: boolean }>(
+      tx,
+      sql`
+        select label, is_active from orders.dining_tables
+        where id = ${tableId} and merchant_id = ${staff.merchantId} for no key update`,
+    )
+    const session = await lockSession(tx, staff, sessionId)
+    if (session.status === 'closed') throw new ApiError(409, 'session_closed')
+    if (!table) throw new ApiError(404, 'table_not_found')
+    const [current] = await queryRows<{ id: string }>(
+      tx,
+      sql`
+        select id from orders.table_sessions
+        where dining_table_id = ${tableId} and merchant_id = ${staff.merchantId}
+          and status <> 'closed'`,
+    )
+    // Already there: a retry.
+    if (current?.id !== sessionId) {
+      if (current) throw new ApiError(409, 'table_in_use')
+      if (!table.is_active) throw new ApiError(404, 'table_not_found')
+      await tx.execute(sql`
+        update orders.table_sessions set dining_table_id = ${tableId}
+        where id = ${sessionId} and merchant_id = ${staff.merchantId}`)
+    }
+    return { table_label: table.label }
+  })
+}
+
 /** `cancelItemIds` are the unserved items the waiter has seen and agreed to cancel. */
 export function closeSession(db: Db, staff: Staff, sessionId: string, cancelItemIds: string[]) {
   return inTransaction(db, async (tx) => {

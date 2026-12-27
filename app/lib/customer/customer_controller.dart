@@ -674,6 +674,9 @@ class CustomerController extends ChangeNotifier {
 
   /// The shared order. Null until this phone orders or joins.
   SessionView? get view => _saved.joined ? _view : null;
+
+  /// Where the group is. The staff may have moved it since the QR was scanned.
+  String get tableLabel => view?.tableLabel ?? _menu?.tableLabel ?? '';
   DateTime? get viewLoadedAt => _viewLoadedAt;
   bool get joined => _saved.joined;
   bool get tableClosed => _saved.closed;

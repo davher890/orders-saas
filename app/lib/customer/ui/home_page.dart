@@ -95,7 +95,7 @@ class _HomePageState extends State<HomePage> {
       return Title(
         title: menu == null
             ? 'Carta'
-            : '${menu.merchantName} · ${menu.tableLabel}',
+            : '${menu.merchantName} · ${_controller.tableLabel}',
         color: AppColors.ink,
         // The back button of the phone returns to the menu before leaving.
         child: PopScope(

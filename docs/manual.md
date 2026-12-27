@@ -82,6 +82,7 @@ Los siguientes pedidos van directos a cocina y barra. Si llega uno de un móvil 
 - **Quiere añadir algo:** que haga otro pedido desde su móvil.
 - **Quiere quitar algo:** en **Mesas**, abre la suya y pulsa **Quitar** en ese artículo. Si pidió varias unidades, elige cuántas. El total se corrige solo y el cliente lo ve como cancelado. No se puede deshacer.
 - **Quiere cambiarlo por otra cosa:** quítalo y que pida lo nuevo.
+- **Quiere cambiar de sitio:** en **Mesas**, abre la suya, pulsa **Cambiar de mesa** y elige una libre. Va con ellos todo lo pedido, y pueden seguir pidiendo desde el móvil sin escanear el QR nuevo. No se pueden juntar dos grupos en una mesa.
 
 Si ya lo están preparando, avisa también de palabra: en cocina y barra desaparece de la pantalla, pero no salta ningún aviso.
 

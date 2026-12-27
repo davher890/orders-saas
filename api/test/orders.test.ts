@@ -299,11 +299,13 @@ describe('tokens', () => {
     expect(fresh.body.view.items).toHaveLength(1)
   })
 
-  it('returns 410 to the token of another table', async () => {
+  it('orders for its own session, whatever QR of the merchant it uses', async () => {
     const token = newToken()
     await send(token, orderBody(200, line(4)))
     const res = await send(token, orderBody(200, line(4)), 2)
-    expect([res.status, res.body]).toEqual([410, { error: 'session_closed' }])
+    expect(res.status).toBe(201)
+    expect(res.body.view.session.table_label).toBe('Terraza 1')
+    expect(res.body.view.items).toHaveLength(2)
     expect(await count('table_sessions')).toBe(1)
   })
 

@@ -27,7 +27,7 @@ class TableTab extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Heading.page(controller.menu!.tableLabel),
+            Heading.page(controller.tableLabel),
             const SizedBox(height: 14),
             if (controller.joined)
               ..._order(context, controller.view, text)

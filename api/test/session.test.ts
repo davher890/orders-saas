@@ -40,14 +40,15 @@ describe('POST /v1/t/:qr_token/join', () => {
     expect(await query('select 1 from orders.session_guests')).toHaveLength(1)
   })
 
-  it('rejects unknown tables, closed sessions and tokens of another table', async () => {
+  it('rejects unknown tables and closed sessions', async () => {
     const unknown = await call('POST', `/v1/t/${randomUUID()}/join`, newToken())
     expect([unknown.status, unknown.body]).toEqual([404, { error: 'table_not_found' }])
 
     const token = newToken()
     await send(token, orderBody(200, line(4)))
+    // Its session goes with it, whatever QR of the merchant it uses.
     const other = await join(token, 2)
-    expect([other.status, other.body]).toEqual([410, { error: 'session_closed' }])
+    expect([other.status, other.body.session.table_label]).toEqual([200, 'Terraza 1'])
     await closeSessions()
     expect((await join(token)).status).toBe(410)
   })

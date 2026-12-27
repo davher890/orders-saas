@@ -253,6 +253,7 @@ Map<String, Object?> viewJson({
   String itemName = 'Agua mineral',
   String? payment,
   List<Map<String, Object?>>? items,
+  String table = 'Terraza 1',
 }) {
   Map<String, Object?> item(String id, String status, {bool mine = false}) => {
     'id': id,
@@ -277,7 +278,7 @@ Map<String, Object?> viewJson({
       'payment_method': payment,
       'created_at': '2026-12-23T20:30:00Z',
       'merchant_name': 'Bar La Gaviota Inventada',
-      'table_label': 'Terraza 1',
+      'table_label': table,
     },
     'items':
         items ??

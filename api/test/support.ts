@@ -87,6 +87,8 @@ export function useTestDatabase(env: Partial<Env> = {}) {
   }
 }
 
+const NO_LIMIT: RateLimit = { limit: async () => ({ success: true }) }
+
 export async function callApi(
   databaseUrl: string,
   pending: Promise<unknown>[],
@@ -108,7 +110,13 @@ export async function callApi(
       },
       body: body === undefined || typeof body === 'string' ? body : JSON.stringify(body),
     },
-    { ALLOWED_ORIGINS: ORIGIN, HYPERDRIVE: { connectionString: databaseUrl }, ...env },
+    {
+      ALLOWED_ORIGINS: ORIGIN,
+      SIGN_IN_LIMIT: NO_LIMIT,
+      ENTRY_LIMIT: NO_LIMIT,
+      HYPERDRIVE: { connectionString: databaseUrl },
+      ...env,
+    },
     {
       waitUntil: (promise: Promise<unknown>) => pending.push(promise),
       passThroughOnException: () => {},

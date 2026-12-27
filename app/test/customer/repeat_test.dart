@@ -144,6 +144,26 @@ void main() {
     expect(repeat, findsNothing);
   });
 
+  testWidgets('shows the table where the staff has moved the group', (
+    tester,
+  ) async {
+    await openTable(tester, [viewItemJson('a', product: 'water')]);
+    expect(find.text('Terraza 1'), findsOneWidget);
+    server.session = () => json(
+      viewJson(
+        status: 'open',
+        table: 'Salón 4',
+        items: [viewItemJson('a', product: 'water')],
+      ),
+    );
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    expect(find.text('Salón 4'), findsOneWidget);
+    await tap(tester, find.text('Carta'));
+    expect(find.text('Salón 4'), findsOneWidget);
+    expect(find.text('Terraza 1'), findsNothing);
+  });
+
   testWidgets('a pause says until when, and ends by itself', (tester) async {
     final until = tester.binding.clock.now().add(const Duration(minutes: 10));
     server.menu = () =>

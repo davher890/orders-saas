@@ -34,6 +34,7 @@ Contrato entre `api/` y la app del personal en `app/` para entrar, elegir local 
 | `PUT /v1/account` | `{ "name" }` | `200` `Account` |
 | `POST /v1/account/merchants` | `{ "id", "name" }` | `200` `{ "id", "name", "role": "manager" }` |
 
+- Intentos por minuto: 5 de entrar por cada dirección de internet y correo, 5 altas por dirección y 30 en total por dirección, contando también las consultas de invitaciones y códigos. Después, `429 too_many_requests`. Cloudflare los cuenta en cada una de sus ubicaciones, así que el límite es aproximado.
 - `login`, `refresh` y `logout` sustituyen a los de `/v1/staff/...`, con sus mismas reglas y errores, salvo que ya no exigen pertenecer a un local.
 - Contraseña de 8 caracteres a 72 bytes. Nombre de 1 a 60.
 - Alta: `409 email_taken` si el correo ya tiene cuenta, también de la otra aplicación: debe entrar con su contraseña. `400 weak_password` si es demasiado larga o Supabase la rechaza. Si se perdió la respuesta de un alta, repetirla puede dar `email_taken`: basta con entrar con esa contraseña.

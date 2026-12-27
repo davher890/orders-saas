@@ -6,6 +6,7 @@ import { cancelItem, markItemsReady, readStationQueue, startItems } from './item
 import {
   closeSession,
   confirmSession,
+  moveSession,
   readSession,
   readTables,
   rejectSession,
@@ -17,6 +18,7 @@ import {
   parseCancel,
   parseClose,
   parseItemIds,
+  parseMove,
   parsePause,
   parseShift,
   parseStation,
@@ -93,6 +95,11 @@ addStaffRoute(staffRoutes, 'POST', '/staff/sessions/:id/reject', {
   roles: floor,
   input: parseId,
   run: ({ db, staff, input: sessionId }) => rejectSession(db, staff, sessionId),
+})
+addStaffRoute(staffRoutes, 'POST', '/staff/sessions/:id/move', {
+  roles: floor,
+  input: parseMove,
+  run: ({ db, staff, input }) => moveSession(db, staff, input.sessionId, input.tableId),
 })
 addStaffRoute(staffRoutes, 'POST', '/staff/sessions/:id/close', {
   roles: floor,
