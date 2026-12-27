@@ -4,6 +4,7 @@ import '../../shared/format.dart';
 import '../../shared/item_status.dart';
 import '../../shared/theme.dart';
 import '../../shared/widgets.dart';
+import '../bill_split.dart';
 import '../close_table.dart';
 import '../models.dart';
 import '../staff_controller.dart';
@@ -11,6 +12,7 @@ import 'bill_summary.dart';
 import 'cancel_item_dialog.dart';
 import 'move_table_dialog.dart';
 import 'parts.dart';
+import 'split_bill.dart';
 
 /// One table: its orders, and confirming, rejecting or closing it.
 class TablePage extends StatelessWidget {
@@ -164,15 +166,22 @@ class TablePage extends StatelessWidget {
         ),
       },
       if (table.status != TableStatus.closed)
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: controller.isTableBusy(table.sessionId)
-                ? null
-                : () => _move(context, table),
-            icon: const Icon(Icons.swap_horiz),
-            label: const Text('Cambiar de mesa'),
-          ),
+        Wrap(
+          children: [
+            TextButton.icon(
+              onPressed: controller.isTableBusy(table.sessionId)
+                  ? null
+                  : () => _move(context, table),
+              icon: const Icon(Icons.swap_horiz),
+              label: const Text('Cambiar de mesa'),
+            ),
+            if (table.status == TableStatus.open && table.billLines.isNotEmpty)
+              TextButton.icon(
+                onPressed: () => showSplitBill(context, controller, table),
+                icon: const Icon(Icons.call_split),
+                label: const Text('Dividir la cuenta'),
+              ),
+          ],
         ),
       for (final order in table.orders) ...[
         const SizedBox(height: 20),
@@ -300,7 +309,11 @@ class _Buttons extends StatelessWidget {
     final flow = controller.closeTable(table);
     final closed = await showDialog<bool>(
       context: context,
-      builder: (_) => CloseTableDialog(flow: flow, table: table),
+      builder: (_) => CloseTableDialog(
+        flow: flow,
+        table: table,
+        split: controller.splitOf(table.sessionId),
+      ),
     );
     flow.dispose();
     // Unless they have moved on to another one meanwhile.
@@ -357,10 +370,16 @@ class _Buttons extends StatelessWidget {
 
 /// Follows [CloseTableFlow]. Pops with true once the table is closed.
 class CloseTableDialog extends StatefulWidget {
-  const CloseTableDialog({super.key, required this.flow, required this.table});
+  const CloseTableDialog({
+    super.key,
+    required this.flow,
+    required this.table,
+    required this.split,
+  });
 
   final CloseTableFlow flow;
   final TableDetail table;
+  final BillSplit split;
 
   @override
   State<CloseTableDialog> createState() => _CloseTableDialogState();
@@ -379,6 +398,7 @@ class _CloseTableDialogState extends State<CloseTableDialog> {
       final flow = widget.flow;
       final unserved = flow.unserved;
       final label = widget.table.label;
+      final unpaid = widget.split.unpaidCents(widget.table);
       // Leaving in the middle would hide whether it was closed.
       return PopScope(
         canPop: !flow.sending,
@@ -391,6 +411,15 @@ class _CloseTableDialogState extends State<CloseTableDialog> {
           content: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (!widget.split.isEmpty && unpaid > 0) ...[
+                Notice(
+                  tone: Tone.waiting,
+                  icon: Icons.call_split,
+                  title: 'Falta por cobrar ${formatEuros(unpaid)}',
+                  body: 'Es lo que queda en «Dividir la cuenta».',
+                ),
+                const SizedBox(height: 14),
+              ],
               if (unserved.isEmpty)
                 Text(
                   'Total: ${formatEuros(widget.table.totalCents)}. Desde sus '

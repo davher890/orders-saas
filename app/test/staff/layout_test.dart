@@ -138,6 +138,14 @@ void main() {
       await check(tester);
       await tapOn(tester, button('Volver'));
       await tester.pumpAndSettle();
+      await tapOn(tester, button('Dividir la cuenta'));
+      await tester.pumpAndSettle();
+      await check(tester);
+      await tapOn(tester, find.text('Por artículos'));
+      await tester.pumpAndSettle();
+      await check(tester);
+      await tapOn(tester, button('Volver'));
+      await tester.pumpAndSettle();
       await tapOn(tester, button('Resumen para el TPV'));
       await tester.pumpAndSettle();
       await check(tester);

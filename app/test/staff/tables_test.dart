@@ -175,6 +175,121 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
   });
 
+  group('splitting the bill', () {
+    /// Four sandwiches with cheese and one without, all served.
+    setUp(() {
+      final detail = detailJson(allServed: true);
+      final [first, ...] = (detail['items']! as List)
+          .cast<Map<String, Object?>>();
+      server.detail = {
+        ...detail,
+        'items': [
+          {...first, 'id': 'a', 'quantity': 4, 'status': 'served'},
+          {
+            ...first,
+            'id': 'b',
+            'name': 'Agua',
+            'quantity': 1,
+            'unit_price_cents': 150,
+            'status': 'served',
+            'options': <Object>[],
+          },
+        ],
+        'total_cents': 2350,
+      };
+    });
+    final split = button('Dividir la cuenta');
+    Finder paid(String euros) => button('Ha pagado $euros\u00A0€');
+    Finder more(String name) => find.byTooltip('Una unidad más de $name');
+
+    testWidgets('among people, to the cent', (tester) async {
+      await openTable(tester);
+      await tapOn(tester, split);
+      expect(find.text('Cada uno paga 11,75\u00A0€'), findsOneWidget);
+      await tapOn(tester, more('persona'));
+      expect(
+        find.text('1 paga 7,84\u00A0€ y 2 pagan 7,83\u00A0€'),
+        findsOneWidget,
+      );
+      expect(server.routes.where((r) => r.startsWith('POST')), isEmpty);
+    });
+
+    testWidgets('by items, and what is left among the others', (tester) async {
+      await openTable(tester);
+      await tapOn(tester, split);
+      await tapOn(tester, find.text('Por artículos'));
+      expect(tester.widget<ButtonStyleButton>(paid('0,00')).enabled, isFalse);
+      await tapOn(tester, more('Bocadillo de tortilla'));
+      await tapOn(tester, more('Agua'));
+      await tapOn(tester, paid('7,00'));
+      expect(find.text('Ha pagado 1 persona: 7,00\u00A0€'), findsOneWidget);
+      expect(inDialog(find.text('16,50\u00A0€')), findsOneWidget);
+      expect(inDialog(find.text('Agua')), findsNothing);
+      expect(inDialog(find.text('de 3')), findsOneWidget);
+      await tapOn(tester, find.text('Por personas'));
+      expect(find.text('Cada uno paga 8,25\u00A0€'), findsOneWidget);
+
+      // It is still there after leaving the table, and closing it reminds of it.
+      await tapOn(tester, button('Volver'));
+      await tester.pumpAndSettle();
+      await tapOn(tester, button('Todas las mesas'));
+      await tapOn(tester, find.text('Terraza 1'));
+      await tapOn(tester, button('Cerrar mesa'));
+      expect(find.text('Falta por cobrar 16,50\u00A0€'), findsOneWidget);
+      await tapOn(tester, button('Volver'));
+      await tester.pumpAndSettle();
+
+      await tapOn(tester, split);
+      await tapOn(tester, find.textContaining('Deshacer el último'));
+      expect(inDialog(find.text('23,50\u00A0€')), findsOneWidget);
+      expect(inDialog(find.text('Agua')), findsOneWidget);
+    });
+
+    testWidgets('until everything is paid', (tester) async {
+      await openTable(tester);
+      await tapOn(tester, split);
+      await tapOn(tester, find.text('Por artículos'));
+      for (var i = 0; i < 4; i++) {
+        await tapOn(tester, more('Bocadillo de tortilla'));
+      }
+      await tapOn(tester, more('Agua'));
+      await tapOn(tester, paid('23,50'));
+      expect(find.text('Está todo cobrado'), findsOneWidget);
+      await tapOn(tester, button('Volver'));
+      await tester.pumpAndSettle();
+      await tapOn(tester, button('Cerrar mesa'));
+      expect(find.textContaining('Falta por cobrar'), findsNothing);
+    });
+
+    testWidgets('what changes meanwhile is taken into account', (tester) async {
+      await openTable(tester);
+      await tapOn(tester, split);
+      await tapOn(tester, find.text('Por artículos'));
+      await tapOn(tester, more('Agua'));
+      await tapOn(tester, paid('1,50'));
+      final [sandwich, water] = (server.detail['items']! as List)
+          .cast<Map<String, Object?>>();
+      server.detail = {
+        ...server.detail,
+        'items': [
+          {...sandwich, 'quantity': 5},
+          {...water, 'status': 'cancelled'},
+        ],
+        'total_cents': 2750,
+      };
+      await tester.pump(const Duration(seconds: 5));
+      await settle(tester);
+      expect(find.text('Hay que devolver 1,50\u00A0€'), findsOneWidget);
+      expect(inDialog(find.text('27,50\u00A0€')), findsOneWidget);
+    });
+
+    testWidgets('not before the table is confirmed', (tester) async {
+      server.detail = detailJson(status: 'pending');
+      await openTable(tester);
+      expect(split, findsNothing);
+    });
+  });
+
   group('moving the group', () {
     const move = 'POST /sessions/session-1/move';
 

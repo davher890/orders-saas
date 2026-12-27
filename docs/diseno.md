@@ -49,7 +49,7 @@ El objetivo es validar la idea en locales con terraza: primero en uno y, cuando 
 1. Inicia sesión y activa su turno.
 2. Recibe un aviso, lo acepta y desaparece para los demás.
 3. Según el aviso: confirma o rechaza la mesa, lleva los artículos listos, o cobra.
-4. Para cobrar, ve un resumen agrupado por producto (lo calcula la app con el detalle de la mesa), lo pasa al TPV, lleva la cuenta y cierra la mesa.
+4. Para cobrar, ve un resumen agrupado por producto (lo calcula la app con el detalle de la mesa), lo pasa al TPV, lleva la cuenta y cierra la mesa. Si pagan por separado, la app calcula el reparto por personas o por artículos (acordado el 27 de diciembre de 2026). Lo ya pagado se apunta solo en ese móvil: no hay cobros en la base de datos.
 
 ### Cocina y barra
 1. Cada tablet muestra solo los artículos de su puesto, por orden de llegada, con mesa, opciones y notas.
