@@ -7,6 +7,7 @@ import '../../shared/widgets.dart';
 import '../close_table.dart';
 import '../models.dart';
 import '../staff_controller.dart';
+import 'bill_summary.dart';
 import 'cancel_item_dialog.dart';
 import 'parts.dart';
 
@@ -325,6 +326,12 @@ class _Buttons extends StatelessWidget {
                   onPressed: busy ? null : () => _close(context),
                   icon: const Icon(Icons.lock_outline),
                   label: const Text('Cerrar mesa'),
+                ),
+              if (table.billLines.isNotEmpty)
+                OutlinedButton.icon(
+                  onPressed: () => showBillSummary(context, controller, table),
+                  icon: const Icon(Icons.receipt_long_outlined),
+                  label: const Text('Resumen para el TPV'),
                 ),
             ],
     );

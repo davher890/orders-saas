@@ -232,11 +232,22 @@ class StaffTask {
   );
 }
 
-class TaskList implements Snapshot {
-  const TaskList({required this.serverTime, required this.tasks});
+/// Data that also says whether the customers can order from their phones.
+abstract interface class PausableSnapshot implements Snapshot {
+  /// Until when they cannot. Null if they can.
+  DateTime? get ordersPausedUntil;
+}
+
+class TaskList implements PausableSnapshot {
+  const TaskList({
+    required this.serverTime,
+    required this.ordersPausedUntil,
+    required this.tasks,
+  });
 
   factory TaskList.fromJson(Json json) => TaskList(
     serverTime: _date(json['server_time']),
+    ordersPausedUntil: _dateOrNull(json['orders_paused_until']),
     tasks: [
       for (final task in json['tasks'] as List)
         // Kinds added to the API later are of no use to this version.
@@ -247,13 +258,19 @@ class TaskList implements Snapshot {
 
   @override
   final DateTime serverTime;
+  @override
+  final DateTime? ordersPausedUntil;
   final List<StaffTask> tasks;
+
+  TaskList pausedUntil(DateTime? until) =>
+      TaskList(serverTime: serverTime, ordersPausedUntil: until, tasks: tasks);
 
   StaffTask? byId(String id) =>
       tasks.where((task) => task.id == id).firstOrNull;
 
   TaskList without(bool Function(StaffTask) test) => TaskList(
     serverTime: serverTime,
+    ordersPausedUntil: ordersPausedUntil,
     tasks: [
       for (final task in tasks)
         if (!test(task)) task,
@@ -263,6 +280,7 @@ class TaskList implements Snapshot {
   TaskList replacing(String id, StaffTask Function(StaffTask) change) =>
       TaskList(
         serverTime: serverTime,
+        ordersPausedUntil: ordersPausedUntil,
         tasks: [for (final task in tasks) task.id == id ? change(task) : task],
       );
 }
@@ -360,6 +378,23 @@ List<String> _optionNames(Object? json) => [
   for (final option in json as List) option['name'] as String,
 ];
 
+/// The same product, options and price, however many times it was ordered.
+class BillLine {
+  const BillLine({
+    required this.name,
+    required this.options,
+    required this.unitPriceCents,
+    required this.quantity,
+  });
+
+  final String name;
+  final List<String> options;
+  final int unitPriceCents;
+  final int quantity;
+
+  int get totalCents => unitPriceCents * quantity;
+}
+
 enum TableStatus { pending, open, closed }
 
 class TableDetail implements Snapshot {
@@ -408,6 +443,36 @@ class TableDetail implements Snapshot {
       (orders[item.orderId] ??= []).add(item);
     }
     return [...orders.values];
+  }
+
+  /// What there is to charge, to copy it into the till: the bar first, and each
+  /// station in the order in which things were first ordered.
+  List<BillLine> get billLines {
+    final lines = <(String, String, int), BillLine>{};
+    for (final station in const [Station.bar, Station.kitchen]) {
+      for (final item in items) {
+        if (item.station != station || item.status == ItemStatus.cancelled) {
+          continue;
+        }
+        final options = [...item.options]..sort();
+        lines.update(
+          (item.name, options.join('\n'), item.unitPriceCents),
+          (line) => BillLine(
+            name: line.name,
+            options: line.options,
+            unitPriceCents: line.unitPriceCents,
+            quantity: line.quantity + item.quantity,
+          ),
+          ifAbsent: () => BillLine(
+            name: item.name,
+            options: options,
+            unitPriceCents: item.unitPriceCents,
+            quantity: item.quantity,
+          ),
+        );
+      }
+    }
+    return [...lines.values];
   }
 
   /// What closing the table now would cancel.
@@ -503,22 +568,36 @@ class StationItem {
   );
 }
 
-class StationItems implements Snapshot {
-  const StationItems({required this.serverTime, required this.items});
+class StationItems implements PausableSnapshot {
+  const StationItems({
+    required this.serverTime,
+    required this.ordersPausedUntil,
+    required this.items,
+  });
 
   factory StationItems.fromJson(Json json) => StationItems(
     serverTime: _date(json['server_time']),
+    ordersPausedUntil: _dateOrNull(json['orders_paused_until']),
     items: _list(json['items'], StationItem.fromJson),
   );
 
   @override
   final DateTime serverTime;
+  @override
+  final DateTime? ordersPausedUntil;
   final List<StationItem> items;
+
+  StationItems pausedUntil(DateTime? until) => StationItems(
+    serverTime: serverTime,
+    ordersPausedUntil: until,
+    items: items,
+  );
 
   /// With the statuses the API has just returned. What is served or cancelled is
   /// no longer in the queue.
   StationItems applying(Map<String, ItemStatus> statuses) => StationItems(
     serverTime: serverTime,
+    ordersPausedUntil: ordersPausedUntil,
     items: [
       for (final item in items)
         if (statuses[item.id] case final status?) ...[

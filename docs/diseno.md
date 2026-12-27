@@ -33,6 +33,7 @@ El objetivo es validar la idea en locales con terraza: primero en uno y, cuando 
 | TPV | El camarero pasa todo una vez, al pedir la cuenta | Reduce el doble trabajo |
 | Teléfonos | Android o iPhone, uno por camarero en turno. Mejor si son del local | Controlamos sonido, batería y permisos |
 | Fuera de horario | Sin camareros en turno, la carta se ve pero no se puede pedir | Evita pedidos que nadie atiende |
+| Pausa de pedidos | Cualquiera del personal, por 10, 20, 30 o 60 minutos (*); se reanudan solos | Da un respiro a la cocina sin que nadie tenga que acordarse |
 
 ## 3. Flujos por rol
 
@@ -48,7 +49,7 @@ El objetivo es validar la idea en locales con terraza: primero en uno y, cuando 
 1. Inicia sesión y activa su turno.
 2. Recibe un aviso, lo acepta y desaparece para los demás.
 3. Según el aviso: confirma o rechaza la mesa, lleva los artículos listos, o cobra.
-4. Para cobrar, ve un resumen agrupado por producto, lo pasa al TPV, lleva la cuenta y cierra la mesa.
+4. Para cobrar, ve un resumen agrupado por producto (lo calcula la app con el detalle de la mesa), lo pasa al TPV, lleva la cuenta y cierra la mesa.
 
 ### Cocina y barra
 1. Cada tablet muestra solo los artículos de su puesto, por orden de llegada, con mesa, opciones y notas.
@@ -157,7 +158,7 @@ erDiagram
 
 | Tabla | Contenido |
 |---|---|
-| `merchants` | Comercio |
+| `merchants` | Comercio, y hasta cuándo tiene pausados los pedidos |
 | `accounts` | Nombre visible de cada cuenta |
 | `staff_invitations` | Enlaces para unirse al personal |
 | `staff_members` | Personal: rol, si está activo y si está en turno |
@@ -294,7 +295,6 @@ Las de acceso, turno, avisos, mesas, cocina y barra están detalladas en [api-pe
 |---|---|
 | `PUT /v1/staff/device` | Registrar el teléfono para recibir avisos |
 | `POST /v1/staff/sessions/{id}/move` | Cambiar un grupo de mesa |
-| `GET /v1/staff/sessions/{id}/summary` | Resumen para el TPV |
 | `PUT /v1/staff/products/{id}/availability` | Marcar como agotado |
 | `GET /v1/staff/live` | WebSocket con los cambios del local |
 

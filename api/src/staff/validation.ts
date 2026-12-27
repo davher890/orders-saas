@@ -3,6 +3,8 @@ import { z } from 'zod'
 import { id, parse, parseBody, parseId } from '../validation'
 
 const shiftRequest = z.strictObject({ on_shift: z.boolean() })
+// Zero starts the orders again.
+const pauseRequest = z.strictObject({ minutes: z.int().min(0).max(120) })
 const closeRequest = z.strictObject({ cancel_item_ids: z.array(id).default([]) })
 const itemsRequest = z.strictObject({
   item_ids: z
@@ -15,6 +17,7 @@ const itemsRequest = z.strictObject({
 const cancelRequest = z.strictObject({ item_id: id, remaining: z.int().min(0).max(1000) })
 
 export const parseShift = async (c: Context) => (await parseBody(c, shiftRequest)).on_shift
+export const parsePause = async (c: Context) => (await parseBody(c, pauseRequest)).minutes
 export const parseItemIds = async (c: Context) => (await parseBody(c, itemsRequest)).item_ids
 export const parseCancel = (c: Context) => parseBody(c, cancelRequest)
 export const parseStation = (c: Context) =>

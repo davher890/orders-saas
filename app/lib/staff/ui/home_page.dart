@@ -11,6 +11,7 @@ import '../models.dart';
 import '../staff_controller.dart';
 import 'account_dialog.dart';
 import 'parts.dart';
+import 'pause_orders.dart';
 import 'side_menu.dart';
 import 'station_view.dart';
 import 'table_page.dart';
@@ -89,6 +90,8 @@ class HomePage extends StatelessWidget {
                       ),
                       if (view != null && !_Header.showsConnection(context))
                         _ConnectionBar(controller: controller),
+                      if (controller.ordersPausedUntil case final until?)
+                        PausedBar(controller: controller, until: until),
                       Expanded(
                         child: FocusTraversalGroup(child: _content(view)),
                       ),
@@ -221,6 +224,8 @@ class _Header extends StatelessWidget {
                   child: _ConnectionBar(controller: controller, inline: true),
                 ),
               ),
+            if (controller.view != null)
+              PauseOrdersButton(controller: controller),
             IconButton(
               onPressed: () => showDialog<void>(
                 context: context,

@@ -163,7 +163,7 @@ class _HomePageState extends State<HomePage> {
     children: [
       MenuTab(controller: _controller, onOpenCart: () => _open(_cartTab)),
       CartTab(controller: _controller, onOpenMenu: () => _open(_menuTab)),
-      TableTab(controller: _controller),
+      TableTab(controller: _controller, onOpenCart: () => _open(_cartTab)),
     ],
   );
 

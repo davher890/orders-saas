@@ -34,6 +34,14 @@ Entrar, renovar la clave, salir, crear cuenta y elegir local están en [api-pane
 
 Terminar el turno deja libres los avisos aceptados y no terminados. Repetir la petición no tiene efecto.
 
+## `PUT /v1/staff/orders-pause`
+`{ "minutes": 20 }`, de 0 a 120. Todos los roles. Responde `200` con `{ "orders_paused_until": string | null }`.
+
+- Los clientes ven la carta, pero no pueden pedir hasta esa hora: `423 not_accepting_orders`. Lo ya pedido sigue igual.
+- Se cuenta desde ahora: repetirlo cambia la hora de fin. Con `0` se reanudan los pedidos.
+- Al llegar la hora se reanudan solos.
+- La hora también va en `orders_paused_until` de `GET /v1/staff/tasks` y de `GET /v1/staff/stations/{station}/items`: `null` si no hay pausa.
+
 ## Avisos
 Solo `waiter` y `manager`. Verlos no exige estar en turno; aceptarlos, sí.
 
@@ -42,6 +50,7 @@ Solo `waiter` y `manager`. Verlos no exige estar en turno; aceptarlos, sí.
 ```json
 {
   "server_time": "2026-12-23T20:31:00Z",
+  "orders_paused_until": null,
   "tasks": [{
     "id": "uuid", "kind": "deliver", "station": "bar", "status": "open",
     "session_id": "uuid", "table_label": "Terraza 1",
@@ -145,6 +154,7 @@ Solo mesas `pending`. Cierra la sesión y cancela sus artículos. `200` con `{ "
 ```json
 {
   "server_time": "…",
+  "orders_paused_until": null,
   "items": [{
     "id": "uuid", "order_id": "uuid", "session_id": "uuid", "table_label": "Terraza 1",
     "arrived_at": "…", "status": "pending", "name": "Café", "quantity": 2,

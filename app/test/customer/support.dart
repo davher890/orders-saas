@@ -143,10 +143,12 @@ Map<String, Object?> menuJson({
   bool withCheese = true,
   bool shortSections = false,
   Set<String> drinks = const {},
+  String? pausedUntil,
 }) => _withDrinks(drinks, {
   'merchant': {'name': 'Bar La Gaviota Inventada'},
   'table': {'label': 'Terraza 1'},
-  'accepting_orders': accepting,
+  'accepting_orders': accepting && pausedUntil == null,
+  'orders_paused_until': pausedUntil,
   'sections': [
     {
       'id': 's1',
@@ -250,10 +252,13 @@ Map<String, Object?> viewJson({
   String status = 'pending',
   String itemName = 'Agua mineral',
   String? payment,
+  List<Map<String, Object?>>? items,
 }) {
   Map<String, Object?> item(String id, String status, {bool mine = false}) => {
     'id': id,
     'order_id': 'order-1',
+    'product_id': 'water',
+    'category': 'food',
     'name': _name(itemName),
     'quantity': 2,
     'unit_price_cents': 200,
@@ -274,15 +279,46 @@ Map<String, Object?> viewJson({
       'merchant_name': 'Bar La Gaviota Inventada',
       'table_label': 'Terraza 1',
     },
-    'items': [
-      item('i1', 'pending', mine: true),
-      if (status != 'pending') ...[
-        item('i2', 'preparing'),
-        item('i3', 'ready'),
-        item('i4', 'served'),
-        item('i5', 'cancelled'),
-      ],
-    ],
+    'items':
+        items ??
+        [
+          item('i1', 'pending', mine: true),
+          if (status != 'pending') ...[
+            item('i2', 'preparing'),
+            item('i3', 'ready'),
+            item('i4', 'served'),
+            item('i5', 'cancelled'),
+          ],
+        ],
     'total_cents': status == 'pending' ? 400 : 1600,
   };
 }
+
+/// Something ordered from this phone, unless it is not [mine].
+Map<String, Object?> viewItemJson(
+  String id, {
+  required String product,
+  String order = 'order-1',
+  String category = 'drink',
+  int quantity = 1,
+  Map<String, String> options = const {},
+  String status = 'served',
+  String? notes,
+  bool mine = true,
+}) => {
+  'id': id,
+  'order_id': order,
+  'product_id': product,
+  'category': category,
+  'name': _name('$product-$id'),
+  'quantity': quantity,
+  'unit_price_cents': 100,
+  'status': status,
+  'options': [
+    for (final MapEntry(:key, :value) in options.entries)
+      {'group_name': key, 'name': value, 'price_delta_cents': 0},
+  ],
+  'notes': notes,
+  'mine': mine,
+  'created_at': '2026-12-23T20:30:00Z',
+};

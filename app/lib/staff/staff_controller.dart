@@ -455,6 +455,52 @@ class StaffController extends ChangeNotifier {
     settled: () => staff.onShift == onShift,
   );
 
+  // --------------------------------------------------------------------- Pause
+
+  /// Until when the customers cannot order from their phones. Null if they can,
+  /// as far as the most recent data says.
+  DateTime? get ordersPausedUntil {
+    Feed<PausableSnapshot>? latest;
+    for (final feed in <Feed<PausableSnapshot>>[
+      tasks,
+      for (final queue in queues.values) queue.feed,
+    ]) {
+      final loadedAt = feed.loadedAt;
+      if (loadedAt == null) continue;
+      if (latest == null || loadedAt.isAfter(latest.loadedAt!)) latest = feed;
+    }
+    final until = latest?.data?.ordersPausedUntil;
+    // It ends by itself, also without a connection.
+    return until == null || latest!.ageOf(until) > Duration.zero ? null : until;
+  }
+
+  bool get changingPause => actions.isBusy('pause');
+
+  /// Zero [minutes] starts the orders again.
+  Future<bool> pauseOrders(int minutes) {
+    final pausing = minutes > 0;
+    final wasPaused = ordersPausedUntil != null;
+    return actions.run(
+      'pause',
+      () async {
+        final until = await _api.pauseOrders(minutes);
+        tasks.update((list) => list.pausedUntil(until));
+        for (final queue in queues.values) {
+          queue.feed.update((items) => items.pausedUntil(until));
+        }
+        if (!pausing) {
+          _say('Pedidos reanudados', 'Los clientes ya pueden volver a pedir.');
+        }
+      },
+      failure: pausing ? 'pausar los pedidos' : 'reanudar los pedidos',
+      onRefused: (_) => null,
+      // Changing how long it lasts does not show in whether it is paused.
+      settled: pausing == wasPaused
+          ? null
+          : () => (ordersPausedUntil != null) == pausing,
+    );
+  }
+
   /// Sends what could still be undone, so that leaving does not lose it. Returns
   /// whether everything has arrived. If not, the notices say what has not.
   Future<bool> sendWaiting() async {

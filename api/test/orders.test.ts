@@ -53,10 +53,12 @@ describe('creating an order', () => {
     expect(res.body.view.items[0]).toEqual({
       id: expect.any(String),
       order_id: order.id,
+      product_id: productId(10),
       name: { es: 'Bocadillo de tortilla', en: 'Spanish omelette sandwich' },
       quantity: 2,
       unit_price_cents: 730,
       status: 'pending',
+      category: 'food',
       options: [
         { group_name: 'Extras', name: 'Pimiento frito', price_delta_cents: 80 },
         { group_name: 'Extras', name: 'Queso', price_delta_cents: 100 },

@@ -61,11 +61,13 @@ export async function readSessionView(db: Db, tokenHash: string) {
     order.items.map((item) => ({
       id: item.id,
       order_id: order.id,
+      product_id: item.productId,
       // Orders store only the Spanish name; the English one is the product's current name.
       name: { es: item.name, en: item.product.nameEn },
       quantity: item.quantity,
       unit_price_cents: item.unitPriceCents,
       status: item.status,
+      category: item.category,
       options: item.options.map((option) => ({
         group_name: option.groupName,
         name: option.name,

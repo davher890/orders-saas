@@ -28,6 +28,14 @@ Para dueños, encargados y encargadas. Tus clientes piden desde su móvil con el
 
 > **Si no hay nadie en turno, los clientes ven la carta pero no pueden pedir.** Cuenta el turno de un camarero o de un encargado; las tablets de cocina y barra no tienen turno.
 
+### Si no dais abasto
+Pulsa **Pausar pedidos**, arriba en la pantalla (en el móvil es el icono de pausa), y elige 10, 20, 30 o 60 minutos. Puede hacerlo cualquiera, también desde cocina y barra.
+
+- Los clientes siguen viendo la carta, con la hora a la que podrán volver a pedir. Lo que ya han pedido sigue igual.
+- Todo el personal ve **Pedidos en pausa hasta las…**. Para acabar antes, pulsa **Reanudar**.
+- Al llegar la hora, los pedidos se reanudan solos.
+
+### Al cerrar
 Al terminar, cerrad las mesas y después el turno. El turno no se termina solo.
 
 ## 2. Cómo pide el cliente
@@ -39,6 +47,7 @@ Al terminar, cerrad las mesas y después el turno. El turno no se termina solo.
 
 - Si son varios, cada uno puede pedir desde su móvil. Todo va a la misma mesa.
 - Pueden pedir más veces mientras la mesa siga abierta.
+- Para otra ronda, en cuanto confirmáis la mesa aparece **Repetir bebidas** en **Mesa**: vuelve a poner en **Cuenta** las últimas bebidas pedidas desde ese móvil. Pueden cambiarlas antes de enviarlas, y se cobran al precio de ese momento.
 - Si falla la cobertura, el pedido queda guardado en su móvil y se envía solo mientras tenga la página abierta. No se duplica.
 - **El cliente no puede cancelar desde el móvil lo que ya ha enviado.** Tiene que decírselo a un camarero, que puede quitarlo.
 
@@ -98,7 +107,8 @@ La aplicación **no cobra ni hace tickets**. Se cobra como siempre, y el ticket 
 
 1. El cliente pulsa **Pedir la cuenta** y elige **Con tarjeta** o **En efectivo**.
 2. A los camareros les llega el aviso **Cobrar**, con el total y la forma de pago. Quien lo acepte ya sabe si llevar el datáfono.
-3. Pulsa **Ver la mesa y cobrar** para ver el detalle y, cuando hayas cobrado, **Cobrada: cerrar mesa**.
+3. Pulsa **Ver la mesa y cobrar** y después **Resumen para el TPV**: junta lo repetido, con unidades, precio y total, para pasarlo al TPV de una vez. Lo cancelado no sale, y avisa si queda algo sin servir.
+4. Cuando hayas cobrado, pulsa **Cobrada: cerrar mesa**.
 
 - Si el cliente pide algo más después, la petición de la cuenta se anula y tendrá que volver a pedirla.
 - Si pide la cuenta de palabra, entra en **Mesas**, abre la suya y pulsa **Cerrar mesa** después de cobrar.

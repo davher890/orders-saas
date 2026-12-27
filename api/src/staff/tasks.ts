@@ -10,7 +10,7 @@ type Status = 'open' | 'claimed' | 'done' | 'cancelled'
 
 export async function readTaskList(db: Db, staff: Staff) {
   const { serverTime, tasks } = await readLiveTasks(db, staff)
-  return { server_time: serverTime, tasks }
+  return { server_time: serverTime, orders_paused_until: staff.ordersPausedUntil, tasks }
 }
 
 /** The tasks nobody has finished, oldest first, or only the one with `taskId`. */

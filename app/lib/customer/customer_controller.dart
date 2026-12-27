@@ -94,6 +94,9 @@ class CustomerController extends ChangeNotifier {
   static const automaticRetryLimit = Duration(minutes: 15);
   static const _menuMaxAge = Duration(minutes: 1);
 
+  /// Before looking again whether a pause has ended, whatever this clock says.
+  static const _minPauseCheck = Duration(seconds: 30);
+
   final String qrToken;
   final CustomerApi _api;
   final SavedStateRepository _repository;
@@ -229,6 +232,13 @@ class CustomerController extends ChangeNotifier {
       _menuOutdated = false;
       _menuFailures = 0;
       _menuLoadedAt = _now();
+      if (menu.ordersPausedUntil case final until? when !_disposed) {
+        final left = until.difference(_now());
+        _menuTimer = Timer(
+          left > _minPauseCheck ? left : _minPauseCheck,
+          () => unawaited(loadMenu(fresh: true)),
+        );
+      }
     } on ApiUnavailable {
       if (request != _menuRequest) return;
       _menuProblem = MenuProblem.offline;
@@ -348,6 +358,58 @@ class CustomerController extends ChangeNotifier {
     return added;
   }
 
+  List<String> _notRepeated = const [];
+  bool _repeating = false;
+
+  /// What [repeatRound] could not add, by name.
+  List<String> get notRepeated => _notRepeated;
+
+  /// What can be ordered again. Empty if nothing can be ordered now, and until
+  /// the table is confirmed: whoever is waiting for that has nothing to repeat.
+  List<SessionItem> get lastRound {
+    final view = this.view;
+    if (view == null || view.isPending || !acceptingOrders || cartLocked) {
+      return const [];
+    }
+    return view.lastRound;
+  }
+
+  /// Adds [lastRound] to the cart, at the prices of now. It is not sent, so that
+  /// they can change it. Returns whether anything was added.
+  Future<bool> repeatRound() async {
+    if (_repeating) return false;
+    _repeating = true;
+    final missing = <String>{};
+    var added = false;
+    for (final item in lastRound) {
+      final product = _menu?.product(item.productId);
+      final options = product?.optionIdsOf(item.optionNames);
+      if (product != null &&
+          options != null &&
+          product.isAvailable &&
+          product.accepts(options) &&
+          await addToCart(
+            product,
+            options,
+            quantity: item.quantity,
+            notes: item.notes ?? '',
+          )) {
+        added = true;
+      } else {
+        missing.add(item.name);
+      }
+    }
+    _notRepeated = [...missing];
+    _repeating = false;
+    notifyListeners();
+    return added;
+  }
+
+  void dismissNotRepeated() {
+    _notRepeated = const [];
+    notifyListeners();
+  }
+
   Future<void> changeQuantity(String lineId, int difference) => _editCart(
     (lines) => [
       for (final line in lines)
@@ -409,6 +471,7 @@ class CustomerController extends ChangeNotifier {
         entry.line.copyWith(unitPriceCents: entry.unitPriceCents),
     ];
     _phase = SendPhase.sending;
+    _notRepeated = const [];
     _reportedChanges = const {};
     _failures = 0;
     notifyListeners();

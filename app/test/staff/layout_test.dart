@@ -133,6 +133,17 @@ void main() {
           () => apiError(409, 'unserved_items', unservedJson(ids)),
         );
       }
+      await tapOn(tester, button('Resumen para el TPV'));
+      await tester.pumpAndSettle();
+      await check(tester);
+      await tapOn(tester, button('Volver'));
+      await tester.pumpAndSettle();
+      await tapOn(tester, find.byIcon(Icons.pause_circle_outline).first);
+      await tester.pumpAndSettle();
+      await check(tester);
+      await tapOn(tester, button('30 minutos'));
+      await tester.pumpAndSettle();
+      await check(tester);
       await tapOn(tester, button('Cerrar mesa'));
       await check(tester);
       await tapOn(tester, button('Cancelarlo y cerrar'));

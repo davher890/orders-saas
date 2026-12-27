@@ -16,6 +16,8 @@ export type Staff = {
   name: string
   merchantName: string
   onShiftSince: string | null
+  /** Until when the customers cannot order from their phones, or null if they can. */
+  ordersPausedUntil: string | null
   /** The database clock when the request started. */
   now: string
 }
@@ -138,12 +140,15 @@ async function findStaff(db: Db, caller: Caller, merchantId: string): Promise<St
     display_name: string
     on_shift_since: string | null
     merchant_name: string
+    orders_paused_until: string | null
     now: string
   }>(
     db,
     sql`
       select sm.id, sm.merchant_id, sm.role, sm.display_name, sm.on_shift_since,
-        m.name as merchant_name, now() as now
+        m.name as merchant_name, now() as now,
+        case when m.orders_paused_until > now() then m.orders_paused_until end
+          as orders_paused_until
       from orders.staff_members sm join orders.merchants m on m.id = sm.merchant_id
       where sm.is_active and ${
         'userId' in caller
@@ -163,6 +168,7 @@ async function findStaff(db: Db, caller: Caller, merchantId: string): Promise<St
     name: found.display_name,
     merchantName: found.merchant_name,
     onShiftSince: isoDate(found.on_shift_since),
+    ordersPausedUntil: isoDate(found.orders_paused_until),
     now: isoDate(found.now),
   }
 }

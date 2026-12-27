@@ -52,6 +52,10 @@ class CartTab extends StatelessWidget {
                 children: [
                   Heading.page('Tu cuenta'),
                   const SizedBox(height: 14),
+                  if (controller.notRepeated.isNotEmpty) ...[
+                    NotRepeatedNotice(controller: controller),
+                    const SizedBox(height: 14),
+                  ],
                   Sheet(
                     children: [
                       for (final entry in entries)
@@ -111,14 +115,18 @@ class CartTab extends StatelessWidget {
       if (controller.refusal == Refusal.notAccepting) {
         return const SizedBox.shrink();
       }
-      return const Padding(
-        padding: EdgeInsets.fromLTRB(12, 8, 12, 8),
+      final until = controller.menu?.ordersPausedUntil;
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
         child: ContentWidth(
           child: Notice(
             tone: Tone.waiting,
             icon: Icons.record_voice_over_outlined,
             title: 'Ahora no se puede pedir desde el móvil',
-            body: 'Pide a un camarero. Tu cuenta se queda guardada.',
+            body: until == null
+                ? 'Pide a un camarero. Tu cuenta se queda guardada.'
+                : 'El local ha pausado los pedidos hasta las '
+                      '${formatTime(until)}. Tu cuenta se queda guardada.',
           ),
         ),
       );
@@ -132,6 +140,24 @@ class CartTab extends StatelessWidget {
       onPressed: controller.canSend ? controller.sendOrder : null,
     );
   }
+}
+
+/// After repeating a round, what is no longer in the menu as it was.
+class NotRepeatedNotice extends StatelessWidget {
+  const NotRepeatedNotice({super.key, required this.controller});
+
+  final CustomerController controller;
+
+  @override
+  Widget build(BuildContext context) => Notice(
+    tone: Tone.waiting,
+    icon: Icons.info_outline,
+    title: 'No se ha podido repetir todo',
+    body:
+        'Ahora no se puede pedir igual: ${controller.notRepeated.join(', ')}. '
+        'Mira en la carta qué hay.',
+    onClose: controller.dismissNotRepeated,
+  );
 }
 
 class _CartRow extends StatelessWidget {
