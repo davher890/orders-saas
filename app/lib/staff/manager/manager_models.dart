@@ -61,6 +61,7 @@ class MenuOption {
   const MenuOption({
     required this.id,
     required this.name,
+    this.nameEn,
     required this.priceDeltaCents,
     required this.allergens,
     this.isAvailable = true,
@@ -69,12 +70,16 @@ class MenuOption {
   MenuOption.fromJson(Json json)
     : id = json['id'] as String,
       name = json['name'] as String,
+      nameEn = json['name_en'] as String?,
       priceDeltaCents = json['price_delta_cents'] as int,
       allergens = (json['allergens'] as List).cast<String>().toSet(),
       isAvailable = json['is_available'] as bool;
 
   final String id;
   final String name;
+
+  /// Null if it has not been translated.
+  final String? nameEn;
   final int priceDeltaCents;
 
   /// What it adds to those of its product.
@@ -86,6 +91,7 @@ class OptionGroup {
   const OptionGroup({
     required this.id,
     required this.name,
+    this.nameEn,
     required this.minChoices,
     required this.maxChoices,
     required this.options,
@@ -94,12 +100,14 @@ class OptionGroup {
   OptionGroup.fromJson(Json json)
     : id = json['id'] as String,
       name = json['name'] as String,
+      nameEn = json['name_en'] as String?,
       minChoices = json['min_choices'] as int,
       maxChoices = json['max_choices'] as int,
       options = _list(json['options'], MenuOption.fromJson);
 
   final String id;
   final String name;
+  final String? nameEn;
   final int minChoices;
   final int maxChoices;
   final List<MenuOption> options;
@@ -114,7 +122,10 @@ class MenuProduct {
     required this.id,
     required this.version,
     required this.name,
+    this.nameEn,
     required this.description,
+    this.descriptionEn,
+    this.photoId,
     required this.category,
     required this.station,
     required this.priceCents,
@@ -128,7 +139,10 @@ class MenuProduct {
     : id = json['id'] as String,
       version = json['version'] as int,
       name = json['name'] as String,
+      nameEn = json['name_en'] as String?,
       description = json['description'] as String?,
+      descriptionEn = json['description_en'] as String?,
+      photoId = json['photo_id'] as String?,
       category = ProductCategory.values.byName(json['category'] as String),
       station = Station.values.byName(json['station'] as String),
       priceCents = json['price_cents'] as int,
@@ -142,7 +156,10 @@ class MenuProduct {
   /// Raised every time somebody saves it.
   final int version;
   final String name;
+  final String? nameEn;
   final String? description;
+  final String? descriptionEn;
+  final String? photoId;
   final ProductCategory category;
   final Station station;
   final int priceCents;
@@ -154,17 +171,29 @@ class MenuProduct {
   /// False when it is no longer on the menu.
   final bool isActive;
   final List<OptionGroup> optionGroups;
+
+  /// Whether some text of it would be shown in Spanish to who reads English.
+  bool get lacksEnglish =>
+      nameEn == null ||
+      (description != null && descriptionEn == null) ||
+      optionGroups.any(
+        (group) =>
+            group.nameEn == null ||
+            group.options.any((option) => option.nameEn == null),
+      );
 }
 
 class MenuSection {
   MenuSection.fromJson(Json json)
     : id = json['id'] as String,
       name = json['name'] as String,
+      nameEn = json['name_en'] as String?,
       isActive = json['is_active'] as bool,
       products = _list(json['products'], MenuProduct.fromJson);
 
   final String id;
   final String name;
+  final String? nameEn;
   final bool isActive;
   final List<MenuProduct> products;
 
@@ -201,6 +230,17 @@ class ManagedMenu {
     }
     return null;
   }
+
+  /// What customers see without its English texts: sections, whose product is null,
+  /// and products.
+  List<(MenuSection, MenuProduct?)> get withoutEnglish => [
+    for (final section in active)
+      if (section.active.isNotEmpty) ...[
+        if (section.nameEn == null) (section, null),
+        for (final product in section.active)
+          if (product.lacksEnglish) (section, product),
+      ],
+  ];
 
   /// What customers can see.
   int get visibleProducts =>

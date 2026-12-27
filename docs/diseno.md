@@ -240,8 +240,9 @@ La parte del cliente y la del personal se descargan por separado, según la dire
 **Mala cobertura del cliente**
 - Flutter Web descarga su motor gráfico antes de mostrar nada. La base, aún sin pantallas, ocupa unos 2,7 MB comprimidos en Chrome y 3,5 MB en otros navegadores. A 1 Mbit/s son más de 20 segundos la primera vez.
 - Medido el 23 de diciembre de 2026 con la carta terminada y conexión simulada, primera visita: unos 15,5 s a 1,6 Mbit/s y 60 s a 400 kbit/s. En visitas posteriores, cerca de 1 s a 1,6 Mbit/s.
-- Para reducir el impacto: mensaje de carga inmediato, archivos guardados en el móvil para las siguientes visitas, y carta sin fotos.
+- Para reducir el impacto: mensaje de carga inmediato, archivos guardados en el móvil para las siguientes visitas, y fotos pequeñas que se piden solo al acercarse a ellas, después de la carta.
 - La fase 1 mide la carga en una terraza real. Si el percentil 75 supera 5 segundos (*), se propondrá rehacer solo la web del cliente en HTML ligero. La API no cambiaría.
+- Fotos de la carta (acordadas el 27 de diciembre de 2026): una por producto, reducida en el navegador del encargado a 720 px y 150 KB como máximo. Se guardan en `product_photos`, en nuestra base de datos, y Cloudflare las conserva en su red para no leerlas cada vez.
 - La carta se guarda en la red de Cloudflare durante 30 segundos (*). La API vuelve a comprobar precio y disponibilidad al pedir.
 - La cuenta (lo elegido, aún sin enviar) y los envíos pendientes se guardan en el móvil. El botón distingue entre «Enviando», «Recibido» y «Sin conexión, reintentando».
 
@@ -369,7 +370,7 @@ La última decide si la idea queda validada. El tiempo del TPV se cronometra en 
 **Orden acordado el 23 de diciembre de 2026.** El panel del local se adelanta a las notificaciones:
 1. Pedido del cliente (hecho).
 2. Trabajo del personal, con consulta cada 5 segundos (hecho).
-3. Panel del local (fase 4, salvo el inglés en la web del cliente).
+3. Panel del local (fase 4) (hecho).
 4. Conexión en vivo y notificaciones, que completan la fase 1.
 5. Fases 2, 3, 5 y 6.
 

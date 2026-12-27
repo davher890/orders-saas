@@ -6,6 +6,7 @@ import '../format.dart';
 import '../session_view.dart';
 import 'cart_tab.dart';
 import 'widgets.dart';
+import '../../shared/language.dart';
 
 /// The shared order of the table, whoever ordered it.
 class TableTab extends StatelessWidget {
@@ -41,29 +42,39 @@ class TableTab extends StatelessWidget {
 
   List<Widget> _notJoined(TextTheme text) => [
     if (controller.tableClosed) ...[
-      const Notice(
+      Notice(
         tone: Tone.info,
         icon: Icons.lock_outline,
-        title: 'La mesa está cerrada',
-        body:
-            'El local la ha cerrado y su pedido ya no está activo. Si sigues '
-            'aquí y quieres algo más, haz un pedido nuevo desde la carta o '
-            'avisa a un camarero.',
+        title: tr('La mesa está cerrada', 'The table is closed'),
+        body: tr(
+          'El local la ha cerrado y su pedido ya no está activo. Si sigues '
+              'aquí y quieres algo más, haz un pedido nuevo desde la carta o '
+              'avisa a un camarero.',
+          'The staff has closed it and its order is no longer active. If you are still here and want something else, order again from the menu or tell a waiter.',
+        ),
       ),
       const SizedBox(height: 20),
     ],
     Text(
       controller.tableClosed
-          ? 'Si alguien de tu mesa ya ha vuelto a pedir, puedes ver ese pedido.'
-          : 'Desde este móvil todavía no has pedido. Si alguien de tu mesa ya '
-                'lo ha hecho, puedes ver aquí el pedido de todos.',
+          ? tr(
+              'Si alguien de tu mesa ya ha vuelto a pedir, puedes ver ese pedido.',
+              'If someone at your table has already ordered again, you can see that order.',
+            )
+          : tr(
+              'Desde este móvil todavía no has pedido. Si alguien de tu mesa ya '
+                  'lo ha hecho, puedes ver aquí el pedido de todos.',
+              'You have not ordered from this phone yet. If someone at your table has, you can see everyone’s order here.',
+            ),
       style: text.bodyLarge,
     ),
     const SizedBox(height: 14),
     FilledButton(
       onPressed: controller.joining ? null : controller.joinTable,
       child: Text(
-        controller.joining ? 'Buscando…' : 'Ver el pedido de la mesa',
+        controller.joining
+            ? tr('Buscando…', 'Looking…')
+            : tr('Ver el pedido de la mesa', 'See the order of the table'),
       ),
     ),
     if (_joinNotice case final notice?) ...[const SizedBox(height: 14), notice],
@@ -71,29 +82,44 @@ class TableTab extends StatelessWidget {
 
   Widget? get _joinNotice => switch (controller.tableNotice) {
     null => null,
-    TableNotice.noActiveSession => const Notice(
+    TableNotice.noActiveSession => Notice(
       tone: Tone.info,
       icon: Icons.info_outline,
-      title: 'Esta mesa todavía no ha pedido',
-      body: 'Elige algo de la carta para hacer el primer pedido.',
+      title: tr(
+        'Esta mesa todavía no ha pedido',
+        'This table has not ordered yet',
+      ),
+      body: tr(
+        'Elige algo de la carta para hacer el primer pedido.',
+        'Choose something from the menu to make the first order.',
+      ),
     ),
-    TableNotice.offline => const Notice(
+    TableNotice.offline => Notice(
       tone: Tone.waiting,
       icon: Icons.wifi_off,
-      title: 'Sin conexión',
-      body: 'No hemos podido consultar la mesa. Inténtalo otra vez.',
+      title: tr('Sin conexión', 'No connection'),
+      body: tr(
+        'No hemos podido consultar la mesa. Inténtalo otra vez.',
+        'We could not check the table. Please try again.',
+      ),
     ),
-    TableNotice.tableNotFound => const Notice(
+    TableNotice.tableNotFound => Notice(
       tone: Tone.danger,
       icon: Icons.qr_code_scanner,
-      title: 'Este QR ya no es válido',
-      body: 'Escanea de nuevo el código de tu mesa o avisa a un camarero.',
+      title: tr('Este QR ya no es válido', 'This QR code is no longer valid'),
+      body: tr(
+        'Escanea de nuevo el código de tu mesa o avisa a un camarero.',
+        'Scan the code on your table again or tell a waiter.',
+      ),
     ),
-    TableNotice.unknown => const Notice(
+    TableNotice.unknown => Notice(
       tone: Tone.danger,
       icon: Icons.error_outline,
-      title: 'No hemos podido ver la mesa',
-      body: 'Inténtalo otra vez o pregunta a un camarero.',
+      title: tr('No hemos podido ver la mesa', 'We could not see the table'),
+      body: tr(
+        'Inténtalo otra vez o pregunta a un camarero.',
+        'Try again or ask a waiter.',
+      ),
     ),
   };
 
@@ -113,12 +139,12 @@ class TableTab extends StatelessWidget {
         OutlinedButton.icon(
           onPressed: _repeat,
           icon: const Icon(Icons.replay),
-          label: const Text('Repetir bebidas'),
+          label: Text(tr('Repetir bebidas', 'Repeat drinks')),
         ),
         const SizedBox(height: 6),
         Text(
           '${[for (final item in round) '${item.quantity} × ${item.name}'].join(', ')}. '
-          'Podrás cambiarlo antes de enviarlo.',
+          '${tr('Podrás cambiarlo antes de enviarlo.', 'You can change it before sending it.')}',
           style: text.bodyMedium,
           textAlign: TextAlign.center,
         ),
@@ -143,35 +169,55 @@ class TableTab extends StatelessWidget {
       Notice(
         tone: Tone.waiting,
         icon: Icons.wifi_off,
-        title: 'Sin conexión',
+        title: tr('Sin conexión', 'No connection'),
         body: view == null
-            ? 'Todavía no hemos podido cargar el pedido de la mesa.'
-            : 'Esto es lo último que sabemos. Puede haber cambiado.',
+            ? tr(
+                'Todavía no hemos podido cargar el pedido de la mesa.',
+                'We have not been able to load the order of the table yet.',
+              )
+            : tr(
+                'Esto es lo último que sabemos. Puede haber cambiado.',
+                'This is the latest we know. It may have changed.',
+              ),
       ),
       const SizedBox(height: 14),
     ],
     if (view == null)
-      Text('Cargando el pedido de la mesa…', style: text.bodyLarge)
+      Text(
+        tr('Cargando el pedido de la mesa…', 'Loading the order of the table…'),
+        style: text.bodyLarge,
+      )
     else ...[
       if (view.isPending) ...[
-        const Notice(
+        Notice(
           tone: Tone.waiting,
           icon: Icons.hourglass_top,
-          title: 'Un camarero vendrá a confirmar el pedido',
-          body:
-              'Es el primero de la mesa y todavía no se está preparando. Si '
-              'tarda en venir, avísale: no hace falta repetir el pedido.',
+          title: tr(
+            'Un camarero vendrá a confirmar el pedido',
+            'A waiter will come to confirm the order',
+          ),
+          body: tr(
+            'Es el primero de la mesa y todavía no se está preparando. Si '
+                'tarda en venir, avísale: no hace falta repetir el pedido.',
+            'It is the first of the table and is not being prepared yet. If nobody comes, tell a waiter: no need to repeat the order.',
+          ),
         ),
         const SizedBox(height: 14),
       ],
       Sheet(
         children: [
           for (final item in view.items)
-            _ItemRow(item: item, sessionPending: view.isPending),
+            _ItemRow(
+              item: item,
+              options: item.optionsWith(
+                controller.menu?.product(item.productId),
+              ),
+              sessionPending: view.isPending,
+            ),
           Padding(
             padding: const EdgeInsets.all(14),
             child: NameAndPrice(
-              name: 'Total de la mesa',
+              name: tr('Total de la mesa', 'Table total'),
               price: formatEuros(view.totalCents),
               style: text.titleLarge,
             ),
@@ -185,12 +231,21 @@ class TableTab extends StatelessWidget {
         Notice(
           tone: Tone.success,
           icon: Icons.receipt_long_outlined,
-          title: 'Cuenta pedida',
+          title: tr('Cuenta pedida', 'Bill requested'),
           body: [
-            'Un camarero vendrá a cobrar.',
+            tr(
+              'Un camarero vendrá a cobrar.',
+              'A waiter will come to take payment.',
+            ),
             if (view.paymentMethod case final method?)
-              'Forma de pago: ${method.label.toLowerCase()}.',
-            'Si pides algo más, tendrás que volver a pedir la cuenta.',
+              tr(
+                'Forma de pago: ${method.label.toLowerCase()}.',
+                'Payment method: ${method.label.toLowerCase()}.',
+              ),
+            tr(
+              'Si pides algo más, tendrás que volver a pedir la cuenta.',
+              'If you order anything else, you will have to ask for the bill again.',
+            ),
           ].join(' '),
           actions: [
             OutlinedButton(
@@ -198,7 +253,9 @@ class TableTab extends StatelessWidget {
                   ? null
                   : () => _askBill(context, view),
               child: Text(
-                controller.askingBill ? 'Enviando…' : 'Cambiar forma de pago',
+                controller.askingBill
+                    ? tr('Enviando…', 'Sending…')
+                    : tr('Cambiar forma de pago', 'Change payment method'),
               ),
             ),
           ],
@@ -206,11 +263,14 @@ class TableTab extends StatelessWidget {
       ],
       if (controller.billFailed) ...[
         const SizedBox(height: 14),
-        const Notice(
+        Notice(
           tone: Tone.waiting,
           icon: Icons.wifi_off,
-          title: 'No sabemos si ha llegado',
-          body: 'Vuelve a intentarlo o avisa a un camarero. No se repetirá.',
+          title: tr('No sabemos si ha llegado', 'We do not know if it arrived'),
+          body: tr(
+            'Vuelve a intentarlo o avisa a un camarero. No se repetirá.',
+            'Try again or tell a waiter. It will not be repeated.',
+          ),
         ),
       ],
       if (view.canRequestBill) ...[
@@ -221,7 +281,9 @@ class TableTab extends StatelessWidget {
               : () => _askBill(context, view),
           icon: const Icon(Icons.receipt_long_outlined),
           label: Text(
-            controller.askingBill ? 'Pidiendo la cuenta…' : 'Pedir la cuenta',
+            controller.askingBill
+                ? tr('Pidiendo la cuenta…', 'Asking for the bill…')
+                : tr('Pedir la cuenta', 'Ask for the bill'),
           ),
         ),
       ],
@@ -234,11 +296,14 @@ class TableTab extends StatelessWidget {
       children: [
         OutlinedButton(
           onPressed: controller.refreshing ? null : controller.refreshTable,
-          child: const Text('Actualizar'),
+          child: Text(tr('Actualizar', 'Refresh')),
         ),
         if (controller.viewLoadedAt case final loadedAt? when view != null)
           Text(
-            'Actualizado a las ${formatTime(loadedAt)}',
+            tr(
+              'Actualizado a las ${formatTime(loadedAt)}',
+              'Updated at ${formatTime(loadedAt)}',
+            ),
             style: text.bodyMedium,
           ),
       ],
@@ -260,17 +325,25 @@ class _PaymentDialog extends StatelessWidget {
     );
     return AlertDialog(
       scrollable: true,
-      title: const Text('¿Cómo quieres pagar?'),
+      title: Text(tr('¿Cómo quieres pagar?', 'How would you like to pay?')),
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Total de la mesa: ${formatEuros(view.totalCents)}. Pagas al '
-            'camarero, no desde el móvil.',
+            tr(
+              'Total de la mesa: ${formatEuros(view.totalCents)}. Pagas al '
+                  'camarero, no desde el móvil.',
+              'Table total: ${formatEuros(view.totalCents)}. You pay the waiter, not on your phone.',
+            ),
           ),
           if (unserved) ...[
             const SizedBox(height: 10),
-            const Text('Todavía queda algo por servir.'),
+            Text(
+              tr(
+                'Todavía queda algo por servir.',
+                'Something has not been served yet.',
+              ),
+            ),
           ],
           for (final method in PaymentMethod.values) ...[
             const SizedBox(height: 12),
@@ -288,7 +361,7 @@ class _PaymentDialog extends StatelessWidget {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Volver'),
+          child: Text(tr('Volver', 'Back')),
         ),
       ],
     );
@@ -296,9 +369,14 @@ class _PaymentDialog extends StatelessWidget {
 }
 
 class _ItemRow extends StatelessWidget {
-  const _ItemRow({required this.item, required this.sessionPending});
+  const _ItemRow({
+    required this.item,
+    required this.options,
+    required this.sessionPending,
+  });
 
   final SessionItem item;
+  final List<String> options;
   final bool sessionPending;
 
   @override
@@ -307,27 +385,35 @@ class _ItemRow extends StatelessWidget {
     final cancelled = item.status == ItemStatus.cancelled;
     final (label, icon, color) = switch (item.status) {
       ItemStatus.pending when sessionPending => (
-        'Por confirmar',
+        tr('Por confirmar', 'To be confirmed'),
         Icons.hourglass_top,
         AppColors.waiting,
       ),
       ItemStatus.pending => (
-        'Recibido',
+        tr('Recibido', 'Received'),
         Icons.receipt_long_outlined,
         AppColors.waiting,
       ),
       ItemStatus.preparing => (
-        'Preparándose',
+        tr('Preparándose', 'Being prepared'),
         Icons.soup_kitchen_outlined,
         AppColors.accent,
       ),
       ItemStatus.ready => (
-        'Listo para servir',
+        tr('Listo para servir', 'Ready to serve'),
         Icons.room_service_outlined,
         AppColors.success,
       ),
-      ItemStatus.served => ('Servido', Icons.check, AppColors.inkSoft),
-      ItemStatus.cancelled => ('Cancelado', Icons.close, AppColors.danger),
+      ItemStatus.served => (
+        tr('Servido', 'Served'),
+        Icons.check,
+        AppColors.inkSoft,
+      ),
+      ItemStatus.cancelled => (
+        tr('Cancelado', 'Cancelled'),
+        Icons.close,
+        AppColors.danger,
+      ),
     };
 
     return MergeSemantics(
@@ -341,10 +427,10 @@ class _ItemRow extends StatelessWidget {
               // A cancelled item is not part of the total.
               price: cancelled ? '' : formatEuros(item.totalCents),
             ),
-            if (item.options.isNotEmpty)
-              Text(item.options.join(', '), style: text.bodyMedium),
+            if (options.isNotEmpty)
+              Text(options.join(', '), style: text.bodyMedium),
             if (item.notes case final notes?)
-              Text('Nota: $notes', style: text.bodyMedium),
+              Text(tr('Nota: $notes', 'Note: $notes'), style: text.bodyMedium),
             const SizedBox(height: 6),
             Wrap(
               spacing: 14,
@@ -352,9 +438,12 @@ class _ItemRow extends StatelessWidget {
               children: [
                 Tag(icon: icon, label: label, color: color),
                 if (item.mine)
-                  const Tag(
+                  Tag(
                     icon: Icons.smartphone,
-                    label: 'Pedido desde este móvil',
+                    label: tr(
+                      'Pedido desde este móvil',
+                      'Ordered from this phone',
+                    ),
                     color: AppColors.inkSoft,
                   ),
               ],

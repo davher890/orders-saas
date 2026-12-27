@@ -490,7 +490,9 @@ class _ProductPageState extends State<ProductPage> {
           'Descripción (opcional)',
           draft.description,
           (value) => draft.description = value,
-          help: 'Ingredientes, tamaño o lo que ayude a elegir.',
+          help:
+              'Ingredientes, tamaño o lo que ayude a elegir. La foto y los '
+              'textos en inglés se añaden después, desde la carta.',
           maxLength: maxDescription,
           maxLines: 5,
         ),

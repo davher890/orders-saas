@@ -379,6 +379,86 @@ void main() {
       await tester.pumpAndSettle();
       expect(panel.sections.first['is_active'], isTrue);
     });
+
+    testWidgets('translates one after another what is missing', (tester) async {
+      await open(tester, '/manage/menu');
+      await tapOn(tester, button('Traducir al inglés (3)'));
+      expect(find.text('Bebidas en inglés (1 de 3)'), findsOneWidget);
+      await tester.enterText(find.byKey(const ValueKey('s1')), 'Drinks');
+      await tapOn(tester, button('Guardar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Café en inglés (2 de 3)'), findsOneWidget);
+      await tester.enterText(find.byKey(const ValueKey('p1')), 'Coffee');
+      await tester.enterText(find.byKey(const ValueKey('o2')), ' With milk ');
+      await tapOn(tester, button('Guardar'));
+      await tester.pumpAndSettle();
+      expect(server.bodies('PUT /manager/products/p1/english'), [
+        {
+          'version': 3,
+          'name_en': 'Coffee',
+          'description_en': null,
+          'option_groups': [
+            {'id': 'g1', 'name_en': null},
+          ],
+          'options': [
+            {'id': 'o1', 'name_en': null},
+            {'id': 'o2', 'name_en': 'With milk'},
+          ],
+        },
+      ]);
+      expect(find.text('Agua en inglés (3 de 3)'), findsOneWidget);
+      await tapOn(tester, button('Volver'));
+      await tester.pumpAndSettle();
+      // The coffee still has two without it.
+      expect(button('Traducir al inglés (2)'), findsOneWidget);
+    });
+
+    testWidgets('a translation of something changed meanwhile is explained', (
+      tester,
+    ) async {
+      await open(tester, '/manage/menu/s1');
+      await choose(tester, 'Agua', 'Textos en inglés');
+      server.reply(
+        'PUT /manager/products/p2/english',
+        () => apiError(409, 'product_changed'),
+      );
+      await tester.enterText(find.byKey(const ValueKey('p2')), 'Water');
+      await tapOn(tester, button('Guardar'));
+      expect(find.text('Alguien ha cambiado este producto'), findsOneWidget);
+    });
+
+    testWidgets('adds, changes and removes a photo', (tester) async {
+      const route = 'PUT /manager/products/p2/photo';
+      await open(tester, '/manage/menu/s1');
+      await choose(tester, 'Agua', 'Añadir foto');
+      // Nothing chosen, and something that is not an image.
+      await tapOn(tester, button('Elegir foto'));
+      harness.device.photo = Uint8List(0);
+      await tapOn(tester, button('Elegir foto'));
+      expect(find.textContaining('No se ha podido abrir'), findsOneWidget);
+      harness.device.photo = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+      );
+      await tapOn(tester, button('Elegir foto'));
+      server.reply(route, offline);
+      await tapOn(tester, button('Guardar'));
+      await tapOn(tester, button('Reintentar'));
+      await tester.pumpAndSettle();
+      final sent = server.bodies(route);
+      expect(sent, hasLength(2));
+      expect(sent.first, sent.last);
+      expect(
+        sent.first,
+        containsPair('image', base64Encode(harness.device.photo!)),
+      );
+      expect(panel.product('p2')['photo_id'], isNotNull);
+
+      await choose(tester, 'Agua', 'Cambiar foto');
+      await tapOn(tester, button('Quitar foto'));
+      await tapOn(tester, button('Guardar'));
+      await tester.pumpAndSettle();
+      expect(panel.product('p2')['photo_id'], isNull);
+    });
   });
 
   group('product form', () {

@@ -101,7 +101,15 @@ http.Response accepted() =>
 
 Never offline() => throw http.ClientException('offline');
 
-Map<String, Object?> _name(String es) => {'es': es, 'en': null};
+/// What the merchant has translated.
+const _english = {
+  'Bebidas': 'Drinks',
+  'Café': 'Coffee',
+  'Tipo': 'Type',
+  'Con leche': 'With milk',
+};
+
+Map<String, Object?> _name(String es) => {'es': es, 'en': _english[es]};
 
 Map<String, Object?> _option(
   String id,
@@ -133,6 +141,7 @@ Map<String, Object?> _product(
   'price_cents': cents,
   'allergens': allergens,
   'is_available': available,
+  'photo_id': id == 'coffee' ? 'photo-1' : null,
   'option_groups': groups,
 };
 

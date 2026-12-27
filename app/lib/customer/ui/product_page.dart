@@ -1,11 +1,13 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../shared/photo.dart';
 import '../../shared/theme.dart';
 import '../customer_controller.dart';
 import '../format.dart';
 import '../menu.dart';
 import 'widgets.dart';
+import '../../shared/language.dart';
 
 /// One product with its options. Pops true once it is in the cart.
 class ProductPage extends StatefulWidget {
@@ -83,9 +85,12 @@ class _ProductPageState extends State<ProductPage> {
       Navigator.of(context).pop(true);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'La cuenta está llena. Envía este pedido y haz otro con el resto.',
+            tr(
+              'La cuenta está llena. Envía este pedido y haz otro con el resto.',
+              'Your basket is full. Send this order and make another one with the rest.',
+            ),
           ),
         ),
       );
@@ -108,7 +113,7 @@ class _ProductPageState extends State<ProductPage> {
           controller.acceptingOrders && current != null && product.canBeOrdered;
 
       return Scaffold(
-        appBar: AppBar(title: const Text('Carta')),
+        appBar: AppBar(title: Text(tr('Carta', 'Menu'))),
         body: Column(
           children: [
             Expanded(
@@ -118,6 +123,15 @@ class _ProductPageState extends State<ProductPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (product.photoId case final photo?) ...[
+                        ProductPhoto(
+                          photo,
+                          key: ValueKey(photo),
+                          width: double.infinity,
+                          height: 240,
+                        ),
+                        const SizedBox(height: 16),
+                      ],
                       Heading.page(product.name),
                       const SizedBox(height: 4),
                       Text(
@@ -234,7 +248,7 @@ class _ProductPageState extends State<ProductPage> {
       spacing: 16,
       runSpacing: 8,
       children: [
-        Text('Cantidad', style: text.titleLarge),
+        Text(tr('Cantidad', 'Quantity'), style: text.titleLarge),
         QuantityStepper(
           quantity: _quantity,
           max: CustomerController.maxQuantity,
@@ -250,11 +264,13 @@ class _ProductPageState extends State<ProductPage> {
       maxLines: 4,
       style: text.bodyLarge,
       inputFormatters: const [NoteLengthFormatter()],
-      decoration: const InputDecoration(
-        labelText: 'Nota (opcional)',
-        helperText:
-            'Por ejemplo, sin hielo. Máximo '
-            '${CustomerController.maxNoteLength} caracteres.',
+      decoration: InputDecoration(
+        labelText: tr('Nota (opcional)', 'Note (optional)'),
+        helperText: tr(
+          'Por ejemplo, sin hielo. Máximo '
+              '${CustomerController.maxNoteLength} caracteres.',
+          'For example, no ice. Up to ${CustomerController.maxNoteLength} characters.',
+        ),
         helperMaxLines: 4,
       ),
     ),
@@ -262,13 +278,21 @@ class _ProductPageState extends State<ProductPage> {
 
   Widget _bottom(Product product, bool canOrder, {required bool listed}) {
     if (!widget.controller.acceptingOrders) {
-      return const _BottomText(
-        'Ahora no se puede pedir desde el móvil. Pide a un camarero.',
+      return _BottomText(
+        tr(
+          'Ahora no se puede pedir desde el móvil. Pide a un camarero.',
+          'You cannot order from your phone right now. Please order from a waiter.',
+        ),
       );
     }
     if (!canOrder) {
       return _BottomText(
-        listed ? 'Agotado. No se puede pedir.' : 'Ya no está en la carta.',
+        listed
+            ? tr(
+                'Agotado. No se puede pedir.',
+                'Sold out. It cannot be ordered.',
+              )
+            : tr('Ya no está en la carta.', 'It is no longer on the menu.'),
       );
     }
     final missing = product.invalidGroups(_chosen);
@@ -281,10 +305,13 @@ class _ProductPageState extends State<ProductPage> {
       );
     }
     return BottomAction(
-      label: 'Añadir $_quantity',
+      label: tr('Añadir $_quantity', 'Add $_quantity'),
       amount: formatEuros(product.unitPriceCents(_chosen) * _quantity),
       hint: locked
-          ? 'Podrás añadir más cuando se envíe el pedido anterior.'
+          ? tr(
+              'Podrás añadir más cuando se envíe el pedido anterior.',
+              'You can add more once the previous order has been sent.',
+            )
           : null,
       onPressed: locked ? null : () => _add(product),
     );
@@ -371,14 +398,17 @@ class _OptionRow extends StatelessWidget {
                         ),
                         if (!option.isAvailable)
                           Text(
-                            'Agotado',
+                            tr('Agotado', 'Sold out'),
                             style: text.titleSmall?.copyWith(
                               color: AppColors.danger,
                             ),
                           ),
                         if (option.allergens.isNotEmpty)
                           Text(
-                            'Contiene: ${allergenNames(option.allergens)}',
+                            tr(
+                              'Contiene: ${allergenNames(option.allergens)}',
+                              'Contains: ${allergenNames(option.allergens)}',
+                            ),
                             style: text.bodySmall,
                           ),
                       ],

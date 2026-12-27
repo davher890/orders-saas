@@ -9,6 +9,7 @@ import '../customer_controller.dart';
 import '../saved_state.dart';
 import 'home_page.dart';
 import 'widgets.dart';
+import '../../shared/language.dart';
 
 /// The `{qr_token}` of `/t/{qr_token}`, or null for any other path.
 String? qrTokenFromPath(String path) =>
@@ -67,14 +68,19 @@ class _CustomerAppState extends State<CustomerApp> {
   Route<void> _route(RouteSettings settings) => MaterialPageRoute(
     settings: settings,
     builder: (context) => switch (_controller) {
-      null => const Scaffold(
+      null => Scaffold(
         body: SafeArea(
           child: MessageScreen(
             icon: Icons.qr_code_scanner,
-            title: 'Escanea el QR de tu mesa',
-            body:
-                'Abre la cámara del móvil y apunta al código QR de la mesa '
-                'para ver la carta y pedir.',
+            title: tr(
+              'Escanea el QR de tu mesa',
+              'Scan the QR code on your table',
+            ),
+            body: tr(
+              'Abre la cámara del móvil y apunta al código QR de la mesa '
+                  'para ver la carta y pedir.',
+              'Open the camera of your phone and point it at the QR code on the table to see the menu and order.',
+            ),
           ),
         ),
       ),
@@ -83,12 +89,18 @@ class _CustomerAppState extends State<CustomerApp> {
   );
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'Carta',
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: language,
+    builder: (context, current, _) => _app(current),
+  );
+
+  Widget _app(Language current) => MaterialApp(
+    title: tr('Carta', 'Menu'),
     debugShowCheckedModeBanner: false,
     theme: buildAppTheme(),
-    locale: const Locale('es'),
-    supportedLocales: const [Locale('es')],
+    locale: Locale(current.name),
+    supportedLocales: [for (final each in Language.values) Locale(each.name)],
+    // Flutter adds the English ones by itself.
     localizationsDelegates: spanishDelegates,
     // One route for the whole path. By default `/t/x` opens `/`, `/t` and `/t/x`.
     onGenerateInitialRoutes: (name) => [_route(RouteSettings(name: name))],

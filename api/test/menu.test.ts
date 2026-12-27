@@ -30,6 +30,7 @@ describe('GET /v1/t/:qr_token/menu', () => {
       price_cents: 150,
       allergens: [],
       is_available: true,
+      photo_id: null,
       option_groups: [
         {
           id: '50000000-0000-4000-8000-000000000008',
@@ -95,7 +96,7 @@ describe('GET /v1/t/:qr_token/menu', () => {
       const res = await call('GET', `/v1/t/${code}/menu`)
       expect(res.status).toBe(404)
       expect(res.body).toEqual({ error: 'table_not_found' })
-      expect(res.headers.get('Cache-Control')).toBeNull()
+      expect(res.headers.get('Cache-Control')).toBe('no-store')
     }
   })
 

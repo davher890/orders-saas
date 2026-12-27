@@ -7,7 +7,7 @@ El cliente escanea el QR de su mesa, ve la carta en el navegador, pide y sigue e
 En desarrollo, en la fase 1 del [diseño](docs/diseno.md). Desplegado para pruebas en [Cloudflare](#desplegar-en-cloudflare) desde el 25 de diciembre de 2026.
 
 **Funciona, en local**
-- Carta de la mesa con opciones, alérgenos y agotados.
+- Carta de la mesa con fotos, opciones, alérgenos y agotados, en español o en inglés.
 - Cuenta (lo elegido antes de enviarlo) y envío del pedido. Con mala cobertura se reintenta solo, sin duplicarlo.
 - Pedido común de la mesa, con el estado de cada artículo, desde varios móviles.
 - Pedir la cuenta desde el móvil, con tarjeta o en efectivo. Cobra el camarero.
@@ -18,7 +18,7 @@ En desarrollo, en la fase 1 del [diseño](docs/diseno.md). Desplegado para prueb
 - Panel del local, para el encargado:
   - Crear una cuenta con correo, nombre y contraseña, y crear o elegir bar. Una persona puede tener varios.
   - Mesas, de una en una o varias a la vez, con su QR para imprimir. Se pueden retirar y se puede renovar el QR.
-  - Carta: secciones, productos, opciones, alérgenos, orden y agotados.
+  - Carta: secciones, productos, opciones, alérgenos, orden, agotados, fotos y textos en inglés.
   - Personal: enlaces de invitación, que sirven una vez y caducan a los 7 días, puestos y bajas.
   - Pedidos en curso, e historial con quién confirmó y quién cerró cada mesa.
   - Estadísticas por día: ventas, mesas, media por mesa, esperas, horas y lo más pedido. Quien lleva varios locales los ve juntos.
@@ -26,7 +26,7 @@ En desarrollo, en la fase 1 del [diseño](docs/diseno.md). Desplegado para prueb
 **Todavía no**
 - Notificaciones: la app del personal consulta cada 5 segundos y solo avisa si está abierta.
 - Recuperar la contraseña y verificar el correo.
-- Límites de uso en los pedidos, que el cliente cancele desde su móvil e inglés en la web.
+- Límites de uso en los pedidos y que el cliente cancele desde su móvil.
 
 **Sin comprobar:**
 - La app en un móvil real, y la versión de iOS, que no se ha compilado. En Android solo se ha compilado.

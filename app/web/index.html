@@ -56,25 +56,42 @@
       <strong id="loading-title">Cargando…</strong>
       <p id="loading-text">La primera vez puede tardar unos segundos.</p>
     </div>
-    <button type="button" onclick="location.reload()">Reintentar</button>
+    <button id="retry" type="button" onclick="location.reload()">Reintentar</button>
     <noscript><p>Esta página necesita JavaScript.</p></noscript>
   </div>
   <script>
     (function () {
       var loading = document.getElementById('loading');
+      // Only the customer web has English. The same choice as in lib/customer/start.dart.
+      var english = false;
+      if (location.pathname.indexOf('/t/') === 0) {
+        var chosen = null;
+        try {
+          chosen = JSON.parse(localStorage.getItem('customer.v1.language'));
+        } catch (_) {}
+        english = chosen ? chosen === 'en' : !/^(es|ca|eu|gl)\b/i.test(navigator.language || 'es');
+      }
+      function tr(es, en) { return english ? en : es; }
+      if (english) {
+        document.documentElement.lang = 'en';
+        show('Loading…', 'The first time it may take a few seconds.', false);
+        document.getElementById('retry').textContent = 'Try again';
+      }
       function show(title, text, failed) {
         document.getElementById('loading-title').textContent = title;
         document.getElementById('loading-text').textContent = text;
         loading.classList.toggle('failed', failed);
       }
       var slow = setTimeout(function () {
-        show('Sigue cargando…', 'La conexión es lenta. No cierres la página.', false);
+        show(tr('Sigue cargando…', 'Still loading…'),
+          tr('La conexión es lenta. No cierres la página.', 'The connection is slow. Do not close the page.'), false);
       }, 10000);
       // Without this, a file that does not arrive leaves the page stuck.
       function fail() {
         if (!loading) return;
         clearTimeout(slow);
-        show('No se ha podido cargar', 'Comprueba la conexión y vuelve a intentarlo.', true);
+        show(tr('No se ha podido cargar', 'It could not be loaded'),
+          tr('Comprueba la conexión y vuelve a intentarlo.', 'Check the connection and try again.'), true);
       }
       // A script that does not load, or that fails while running.
       window.addEventListener('error', function (event) {

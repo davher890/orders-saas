@@ -102,6 +102,25 @@ const ROUTES: Route[] = [
   forManager('POST', '/products/:id/retire', { missing: 'product_not_found' }),
   forManager('POST', '/products/:id/restore', { missing: 'product_not_found' }),
   forManager('PUT', '/products/:id/availability', { body: available, missing: 'product_not_found' }),
+  forManager('PUT', '/sections/:id/english', {
+    body: () => ({ name_en: 'Drinks' }),
+    missing: 'section_not_found',
+  }),
+  forManager('PUT', '/products/:id/english', {
+    body: () => ({
+      version: 1,
+      name_en: 'Coffee',
+      description_en: null,
+      option_groups: [],
+      options: [],
+    }),
+    missing: 'product_not_found',
+  }),
+  forManager('PUT', '/products/:id/photo', {
+    body: () => ({ id: randomUUID(), image: '/9j/' }),
+    missing: 'product_not_found',
+  }),
+  forManager('DELETE', '/products/:id/photo', { missing: 'product_not_found' }),
   forManager('PUT', '/options/:id/availability', { body: available, missing: 'option_not_found' }),
   forManager('GET', '/staff'),
   forManager('POST', '/staff', {
@@ -140,6 +159,7 @@ const CUSTOMER_ROUTES = [
   'GET /t/:qr_token/menu',
   'POST /t/:qr_token/orders',
   'POST /t/:qr_token/join',
+  'GET /photos/:id',
   'GET /session',
   'POST /session/bill',
 ]

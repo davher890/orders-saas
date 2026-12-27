@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../shared/photo.dart';
 import '../../shared/theme.dart';
 import '../customer_controller.dart';
 import '../format.dart';
 import '../menu.dart';
 import 'product_page.dart';
 import 'widgets.dart';
+import '../../shared/language.dart';
 
 class MenuTab extends StatefulWidget {
   const MenuTab({
@@ -159,24 +161,37 @@ class _MenuTabState extends State<MenuTab> {
                 children: [
                   Heading.page(menu.merchantName),
                   const SizedBox(height: 2),
-                  Text(widget.controller.tableLabel, style: text.titleMedium),
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        widget.controller.tableLabel,
+                        style: text.titleMedium,
+                      ),
+                      LanguageButton(onChosen: widget.controller.saveLanguage),
+                    ],
+                  ),
                   const SizedBox(height: 16),
                   if (!menu.acceptingOrders) ...[
                     _NotAccepting(controller: widget.controller),
                     const SizedBox(height: 12),
                   ],
-                  const Notice(
+                  Notice(
                     tone: Tone.info,
                     icon: Icons.info_outline,
-                    title: 'Alergias',
+                    title: tr('Alergias', 'Allergies'),
                     body: allergyAdvice,
                   ),
                   if (sections.isEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 24),
                       child: Text(
-                        'La carta está vacía ahora mismo. Pregunta a un '
-                        'camarero.',
+                        tr(
+                          'La carta está vacía ahora mismo. Pregunta a un '
+                              'camarero.',
+                          'The menu is empty right now. Please ask a waiter.',
+                        ),
                         style: text.bodyLarge,
                       ),
                     ),
@@ -305,8 +320,14 @@ class _MenuTabState extends State<MenuTab> {
     final total = formatEuros(controller.cartTotalCents);
     return BottomAction(
       icon: _justAdded ? Icons.check_circle : Icons.shopping_basket_outlined,
-      label: 'Ver cuenta · $units · $total',
-      semanticsLabel: 'Ver cuenta, ${unitsText(units)}, $total',
+      label: tr(
+        'Ver cuenta · $units · $total',
+        'View basket · $units · $total',
+      ),
+      semanticsLabel: tr(
+        'Ver cuenta, ${unitsText(units)}, $total',
+        'View basket, ${unitsText(units)}, $total',
+      ),
       onPressed: widget.onOpenCart,
     );
   }
@@ -326,9 +347,12 @@ class _MenuTabState extends State<MenuTab> {
     unawaited(
       SemanticsService.sendAnnouncement(
         View.of(context),
-        '${product.name}: añadido a la cuenta. '
-        'Llevas ${unitsText(widget.controller.cartUnits)}, '
-        '${formatEuros(widget.controller.cartTotalCents)}.',
+        tr(
+          '${product.name}: añadido a la cuenta. '
+              'Llevas ${unitsText(widget.controller.cartUnits)}, '
+              '${formatEuros(widget.controller.cartTotalCents)}.',
+          '${product.name}: added to your basket. You have ${unitsText(widget.controller.cartUnits)}, ${formatEuros(widget.controller.cartTotalCents)}.',
+        ),
         TextDirection.ltr,
       ),
     );
@@ -344,19 +368,31 @@ class _NotAccepting extends StatelessWidget {
   Widget build(BuildContext context) => Notice(
     tone: Tone.waiting,
     icon: Icons.record_voice_over_outlined,
-    title: 'Ahora no se puede pedir desde el móvil',
+    title: tr(
+      'Ahora no se puede pedir desde el móvil',
+      'You cannot order from your phone right now',
+    ),
     body: switch (controller.menu?.ordersPausedUntil) {
-      null => 'Puedes ver la carta y pedir directamente a un camarero.',
-      final until =>
+      null => tr(
+        'Puedes ver la carta y pedir directamente a un camarero.',
+        'You can see the menu and order from a waiter.',
+      ),
+      final until => tr(
         'El local ha pausado los pedidos hasta las ${formatTime(until)}. '
             'Mientras, puedes ver la carta.',
+        'Orders are paused until ${formatTime(until)}. Meanwhile, you can see the menu.',
+      ),
     },
     actions: [
       OutlinedButton(
         onPressed: controller.loadingMenu
             ? null
             : () => controller.loadMenu(fresh: true),
-        child: Text(controller.loadingMenu ? 'Comprobando…' : 'Comprobar'),
+        child: Text(
+          controller.loadingMenu
+              ? tr('Comprobando…', 'Checking…')
+              : tr('Comprobar', 'Check again'),
+        ),
       ),
     ],
   );
@@ -408,7 +444,7 @@ class _ProductRow extends StatelessWidget {
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 2),
                             child: Text(
-                              'Agotado',
+                              tr('Agotado', 'Sold out'),
                               style: text.titleSmall?.copyWith(
                                 color: AppColors.danger,
                               ),
@@ -424,14 +460,26 @@ class _ProductRow extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  ExcludeSemantics(
-                    child: Icon(
-                      acceptingOrders && !soldOut
-                          ? Icons.add_circle_outline
-                          : Icons.chevron_right,
-                      size: 28,
-                      color: soldOut ? AppColors.inkSoft : AppColors.ink,
-                    ),
+                  Column(
+                    spacing: 8,
+                    children: [
+                      if (product.photoId case final photo?)
+                        ProductPhoto(
+                          photo,
+                          key: ValueKey(photo),
+                          width: 88,
+                          height: 88,
+                        ),
+                      ExcludeSemantics(
+                        child: Icon(
+                          acceptingOrders && !soldOut
+                              ? Icons.add_circle_outline
+                              : Icons.chevron_right,
+                          size: 28,
+                          color: soldOut ? AppColors.inkSoft : AppColors.ink,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

@@ -32,7 +32,11 @@ class ManagerView extends StatelessWidget {
         merchantName: controller.staff.merchantName,
         device: controller.device,
       ),
-      ManagerPage.menu => MenuPage(key: ValueKey(place), manager: manager),
+      ManagerPage.menu => MenuPage(
+        key: ValueKey(place),
+        manager: manager,
+        device: controller.device,
+      ),
       // Its state is what is being typed.
       ManagerPage.product => ProductPage(
         key: ValueKey(place),

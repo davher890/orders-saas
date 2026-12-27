@@ -1,9 +1,9 @@
 import { Hono } from 'hono'
 import { withDb } from '../db/client'
 import { ApiError } from '../errors'
-import { limitBody } from '../validation'
+import { limitBody, parseId } from '../validation'
 import { requestBill } from './bill'
-import { readMenu } from './menu'
+import { readMenu, readPhoto } from './menu'
 import { createOrder, joinSession } from './orders'
 import { readSessionView } from './session-view'
 import { parseBillRequest, parseOrderRequest, parseQrToken, parseTokenHash } from './validation'
@@ -15,6 +15,17 @@ customerRoutes.get('/t/:qr_token/menu', async (c) => {
   const qrToken = parseQrToken(c)
   const menu = await withDb(c, (db) => readMenu(db, qrToken))
   return c.json(menu, 200, { 'Cache-Control': 'public, max-age=30' })
+})
+
+customerRoutes.get('/photos/:id', async (c) => {
+  const id = parseId(c)
+  const image = await withDb(c, (db) => readPhoto(db, id))
+  return c.body(new Uint8Array(image), 200, {
+    'Content-Type': 'image/jpeg',
+    'X-Content-Type-Options': 'nosniff',
+    // Another photo has another id.
+    'Cache-Control': 'public, max-age=31536000, immutable',
+  })
 })
 
 customerRoutes.post('/t/:qr_token/orders', limitBody, async (c) => {

@@ -2,12 +2,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/theme.dart';
 import '../../shared/widgets.dart';
+import '../../shared/language.dart';
 
 export '../../shared/widgets.dart';
 
-const allergyAdvice =
-    'Si tienes alguna alergia o intolerancia, consulta al personal antes de '
-    'pedir.';
+String get allergyAdvice => tr(
+  'Si tienes alguna alergia o intolerancia, consulta al personal antes de '
+      'pedir.',
+  'If you have any allergy or intolerance, ask the staff before ordering.',
+);
 
 /// The main action of a screen, always within reach of the thumb.
 class BottomAction extends StatelessWidget {
@@ -92,4 +95,24 @@ class BottomAction extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Offers the other language, written in it for whoever does not read this one.
+class LanguageButton extends StatelessWidget {
+  const LanguageButton({super.key, required this.onChosen});
+
+  final ValueChanged<Language> onChosen;
+
+  @override
+  Widget build(BuildContext context) {
+    final other = language.value == Language.es ? Language.en : Language.es;
+    return TextButton.icon(
+      onPressed: () {
+        language.value = other;
+        onChosen(other);
+      },
+      icon: const Icon(Icons.language),
+      label: Text(other.label),
+    );
+  }
 }

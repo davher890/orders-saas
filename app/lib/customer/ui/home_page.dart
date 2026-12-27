@@ -9,6 +9,7 @@ import 'menu_tab.dart';
 import 'order_status.dart';
 import 'table_tab.dart';
 import 'widgets.dart';
+import '../../shared/language.dart';
 
 /// Menu, cart and table, with the state of the last order always in sight.
 class HomePage extends StatefulWidget {
@@ -88,13 +89,14 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _controller,
+    // The language changes every text, and this page stays when it does.
+    listenable: Listenable.merge([_controller, language]),
     builder: (context, _) {
       final menu = _controller.menu;
       final cartBar = _tab == _menuTab && MenuTab.showsCartBar(_controller);
       return Title(
         title: menu == null
-            ? 'Carta'
+            ? tr('Carta', 'Menu')
             : '${menu.merchantName} · ${_controller.tableLabel}',
         color: AppColors.ink,
         // The back button of the phone returns to the menu before leaving.
@@ -129,31 +131,40 @@ class _HomePageState extends State<HomePage> {
   );
 
   Widget _withoutMenu() => switch (_controller.menuProblem) {
-    MenuProblem.tableNotFound => const MessageScreen(
+    MenuProblem.tableNotFound => MessageScreen(
       icon: Icons.qr_code_scanner,
-      title: 'Este QR ya no es válido',
-      body:
-          'Escanea de nuevo el código de tu mesa. Si vuelve a pasar, avisa a '
-          'un camarero.',
+      title: tr('Este QR ya no es válido', 'This QR code is no longer valid'),
+      body: tr(
+        'Escanea de nuevo el código de tu mesa. Si vuelve a pasar, avisa a '
+            'un camarero.',
+        'Scan the code on your table again. If it still fails, tell a waiter.',
+      ),
     ),
     MenuProblem.offline => MessageScreen(
       icon: Icons.wifi_off,
-      title: 'No podemos cargar la carta',
-      body:
-          'Parece que no hay buena conexión. Lo seguimos intentando; si tarda, '
-          'pide la carta a un camarero.',
+      title: tr('No podemos cargar la carta', 'We cannot load the menu'),
+      body: tr(
+        'Parece que no hay buena conexión. Lo seguimos intentando; si tarda, '
+            'pide la carta a un camarero.',
+        'The connection seems poor. We are still trying; if it takes long, ask a waiter for the menu.',
+      ),
       action: FilledButton(
         onPressed: _controller.loadingMenu ? null : _controller.loadMenu,
         child: Text(
-          _controller.loadingMenu ? 'Reintentando…' : 'Reintentar ahora',
+          _controller.loadingMenu
+              ? tr('Reintentando…', 'Trying again…')
+              : tr('Reintentar ahora', 'Try again now'),
         ),
       ),
     ),
-    null => const MessageScreen(
+    null => MessageScreen(
       icon: Icons.restaurant_menu,
       busy: true,
-      title: 'Cargando la carta…',
-      body: 'Con poca cobertura puede tardar unos segundos.',
+      title: tr('Cargando la carta…', 'Loading the menu…'),
+      body: tr(
+        'Con poca cobertura puede tardar unos segundos.',
+        'With a weak signal it may take a few seconds.',
+      ),
     ),
   };
 
@@ -186,24 +197,24 @@ class _HomePageState extends State<HomePage> {
       selectedIndex: _tab,
       onDestinationSelected: _open,
       destinations: [
-        const FocusRing(
+        FocusRing(
           child: NavigationDestination(
             icon: Icon(Icons.restaurant_menu),
-            label: 'Carta',
+            label: tr('Carta', 'Menu'),
           ),
         ),
         FocusRing(
           child: NavigationDestination(
             icon: cartIcon(Icons.shopping_basket_outlined),
             selectedIcon: cartIcon(Icons.shopping_basket, selected: true),
-            label: 'Cuenta',
+            label: tr('Cuenta', 'Basket'),
           ),
         ),
-        const FocusRing(
+        FocusRing(
           child: NavigationDestination(
             icon: Icon(Icons.table_bar_outlined),
             selectedIcon: Icon(Icons.table_bar),
-            label: 'Mesa',
+            label: tr('Mesa', 'Table'),
           ),
         ),
       ],

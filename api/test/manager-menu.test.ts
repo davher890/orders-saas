@@ -91,8 +91,8 @@ describe('sections', () => {
       expect(answer(res)).toEqual([200, { id: bar.drinks }])
     }
     expect(await bar.sections()).toEqual([
-      { id: bar.drinks, name: 'Bebidas frías', is_active: true, products: [] },
-      { id: bar.food, name: 'Comida', is_active: true, products: [] },
+      { id: bar.drinks, name: 'Bebidas frías', name_en: null, is_active: true, products: [] },
+      { id: bar.food, name: 'Comida', name_en: null, is_active: true, products: [] },
     ])
     for (const body of [{}, { name: ' ' }, { name: 'a'.repeat(81) }, { name: 'A', position: 1 }]) {
       expect(answer(await bar.manage('PUT', `/sections/${randomUUID()}`, body))).toEqual(INVALID)
@@ -184,11 +184,15 @@ describe('products', () => {
     const { section_id: _, ...fields } = body
     const available = (each: ReturnType<typeof group>) => ({
       ...each,
-      options: each.options.map((o) => ({ ...o, is_available: true })),
+      name_en: null,
+      options: each.options.map((o) => ({ ...o, name_en: null, is_available: true })),
     })
     expect(await bar.product(id)).toEqual({
       ...fields,
       id,
+      name_en: null,
+      description_en: null,
+      photo_id: null,
       version: 1,
       name: 'Café',
       description: 'De Colombia',
@@ -210,11 +214,14 @@ describe('products', () => {
     expect((await bar.order(id, 170, [milk.id])).status).toBe(201)
   })
 
-  it('keep what the panel does not show when they are edited', async () => {
+  it('keep what is sold out when they are edited, and the English of what is the same', async () => {
     const bar = await openBar()
     const [solo, cut, late] = [option('Solo'), option('Cortado'), option('Bombón')]
     const kind = group('Tipo', 1, 1, solo, cut)
-    const id = await bar.add({ option_groups: [kind, group('Vaso', 0, 1, option('Grande'))] })
+    const id = await bar.add({
+      description: 'Caliente',
+      option_groups: [kind, group('Vaso', 0, 1, option('Grande'))],
+    })
     await query(`update orders.products set name_en = 'Coffee', description_en = 'Hot' where id = $1`, [id])
     await query(`update orders.option_groups set name_en = 'Type' where id = $1`, [kind.id])
     await query(`update orders.options set name_en = 'Espresso' where id = $1`, [solo.id])
@@ -225,29 +232,29 @@ describe('products', () => {
       id,
       bar.input({
         version: 1,
-        name: 'Té',
+        description: 'Caliente',
         price_cents: 200,
         // In another order, with one gone, another new and without the second group.
-        option_groups: [{ ...kind, name: 'Clase', options: [late, { ...solo, name: 'Corto' }] }],
+        option_groups: [{ ...kind, options: [late, { ...solo, name: 'Corto' }] }],
       }),
     )
     expect(answer(res)).toEqual([200, { id, version: 2 }])
     expect(await bar.product(id)).toMatchObject({ is_available: false, price_cents: 200 })
     const [shown] = (await bar.publicMenu())[0].products
     expect(shown).toMatchObject({
-      name: { es: 'Té', en: 'Coffee' },
-      description: { es: null, en: 'Hot' },
+      name: { es: 'Café', en: 'Coffee' },
+      description: { es: 'Caliente', en: 'Hot' },
       is_available: false,
     })
     expect(shown.option_groups).toEqual([
       {
         id: kind.id,
-        name: { es: 'Clase', en: 'Type' },
+        name: { es: 'Tipo', en: 'Type' },
         min_choices: 1,
         max_choices: 1,
         options: [
           { ...late, name: { es: 'Bombón', en: null }, is_available: true },
-          { ...solo, name: { es: 'Corto', en: 'Espresso' }, is_available: false },
+          { ...solo, name: { es: 'Corto', en: null }, is_available: false },
         ],
       },
     ])

@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { addStaffRoute, type StaffRoute } from '../auth/access'
 import { parseId } from '../validation'
+import { translateProduct, translateSection } from './english'
 import { createInvitation, readInvitations, revokeInvitation } from './invitations'
 import {
   readManagedMenu,
@@ -17,6 +18,7 @@ import {
 } from './menu'
 import { renameMerchant } from './merchant'
 import { readActiveOrders, readOrderHistory } from './orders'
+import { deletePhoto, savePhoto } from './photos'
 import { addStaff, changeStaff, readStaffList } from './staff'
 import { createAccess } from './staff-access'
 import { readStats } from './stats'
@@ -34,11 +36,14 @@ import {
   parseLabels,
   parseMerchantName,
   parseNewStaff,
+  parsePhoto,
   parseProduct,
+  parseProductEnglish,
   parseProductOrder,
   parseRenewal,
   parseRole,
   parseSection,
+  parseSectionEnglish,
   parseSectionOrder,
   parseStaffChange,
   parseStatsDay,
@@ -132,6 +137,24 @@ add('POST', '/products/:id/restore', {
 add('PUT', '/products/:id/availability', {
   input: parseAvailability,
   run: ({ db, staff, input }) => setProductAvailability(db, staff, input),
+})
+add('PUT', '/sections/:id/english', {
+  input: parseSectionEnglish,
+  run: ({ db, staff, input }) => translateSection(db, staff, input),
+})
+add('PUT', '/products/:id/english', {
+  largeBody: true,
+  input: parseProductEnglish,
+  run: ({ db, staff, input }) => translateProduct(db, staff, input),
+})
+add('PUT', '/products/:id/photo', {
+  largeBody: true,
+  input: parsePhoto,
+  run: ({ db, staff, input }) => savePhoto(db, staff, input),
+})
+add('DELETE', '/products/:id/photo', {
+  input: parseId,
+  run: ({ db, staff, input: id }) => deletePhoto(db, staff, id),
 })
 add('PUT', '/options/:id/availability', {
   input: parseAvailability,

@@ -1,3 +1,5 @@
+import '../shared/language.dart';
+
 /// The menu of a table, as returned by `GET /v1/t/{qr_token}/menu`.
 class Menu {
   Menu({
@@ -39,7 +41,7 @@ class Menu {
           if (section.products.any((product) => product.kind == kind))
             MenuSection(
               id: section.id,
-              name: section.name,
+              names: section.names,
               products: [
                 for (final product in section.products)
                   if (product.kind == kind) product,
@@ -59,25 +61,29 @@ class Menu {
 }
 
 enum ProductKind {
-  food('Comida'),
-  drink('Bebida'),
-  other('Otros');
+  food,
+  drink,
+  other;
 
-  const ProductKind(this.label);
-  final String label;
+  String get label => switch (this) {
+    food => tr('Comida', 'Food'),
+    drink => tr('Bebida', 'Drinks'),
+    other => tr('Otros', 'Other'),
+  };
 }
 
 class MenuSection {
-  MenuSection({required this.id, required this.name, required this.products});
+  MenuSection({required this.id, required this.names, required this.products});
 
   factory MenuSection.fromJson(Map<String, dynamic> json) => MenuSection(
     id: json['id'] as String,
-    name: json['name']['es'] as String,
+    names: LocalText.fromJson(json['name']),
     products: _list(json['products'], Product.fromJson),
   );
 
   final String id;
-  final String name;
+  final LocalText names;
+  String get name => names.shown;
   final List<Product> products;
 }
 
@@ -85,33 +91,41 @@ class Product {
   Product({
     required this.id,
     required this.kind,
-    required this.name,
-    required this.description,
+    required this.names,
+    required this.descriptions,
     required this.priceCents,
     required this.allergens,
     required this.isAvailable,
     required this.optionGroups,
+    required this.photoId,
   });
 
   factory Product.fromJson(Map<String, dynamic> json) => Product(
     id: json['id'] as String,
     kind: ProductKind.values.byName(json['category'] as String),
-    name: json['name']['es'] as String,
-    description: json['description']['es'] as String?,
+    names: LocalText.fromJson(json['name']),
+    descriptions: switch (json['description']) {
+      {'es': final String es, 'en': final String? en} => LocalText(es, en),
+      _ => null,
+    },
     priceCents: json['price_cents'] as int,
     allergens: (json['allergens'] as List).cast<String>(),
     isAvailable: json['is_available'] as bool,
     optionGroups: _list(json['option_groups'], OptionGroup.fromJson),
+    photoId: json['photo_id'] as String?,
   );
 
   final String id;
   final ProductKind kind;
-  final String name;
-  final String? description;
+  final LocalText names;
+  String get name => names.shown;
+  final LocalText? descriptions;
+  String? get description => descriptions?.shown;
   final int priceCents;
   final List<String> allergens;
   final bool isAvailable;
   final List<OptionGroup> optionGroups;
+  final String? photoId;
 
   /// Sold out, or a compulsory choice has too few options left.
   bool get canBeOrdered =>
@@ -122,16 +136,21 @@ class Product {
             group.minChoices,
       );
 
-  /// The ids of the options with these names, as an order keeps them. Null if
-  /// some is no longer in the menu.
+  /// The options with these names, as an order keeps them: only in Spanish. Null
+  /// for each one that is no longer in the menu.
+  List<Option?> optionsOf(Iterable<OptionName> names) => [
+    for (final (:group, :name) in names)
+      optionGroups
+          .where((other) => other.names.es == group)
+          .expand((group) => group.options)
+          .where((option) => option.names.es == name)
+          .firstOrNull,
+  ];
+
+  /// The ids of [optionsOf]. Null if some is no longer in the menu.
   Set<String>? optionIdsOf(Iterable<OptionName> names) {
     final ids = <String>{};
-    for (final (:group, :name) in names) {
-      final option = optionGroups
-          .where((other) => other.name == group)
-          .expand((group) => group.options)
-          .where((option) => option.name == name)
-          .firstOrNull;
+    for (final option in optionsOf(names)) {
       if (option == null) return null;
       ids.add(option.id);
     }
@@ -181,7 +200,7 @@ typedef OptionName = ({String group, String name});
 class OptionGroup {
   OptionGroup({
     required this.id,
-    required this.name,
+    required this.names,
     required this.minChoices,
     required this.maxChoices,
     required this.options,
@@ -189,14 +208,15 @@ class OptionGroup {
 
   factory OptionGroup.fromJson(Map<String, dynamic> json) => OptionGroup(
     id: json['id'] as String,
-    name: json['name']['es'] as String,
+    names: LocalText.fromJson(json['name']),
     minChoices: json['min_choices'] as int,
     maxChoices: json['max_choices'] as int,
     options: _list(json['options'], Option.fromJson),
   );
 
   final String id;
-  final String name;
+  final LocalText names;
+  String get name => names.shown;
   final int minChoices;
   final int maxChoices;
   final List<Option> options;
@@ -208,7 +228,7 @@ class OptionGroup {
 class Option {
   Option({
     required this.id,
-    required this.name,
+    required this.names,
     required this.priceDeltaCents,
     required this.allergens,
     required this.isAvailable,
@@ -216,14 +236,15 @@ class Option {
 
   factory Option.fromJson(Map<String, dynamic> json) => Option(
     id: json['id'] as String,
-    name: json['name']['es'] as String,
+    names: LocalText.fromJson(json['name']),
     priceDeltaCents: json['price_delta_cents'] as int,
     allergens: (json['allergens'] as List).cast<String>(),
     isAvailable: json['is_available'] as bool,
   );
 
   final String id;
-  final String name;
+  final LocalText names;
+  String get name => names.shown;
   final int priceDeltaCents;
   final List<String> allergens;
   final bool isAvailable;

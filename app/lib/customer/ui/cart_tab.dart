@@ -4,6 +4,7 @@ import '../../shared/theme.dart';
 import '../customer_controller.dart';
 import '../format.dart';
 import 'widgets.dart';
+import '../../shared/language.dart';
 
 class CartTab extends StatelessWidget {
   const CartTab({
@@ -22,15 +23,21 @@ class CartTab extends StatelessWidget {
     if (entries.isEmpty) {
       return MessageScreen(
         icon: Icons.shopping_basket_outlined,
-        title: 'Tu cuenta está vacía',
+        title: tr('Tu cuenta está vacía', 'Your basket is empty'),
         // Otherwise it would seem that what they have ordered is lost.
         body: controller.view == null
-            ? 'Elige algo de la carta y aparecerá aquí.'
-            : 'Elige algo de la carta y aparecerá aquí. Lo que ya habéis pedido '
-                  'está en «Mesa».',
+            ? tr(
+                'Elige algo de la carta y aparecerá aquí.',
+                'Choose something from the menu and it will appear here.',
+              )
+            : tr(
+                'Elige algo de la carta y aparecerá aquí. Lo que ya habéis pedido '
+                    'está en «Mesa».',
+                'Choose something from the menu and it will appear here. What you have already ordered is in “Table”.',
+              ),
         action: FilledButton(
           onPressed: onOpenMenu,
-          child: const Text('Ver la carta'),
+          child: Text(tr('Ver la carta', 'See the menu')),
         ),
       );
     }
@@ -50,7 +57,7 @@ class CartTab extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Heading.page('Tu cuenta'),
+                  Heading.page(tr('Tu cuenta', 'Your basket')),
                   const SizedBox(height: 14),
                   if (controller.notRepeated.isNotEmpty) ...[
                     NotRepeatedNotice(controller: controller),
@@ -68,7 +75,10 @@ class CartTab extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.all(14),
                         child: NameAndPrice(
-                          name: 'Total de este pedido',
+                          name: tr(
+                            'Total de este pedido',
+                            'Total of this order',
+                          ),
                           price: formatEuros(controller.cartTotalCents),
                           style: text.titleLarge,
                         ),
@@ -99,12 +109,16 @@ class CartTab extends StatelessWidget {
     // The notice of a closed table already says it.
     if (controller.refusal == Refusal.sessionClosed) return null;
     return switch (controller.view) {
-      null =>
+      null => tr(
         'Si es el primer pedido de la mesa, un camarero vendrá a confirmarlo '
             'antes de prepararlo.',
-      final view when view.isPending =>
+        'If this is the first order of the table, a waiter will come to confirm it before it is prepared.',
+      ),
+      final view when view.isPending => tr(
         'Un camarero vendrá a confirmar los pedidos de la mesa antes de '
             'prepararlos.',
+        'A waiter will come to confirm the orders of the table before they are prepared.',
+      ),
       _ => null,
     };
   }
@@ -122,20 +136,32 @@ class CartTab extends StatelessWidget {
           child: Notice(
             tone: Tone.waiting,
             icon: Icons.record_voice_over_outlined,
-            title: 'Ahora no se puede pedir desde el móvil',
+            title: tr(
+              'Ahora no se puede pedir desde el móvil',
+              'You cannot order from your phone right now',
+            ),
             body: until == null
-                ? 'Pide a un camarero. Tu cuenta se queda guardada.'
-                : 'El local ha pausado los pedidos hasta las '
-                      '${formatTime(until)}. Tu cuenta se queda guardada.',
+                ? tr(
+                    'Pide a un camarero. Tu cuenta se queda guardada.',
+                    'Please order from a waiter. Your basket is saved.',
+                  )
+                : tr(
+                    'El local ha pausado los pedidos hasta las '
+                        '${formatTime(until)}. Tu cuenta se queda guardada.',
+                    'Orders are paused until ${formatTime(until)}. Your basket is saved.',
+                  ),
           ),
         ),
       );
     }
     return BottomAction(
-      label: 'Enviar pedido',
+      label: tr('Enviar pedido', 'Send order'),
       amount: formatEuros(controller.cartTotalCents),
       hint: entries.any((entry) => entry.blocksSending)
-          ? 'Quita lo que ya no se puede pedir para enviar el resto.'
+          ? tr(
+              'Quita lo que ya no se puede pedir para enviar el resto.',
+              'Remove what can no longer be ordered to send the rest.',
+            )
           : confirmation,
       onPressed: controller.canSend ? controller.sendOrder : null,
     );
@@ -152,10 +178,13 @@ class NotRepeatedNotice extends StatelessWidget {
   Widget build(BuildContext context) => Notice(
     tone: Tone.waiting,
     icon: Icons.info_outline,
-    title: 'No se ha podido repetir todo',
-    body:
-        'Ahora no se puede pedir igual: ${controller.notRepeated.join(', ')}. '
-        'Mira en la carta qué hay.',
+    title: tr('No se ha podido repetir todo', 'We could not repeat everything'),
+    body: tr(
+      'Ahora no se puede pedir igual: ${controller.notRepeated.join(', ')}. '
+          'Mira en la carta qué hay.',
+      'Not available as before: ${controller.notRepeated.join(', ')}. '
+          'See the menu for what there is.',
+    ),
     onClose: controller.dismissNotRepeated,
   );
 }
@@ -174,16 +203,30 @@ class _CartRow extends StatelessWidget {
 
   String? get _change => switch (entry.change) {
     null => null,
-    LineChange.unavailable => 'Ya no está disponible. Quítalo para continuar.',
-    LineChange.optionsChanged when entry.blocksSending =>
+    LineChange.unavailable => tr(
+      'Ya no está disponible. Quítalo para continuar.',
+      'No longer available. Remove it to continue.',
+    ),
+    LineChange.optionsChanged when entry.blocksSending => tr(
       'Han cambiado sus opciones. Quítalo y añádelo otra vez.',
-    LineChange.optionsChanged => 'Han cambiado sus opciones. Revísalo.',
+      'Its options have changed. Remove it and add it again.',
+    ),
+    LineChange.optionsChanged => tr(
+      'Han cambiado sus opciones. Revísalo.',
+      'Its options have changed. Please check it.',
+    ),
     LineChange.priceChanged
         when entry.unitPriceCents != entry.line.unitPriceCents =>
-      'Ha cambiado el precio: antes '
-          '${formatEuros(entry.line.unitPriceCents)}, ahora '
-          '${formatEuros(entry.unitPriceCents)} por unidad.',
-    LineChange.priceChanged => 'Ha cambiado el precio.',
+      tr(
+        'Ha cambiado el precio: antes '
+            '${formatEuros(entry.line.unitPriceCents)}, ahora '
+            '${formatEuros(entry.unitPriceCents)} por unidad.',
+        'The price has changed: it was ${formatEuros(entry.line.unitPriceCents)} and is now ${formatEuros(entry.unitPriceCents)} each.',
+      ),
+    LineChange.priceChanged => tr(
+      'Ha cambiado el precio.',
+      'The price has changed.',
+    ),
   };
 
   @override
@@ -197,13 +240,13 @@ class _CartRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           NameAndPrice(
-            name: locked ? '${line.quantity} × ${line.name}' : line.name,
+            name: locked ? '${line.quantity} × ${entry.name}' : entry.name,
             price: formatEuros(entry.totalCents),
           ),
-          if (line.optionNames.isNotEmpty)
-            Text(line.optionNames.join(', '), style: text.bodyMedium),
+          if (entry.optionNames.isNotEmpty)
+            Text(entry.optionNames.join(', '), style: text.bodyMedium),
           if (line.notes case final notes?)
-            Text('Nota: $notes', style: text.bodyMedium),
+            Text(tr('Nota: $notes', 'Note: $notes'), style: text.bodyMedium),
           // If a chosen option has left the menu, its allergens are unknown.
           if (product != null &&
               product.chosen(line.optionIds).length == line.optionIds.length)
@@ -242,13 +285,19 @@ class _CartRow extends StatelessWidget {
                 QuantityStepper(
                   quantity: line.quantity,
                   max: CustomerController.maxQuantity,
-                  itemName: line.name,
+                  itemName: entry.name,
                   onChanged: (difference) =>
                       controller.changeQuantity(line.id, difference),
                 ),
                 TextButton(
                   onPressed: () => controller.removeLine(line.id),
-                  child: Text('Quitar', semanticsLabel: 'Quitar ${line.name}'),
+                  child: Text(
+                    tr('Quitar', 'Remove'),
+                    semanticsLabel: tr(
+                      'Quitar ${entry.name}',
+                      'Remove ${entry.name}',
+                    ),
+                  ),
                 ),
               ],
             ),

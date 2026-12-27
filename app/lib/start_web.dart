@@ -14,7 +14,7 @@ Future<void> _start() async {
   try {
     if (isCustomerPath(web.window.location.pathname)) {
       await customer.loadLibrary();
-      customer.startCustomer();
+      await customer.startCustomer();
     } else {
       await staff.loadLibrary();
       staff.startStaff();

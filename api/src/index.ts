@@ -18,6 +18,12 @@ app.use('*', (c, next) =>
   })(c, next),
 )
 
+// Cloudflare keeps what is public: the menu and the photos. Nothing else may be kept by anybody.
+app.use('*', async (c, next) => {
+  await next()
+  if (!c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-store')
+})
+
 app.get('/health', (c) => c.json({ status: 'ok' }))
 app.route('/v1', customerRoutes)
 app.route('/v1', accountRoutes)

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../shared/ids.dart';
 import '../shared/key_value_store.dart';
+import '../shared/language.dart';
 
 export '../shared/ids.dart' show newUuid;
 export '../shared/key_value_store.dart';
@@ -183,6 +184,32 @@ class SavedStateRepository {
   Future<void> save(SavedState state) =>
       _store.write(_key, jsonEncode(state.toJson()));
 }
+
+const _languageKey = 'customer.v1.language';
+
+/// The language chosen on this phone, for every venue. Null if none was, or if the
+/// browser does not let the page save anything.
+Future<Language?> readLanguage(KeyValueStore store) async {
+  try {
+    return Language.values.asNameMap()[await store.read(_languageKey)];
+  } catch (_) {
+    return null;
+  }
+}
+
+Future<void> writeLanguage(KeyValueStore store, Language language) async {
+  try {
+    await store.write(_languageKey, language.name);
+  } catch (_) {
+    // It will have to be chosen again next time.
+  }
+}
+
+/// Who has the phone in another language of Spain gets Spanish, and the rest English.
+Language languageFor(String languageCode) =>
+    const {'es', 'ca', 'eu', 'gl'}.contains(languageCode)
+    ? Language.es
+    : Language.en;
 
 /// 32 random bytes in base64url without padding: 43 characters.
 String newGuestToken() => base64UrlEncode(randomBytes(32)).replaceAll('=', '');

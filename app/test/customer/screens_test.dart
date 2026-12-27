@@ -275,7 +275,7 @@ void main() {
       of: find.text('Terraza 1').first,
       matching: find.byType(SingleChildScrollView),
     );
-    await tester.drag(menu, const Offset(0, -420));
+    await tester.drag(menu, const Offset(0, -560));
     await tester.pumpAndSettle();
     expectCurrent('Bocadillos y hamburguesas');
     await tester.drag(menu, const Offset(0, -2000));

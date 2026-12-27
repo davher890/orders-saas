@@ -1,4 +1,5 @@
 import '../shared/item_status.dart';
+import '../shared/language.dart';
 import '../shared/payment_method.dart';
 import 'menu.dart';
 
@@ -61,7 +62,7 @@ class SessionItem {
     required this.orderId,
     required this.productId,
     required this.isDrink,
-    required this.name,
+    required this.names,
     required this.quantity,
     required this.unitPriceCents,
     required this.status,
@@ -75,7 +76,7 @@ class SessionItem {
     orderId: json['order_id'] as String,
     productId: json['product_id'] as String,
     isDrink: json['category'] == 'drink',
-    name: json['name']['es'] as String,
+    names: LocalText.fromJson(json['name']),
     quantity: json['quantity'] as int,
     unitPriceCents: json['unit_price_cents'] as int,
     status: ItemStatus.values.byName(json['status'] as String),
@@ -91,7 +92,8 @@ class SessionItem {
   final String orderId;
   final String productId;
   final bool isDrink;
-  final String name;
+  final LocalText names;
+  String get name => names.shown;
   final int quantity;
   final int unitPriceCents;
   final ItemStatus status;
@@ -99,7 +101,15 @@ class SessionItem {
   final String? notes;
   final bool mine;
 
-  List<String> get options => [for (final option in optionNames) option.name];
+  /// The names of the chosen options. An order keeps them only in Spanish: in
+  /// English they are those of the [product], if it still has them.
+  List<String> optionsWith(Product? product) {
+    final options = product?.optionsOf(optionNames);
+    return [
+      for (final (index, option) in optionNames.indexed)
+        options?[index]?.name ?? option.name,
+    ];
+  }
 
   int get totalCents => unitPriceCents * quantity;
 }

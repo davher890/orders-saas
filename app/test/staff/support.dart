@@ -61,6 +61,15 @@ class FakeDevice implements Device {
   }
 
   @override
+  bool canPickPhoto = true;
+
+  /// What the next one chosen gives.
+  Uint8List? photo;
+
+  @override
+  Future<Uint8List?> pickPhoto({required VoidCallback onChosen}) async => photo;
+
+  @override
   void warnBeforeClosing(bool on) => warns = on;
 
   @override
