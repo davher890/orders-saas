@@ -130,6 +130,12 @@ Abre la mesa y termina su aviso, lo haya aceptado quien lo haya aceptado. `200` 
 ### `POST /v1/staff/sessions/{id}/reject`
 Solo mesas `pending`. Cierra la sesión y cancela sus artículos. `200` con `{ "status": "closed" }`, también si ya estaba rechazada. `409 not_pending` si ya se confirmó.
 
+### `POST /v1/staff/sessions/{id}/move`
+`{ "table_id": "uuid" }`. Pasa el grupo a una mesa libre, con sus pedidos, avisos y móviles. `200` con `{ "table_label": "Terraza 2" }`, también si ya estaba en ella.
+
+- Vale con la mesa por confirmar, abierta o con la cuenta pedida. No junta dos grupos.
+- Errores: `409 table_in_use` si está ocupada, `404 table_not_found` si no existe o está retirada, `409 session_closed` y `404 session_not_found`.
+
 ### `POST /v1/staff/sessions/{id}/close`
 `{ "cancel_item_ids": ["uuid"] }`, opcional. `200` con `{ "status": "closed" }`, también si ya estaba cerrada.
 

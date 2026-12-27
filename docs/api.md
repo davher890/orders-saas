@@ -99,6 +99,7 @@ Con clave. Cuerpo: `{ "payment_method": "card" | "cash" }`. Avisa al personal de
 - `session.payment_method`: `card` o `cash` desde que piden la cuenta; `null` si no.
 - `items[].status`: `pending`, `preparing`, `ready`, `served` o `cancelled`.
 - Incluye los artículos de todos los móviles de la mesa. `mine` indica si los pidió este.
+- `session.table_label` es la mesa actual del grupo: el personal puede haberlo cambiado de mesa. Sus móviles siguen usando el QR que escanearon, y lo que piden va a su sesión.
 - `product_id`, `category` y las opciones sirven para repetir bebidas. El producto puede haber salido ya de la carta.
 - `name.es` se copia al pedir; `name.en` es el nombre actual del producto. Las opciones elegidas solo están en español.
 - `unit_price_cents` incluye los suplementos. `total_cents` excluye los cancelados.
@@ -113,7 +114,7 @@ Con clave. Cuerpo: `{ "payment_method": "card" | "cash" }`. Avisa al personal de
 | `409 menu_changed` | Ha cambiado la carta. Incluye `changes: [{ "product_id", "reason" }]` y `current_total_cents` (`null` si algo no se puede pedir) |
 | `409 not_confirmed` | Se pide la cuenta de una mesa sin confirmar |
 | `409 request_conflict` | Otro móvil ya usó ese `client_request_id` |
-| `410 session_closed` | La sesión de esta clave está cerrada o es de otra mesa |
+| `410 session_closed` | La sesión de esta clave está cerrada o es de otro local |
 | `423 not_accepting_orders` | No hay camarero ni encargado en turno, o el personal ha pausado los pedidos. Reintentar un pedido ya creado sí responde `200` |
 | `503 try_again` | Bloqueo temporal; se puede reintentar con los mismos datos |
 

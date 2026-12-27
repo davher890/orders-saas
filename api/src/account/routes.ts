@@ -1,5 +1,6 @@
 import { Hono, type Context } from 'hono'
 import { addAccountRoute, noStore, parseAccessToken, readKeyHash } from '../auth/access'
+import { limitEntry, limitSignIn, limitSignUp } from '../auth/rate-limit'
 import { refreshSession, signIn, signOut, signUp, type Session } from '../auth/supabase-auth'
 import { logError, withDb } from '../db/client'
 import { acceptInvitation, lookUpInvitation } from '../manager/invitations'
@@ -24,6 +25,7 @@ export const accountRoutes = new Hono<{ Bindings: Env }>()
 // them because only Supabase can say whether that token still has a session to end.
 accountRoutes.post('/auth/sign-up', noStore, limitBody, async (c) => {
   const { email, name, password } = await parseSignUp(c)
+  await limitSignUp(c)
   const session = await signUp(c.env, email, password)
   // The account exists from here on, so this must not look like a failed sign-up. Without a name,
   // the app asks for it again.
@@ -36,6 +38,7 @@ accountRoutes.post('/auth/sign-up', noStore, limitBody, async (c) => {
 
 accountRoutes.post('/auth/login', noStore, limitBody, async (c) => {
   const { email, password } = await parseLogin(c)
+  await limitSignIn(c, email)
   const session = await signIn(c.env, email, password)
   try {
     return sendSession(c, session, await withDb(c, (db) => readAccount(db, session.userId)))
@@ -61,16 +64,19 @@ accountRoutes.post('/auth/logout', noStore, async (c) => {
 
 accountRoutes.post('/invitations/lookup', noStore, limitBody, async (c) => {
   const tokenHash = await parseInvitationHash(c)
+  await limitEntry(c)
   return c.json(await withDb(c, (db) => lookUpInvitation(db, tokenHash)))
 })
 
 accountRoutes.post('/access/lookup', noStore, limitBody, async (c) => {
   const codeHash = await parseCodeHash(c)
+  await limitEntry(c)
   return c.json(await withDb(c, (db) => lookUpAccess(db, codeHash)))
 })
 
 accountRoutes.post('/access/redeem', noStore, limitBody, async (c) => {
   const input = await parseRedeem(c)
+  await limitEntry(c)
   return c.json({ account: await withDb(c, (db) => redeemAccess(db, input)) })
 })
 

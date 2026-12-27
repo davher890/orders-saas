@@ -708,6 +708,66 @@ describe('cancelling an item', () => {
   })
 })
 
+describe('moving a group', () => {
+  const move = (id: string, table: number) =>
+    as('waiter', 'POST', `/sessions/${id}/move`, { table_id: tableId(table) })
+  const labels = async () =>
+    (await as('waiter', 'GET', '/tables')).body.tables
+      .filter((table: any) => table.session)
+      .map((table: any) => [table.label, table.session.id])
+
+  it('takes its orders, tasks and phones with it, and frees the table', async () => {
+    const { customer, sessionId, itemIds } = await seat([4, 9])
+    await ready(itemIds[0]!)
+    expect(answer(await move(sessionId, 2))).toEqual([200, { table_label: 'Terraza 2' }])
+    // A retry, whose answer had been lost.
+    expect(answer(await move(sessionId, 2))).toEqual([200, { table_label: 'Terraza 2' }])
+
+    expect(await labels()).toEqual([['Terraza 2', sessionId]])
+    expect((await tasks()).map((task) => task.table_label)).toEqual(['Terraza 2'])
+    const kitchen = await as('station', 'GET', '/stations/kitchen/items')
+    expect(kitchen.body.items.map((item: any) => item.table_label)).toEqual(['Terraza 2'])
+    const view = (await call('GET', '/v1/session', customer)).body
+    expect([view.session.table_label, view.items.length]).toEqual(['Terraza 2', 2])
+
+    // Its phone still has the first QR open, where another group sits down.
+    const other = await order(newToken(), [4])
+    expect(other.body.view.session).toMatchObject({ status: 'pending', table_label: 'Terraza 1' })
+    const more = await order(customer, [1])
+    expect(more.status).toBe(201)
+    expect(more.body.view.session.id).toBe(sessionId)
+    expect((await labels()).sort()).toEqual([
+      ['Terraza 1', other.body.view.session.id],
+      ['Terraza 2', sessionId],
+    ])
+  })
+
+  it('works before the table is confirmed', async () => {
+    const { sessionId } = await seat([4], { confirmed: false })
+    expect((await move(sessionId, 2)).status).toBe(200)
+    expect((await tasks()).map((t) => [t.kind, t.table_label])).toEqual([
+      ['confirm_session', 'Terraza 2'],
+    ])
+  })
+
+  it('is refused unless the table is free, in use by the merchant, and the group is there', async () => {
+    const { sessionId, itemIds } = await seat([4])
+    await seat([4], { table: 2 })
+    expect(answer(await move(sessionId, 2))).toEqual([409, { error: 'table_in_use' }])
+    const NOT_FOUND = [404, { error: 'table_not_found' }]
+    expect(answer(await move(sessionId, 4))).toEqual(NOT_FOUND)
+    await query('update orders.dining_tables set is_active = false where id = $1', [tableId(3)])
+    expect(answer(await move(sessionId, 3))).toEqual(NOT_FOUND)
+    await query('update orders.dining_tables set is_active = true where id = $1', [tableId(3)])
+    for (const body of [undefined, {}, { table_id: 'x' }]) {
+      const res = await as('waiter', 'POST', `/sessions/${sessionId}/move`, body)
+      expect(answer(res)).toEqual([400, { error: 'invalid_request' }])
+    }
+    await as('waiter', 'POST', `/sessions/${sessionId}/close`, { cancel_item_ids: itemIds })
+    expect(answer(await move(sessionId, 3))).toEqual([409, { error: 'session_closed' }])
+  })
+})
+
 describe('kitchen and bar', () => {
   const queue = async (station: string, who: Parameters<typeof as>[0] = 'station') =>
     (await as(who, 'GET', `/stations/${station}/items`)).body.items as any[]

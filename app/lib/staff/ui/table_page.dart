@@ -9,6 +9,7 @@ import '../models.dart';
 import '../staff_controller.dart';
 import 'bill_summary.dart';
 import 'cancel_item_dialog.dart';
+import 'move_table_dialog.dart';
 import 'parts.dart';
 
 /// One table: its orders, and confirming, rejecting or closing it.
@@ -116,6 +117,11 @@ class TablePage extends StatelessWidget {
     if (units != null) await controller.cancelItem(table, item, units);
   }
 
+  Future<void> _move(BuildContext context, TableDetail table) async {
+    final to = await askFreeTable(context, controller, table.label);
+    if (to != null) await controller.moveTable(table, to);
+  }
+
   List<Widget> _details(BuildContext context, TableDetail table) {
     final text = Theme.of(context).textTheme;
     return [
@@ -157,6 +163,17 @@ class TablePage extends StatelessWidget {
           ),
         ),
       },
+      if (table.status != TableStatus.closed)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: controller.isTableBusy(table.sessionId)
+                ? null
+                : () => _move(context, table),
+            icon: const Icon(Icons.swap_horiz),
+            label: const Text('Cambiar de mesa'),
+          ),
+        ),
       for (final order in table.orders) ...[
         const SizedBox(height: 20),
         Heading(

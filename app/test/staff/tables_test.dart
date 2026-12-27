@@ -175,6 +175,57 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
   });
 
+  group('moving the group', () {
+    const move = 'POST /sessions/session-1/move';
+
+    testWidgets('goes to a free table, and only those are offered', (
+      tester,
+    ) async {
+      server.tables.add(tableJson('Terraza 11'));
+      await openTable(tester);
+      // Taken since the list was on screen.
+      server.tables[1] = tableJson('Terraza 2', status: 'open');
+      server.reply(move, () {
+        final session = server.detail['session']! as Map<String, Object?>;
+        server.detail = {
+          ...server.detail,
+          'session': {...session, 'table_label': 'Terraza 11'},
+        };
+        return json({'table_label': 'Terraza 11'});
+      });
+      await tapOn(tester, button('Cambiar de mesa'));
+      expect(inDialog(button('Terraza 2')), findsNothing);
+      expect(inDialog(button('Terraza 10')), findsNothing);
+      await tapOn(tester, button('Terraza 11'));
+      expect(server.bodies(move), [
+        {'table_id': 'Terraza 11'},
+      ]);
+      expect(find.text('Terraza 1 pasa a Terraza 11'), findsOneWidget);
+      expect(find.text('Terraza 11'), findsOneWidget);
+    });
+
+    testWidgets('says when somebody has just sat there', (tester) async {
+      await openTable(tester);
+      server.reply(move, () => apiError(409, 'table_in_use'));
+      await tapOn(tester, button('Cambiar de mesa'));
+      await tapOn(tester, button('Terraza 2'));
+      expect(find.text('Terraza 2 ya está ocupada'), findsOneWidget);
+      expect(find.text('Terraza 1'), findsOneWidget);
+    });
+
+    testWidgets('can look for free tables again', (tester) async {
+      await openTable(tester);
+      server.reply('GET /tables', offline);
+      await tapOn(tester, button('Cambiar de mesa'));
+      expect(inDialog(find.text('Sin conexión')), findsOneWidget);
+      server.tables = [tableJson('Terraza 1', status: 'open')];
+      await tapOn(tester, button('Reintentar'));
+      expect(find.text('Ahora no hay ninguna mesa libre.'), findsOneWidget);
+      await tapOn(tester, button('Volver'));
+      expect(server.count(move), 0);
+    });
+  });
+
   testWidgets('says at once what is cancelled, and closes in one step', (
     tester,
   ) async {

@@ -38,7 +38,7 @@ export function createOrder(
       // Before any other check: a retry gets its order even if the session is now closed.
       const orderId = await findReplay(tx, table, known, request.client_request_id)
       if (orderId) return { orderId, created: false }
-      assertUsableAt(table, known)
+      assertOpen(known)
     }
     const activeSessionId = known?.sessionId ?? (await lockActiveSession(tx, table))
 
@@ -71,7 +71,7 @@ export function createOrder(
 export function joinSession(db: Db, qrToken: string, tokenHash: string): Promise<void> {
   return withLockedTable(db, qrToken, async (tx, table) => {
     const known = await lockSessionOfGuest(tx, table, tokenHash)
-    if (known) return assertUsableAt(table, known)
+    if (known) return assertOpen(known)
 
     const sessionId = await lockActiveSession(tx, table)
     if (!sessionId) throw new ApiError(404, 'no_active_session')
@@ -106,7 +106,6 @@ async function lockSessionOfGuest(tx: Db, table: Table, tokenHash: string) {
       guestId: sessionGuests.id,
       sessionId: session.id,
       status: session.status,
-      diningTableId: session.diningTableId,
     })
     .from(sessionGuests)
     .innerJoin(
@@ -153,8 +152,12 @@ async function findReplay(tx: Db, table: Table, guest: KnownGuest, clientRequest
   return order?.id
 }
 
-function assertUsableAt(table: Table, guest: KnownGuest): void {
-  if (guest.status === 'closed' || guest.diningTableId !== table.id) {
+/**
+ * The session may be at another table: the staff have moved the group, and its phones still have
+ * the QR of the first one open. What they order goes with their session.
+ */
+function assertOpen(guest: KnownGuest): void {
+  if (guest.status === 'closed') {
     throw new ApiError(410, 'session_closed')
   }
 }
@@ -197,7 +200,7 @@ async function addGuest(tx: Db, { merchantId }: Table, tableSessionId: string, t
     .values({ merchantId, tableSessionId, tokenHash })
     .onConflictDoNothing({ target: sessionGuests.tokenHash })
     .returning({ id: sessionGuests.id })
-  // The token is already in use at another merchant, or was used at another table meanwhile.
+  // The token is already in use at another merchant, or was used by another request meanwhile.
   if (!guest) throw new ApiError(410, 'session_closed')
   return guest.id
 }

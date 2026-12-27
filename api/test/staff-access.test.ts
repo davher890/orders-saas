@@ -57,6 +57,10 @@ const ROUTES: Route[] = [
   route(floor, 'GET', '/staff/sessions/:id', { missing: 'session_not_found' }),
   route(floor, 'POST', '/staff/sessions/:id/confirm', { missing: 'session_not_found' }),
   route(floor, 'POST', '/staff/sessions/:id/reject', { missing: 'session_not_found' }),
+  route(floor, 'POST', '/staff/sessions/:id/move', {
+    body: () => ({ table_id: tableId(1) }),
+    missing: 'session_not_found',
+  }),
   route(floor, 'POST', '/staff/sessions/:id/close', { missing: 'session_not_found' }),
   route(everyone, 'GET', '/staff/stations/:station/items', {
     url: () => '/staff/stations/bar/items',

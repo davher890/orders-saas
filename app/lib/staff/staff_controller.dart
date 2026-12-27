@@ -743,6 +743,41 @@ class StaffController extends ChangeNotifier {
     settled: () => !_isPending(sessionId),
   );
 
+  /// Asked for each time: the list of tables may be old while one is open.
+  Future<List<DiningTable>> freeTables() async => [
+    for (final table in (await _api.tables()).tables)
+      if (table.session == null) table,
+  ];
+
+  /// Takes the group of [table] to a free one, with all it has ordered.
+  Future<bool> moveTable(TableDetail table, DiningTable to) {
+    final TableDetail(:sessionId, :label) = table;
+    return actions.run(
+      'table:$sessionId',
+      () async {
+        await _api.moveTable(sessionId, to.id);
+        _say(
+          '$label pasa a ${to.label}',
+          'Su pedido y sus móviles van con ella.',
+        );
+      },
+      failure: 'cambiar $label de mesa',
+      onRefused: (error) => switch (error.code) {
+        'table_in_use' => ActionNotice(
+          kind: NoticeKind.info,
+          title: '${to.label} ya está ocupada',
+          body: '$label sigue donde estaba. Elige otra mesa.',
+        ),
+        'table_not_found' => ActionNotice(
+          kind: NoticeKind.info,
+          title: '${to.label} ya no está en uso',
+          body: '$label sigue donde estaba. Elige otra mesa.',
+        ),
+        _ => _tableRefusal(label, error),
+      },
+    );
+  }
+
   /// Cancels [units] of an item that has not been served.
   Future<bool> cancelItem(TableDetail table, TableItem item, int units) {
     final TableDetail(:sessionId, :label) = table;

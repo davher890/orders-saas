@@ -17,6 +17,12 @@
       "localConnectionString": "postgresql://postgres:unused@127.0.0.1:55432/orders_dev"
     }
   ],
+  // Attempts per minute, counted in each Cloudflare location: see src/auth/rate-limit.ts. The
+  // namespaces only have to be unique in the Cloudflare account.
+  "ratelimits": [
+    { "name": "SIGN_IN_LIMIT", "namespace_id": "71201", "simple": { "limit": 5, "period": 60 } },
+    { "name": "ENTRY_LIMIT", "namespace_id": "71202", "simple": { "limit": 30, "period": 60 } }
+  ],
   // Taken from .dev.vars in development, and set with `wrangler secret put` elsewhere. Only
   // these are passed to the Worker: any other key in .dev.vars stays out of it.
   "secrets": {
@@ -27,7 +33,7 @@
     "ALLOWED_ORIGINS": "http://localhost:8080"
   },
   // What is published: the API and the web at the same address. Everything above is for
-  // development. Hyperdrive, secrets and vars are not inherited, so they are here again.
+  // development. Hyperdrive, limits, secrets and vars are not inherited, so they are here again.
   "env": {
     "production": {
       "name": "orders-api",
@@ -41,6 +47,10 @@
         // Not a secret. Created without query caching (see README.md): a cached session or
         // staff check would be stale.
         { "binding": "HYPERDRIVE", "id": "58fa20797d904067b4bb99711ddf6442" }
+      ],
+      "ratelimits": [
+        { "name": "SIGN_IN_LIMIT", "namespace_id": "71203", "simple": { "limit": 5, "period": 60 } },
+        { "name": "ENTRY_LIMIT", "namespace_id": "71204", "simple": { "limit": 30, "period": 60 } }
       ],
       "secrets": { "required": ["SUPABASE_URL", "SUPABASE_ANON_KEY"] },
       // The web is at the same address, so no other origin is allowed.

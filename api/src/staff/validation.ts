@@ -5,6 +5,7 @@ import { id, parse, parseBody, parseId } from '../validation'
 const shiftRequest = z.strictObject({ on_shift: z.boolean() })
 // Zero starts the orders again.
 const pauseRequest = z.strictObject({ minutes: z.int().min(0).max(120) })
+const moveRequest = z.strictObject({ table_id: id })
 const closeRequest = z.strictObject({ cancel_item_ids: z.array(id).default([]) })
 const itemsRequest = z.strictObject({
   item_ids: z
@@ -22,6 +23,11 @@ export const parseItemIds = async (c: Context) => (await parseBody(c, itemsReque
 export const parseCancel = (c: Context) => parseBody(c, cancelRequest)
 export const parseStation = (c: Context) =>
   parse(z.enum(['kitchen', 'bar']), c.req.param('station'))
+
+export async function parseMove(c: Context) {
+  const sessionId = parseId(c)
+  return { sessionId, tableId: (await parseBody(c, moveRequest)).table_id }
+}
 
 export async function parseClose(c: Context) {
   const sessionId = parseId(c)

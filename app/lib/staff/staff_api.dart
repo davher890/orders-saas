@@ -65,6 +65,10 @@ class StaffApi {
   Future<void> rejectTable(String sessionId) =>
       _post('/sessions/$sessionId/reject');
 
+  /// Takes the group of a session to another table, which must be free.
+  Future<void> moveTable(String sessionId, String tableId) =>
+      _post('/sessions/$sessionId/move', {'table_id': tableId});
+
   Future<void> closeTable(String sessionId, List<String> cancelItemIds) =>
       _post('/sessions/$sessionId/close', {'cancel_item_ids': cancelItemIds});
 

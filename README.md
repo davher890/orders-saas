@@ -12,7 +12,7 @@ En desarrollo, en la fase 1 del [diseño](docs/diseno.md). Desplegado para prueb
 - Pedido común de la mesa, con el estado de cada artículo, desde varios móviles.
 - Pedir la cuenta desde el móvil, con tarjeta o en efectivo. Cobra el camarero.
 - App del personal, con correo y contraseña:
-  - Camarero: turno, avisos, confirmar o rechazar mesas, preparar bebidas, servir, cobrar y cerrar.
+  - Camarero: turno, avisos, confirmar o rechazar mesas, cambiar un grupo de mesa, preparar bebidas, servir, cobrar y cerrar.
   - Cocina y barra: cola de pedidos, «Empezar» y «Listo».
   - Encargado: todo lo anterior, y terminar o liberar avisos de otras personas.
 - Panel del local, para el encargado:
@@ -26,7 +26,7 @@ En desarrollo, en la fase 1 del [diseño](docs/diseno.md). Desplegado para prueb
 **Todavía no**
 - Notificaciones: la app del personal consulta cada 5 segundos y solo avisa si está abierta.
 - Recuperar la contraseña y verificar el correo.
-- Límites de uso, que el cliente cancele desde su móvil e inglés en la web.
+- Límites de uso en los pedidos, que el cliente cancele desde su móvil e inglés en la web.
 
 **Sin comprobar:**
 - La app en un móvil real, y la versión de iOS, que no se ha compilado. En Android solo se ha compilado.
@@ -189,7 +189,6 @@ Desde entonces, cada cambio en `main` se publica solo. Desde un ordenador se hac
 - **Supabase:** un proyecto propio. El actual lo comparte otra aplicación.
 - **Cuentas:**
   - El alta necesita que el proyecto no exija verificar el correo. Si lo exige, responde `503`.
-  - Límite de intentos en `/v1/auth/login`, `/v1/auth/sign-up` y `/v1/invitations/lookup`.
   - Verificar el correo y poder recuperar la contraseña.
   - Otra forma de guardar la sesión en la web, que hoy va sin cifrar en el navegador.
 - **Códigos QR:** imprimir los definitivos desde la web publicada, con su dirección definitiva. Si cambia la dirección, dejan de servir.

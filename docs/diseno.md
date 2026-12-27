@@ -294,7 +294,6 @@ Las de acceso, turno, avisos, mesas, cocina y barra están detalladas en [api-pe
 | Método y ruta | Uso |
 |---|---|
 | `PUT /v1/staff/device` | Registrar el teléfono para recibir avisos |
-| `POST /v1/staff/sessions/{id}/move` | Cambiar un grupo de mesa |
 | `PUT /v1/staff/products/{id}/availability` | Marcar como agotado |
 | `GET /v1/staff/live` | WebSocket con los cambios del local |
 
@@ -337,7 +336,7 @@ Criterios comunes: botones grandes, uso con una mano para el camarero, contraste
 | Android silencia los avisos | Modelo de móvil probado, batería sin restricciones y prueba de sonido al iniciar turno |
 | Cocina olvida marcar «Listo» | Un solo toque, pedido entero y aviso de artículos antiguos |
 | Mezcla de pedidos por QR y de palabra | El resumen indica que solo incluye los pedidos por QR |
-| Cambio de mesa del grupo | `move_session` mantiene pedidos y móviles |
+| Cambio de mesa del grupo | El camarero lo pasa a una mesa libre, con sus pedidos, avisos y móviles |
 | Alérgenos incorrectos | Campo obligatorio, revisión por el local y mensaje de consultar al personal |
 | Poca adopción por los clientes | QR visible, y el camarero sigue atendiendo como siempre |
 | Protección de datos | No se piden datos al cliente; hay que documentar los del personal y revisar las notas libres |
@@ -404,7 +403,7 @@ Alta de cuentas y locales, invitaciones, carta, opciones, mesas, impresión de Q
 
 **Cuentas:** se guardan en un proyecto de Supabase compartido con otra aplicación. Quien ya tenga cuenta allí entra con su misma contraseña. El nombre de usuario se guarda en nuestra base de datos, y no se cambia ningún ajuste ni usuario ajeno.
 
-**Antes del piloto:** verificar el correo de las cuentas nuevas, lo que requiere un servicio de envío, y limitar los intentos de acceso y de alta.
+**Antes del piloto:** verificar el correo de las cuentas nuevas, lo que requiere un servicio de envío. Los intentos de acceso y de alta ya están limitados.
 
 **Apuntado para más adelante:** guardar un producto en borrador mientras no se conocen sus alérgenos, duplicar productos, poner un nombre a cada invitación y recuperar la contraseña.
 

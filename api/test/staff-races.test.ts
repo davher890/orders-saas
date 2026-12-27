@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { staffId, useStaffApi } from './staff-support'
-import { newToken } from './support'
+import { newToken, tableId } from './support'
 
 const { as, expectConsistent, onShift, order, query, race, ready, seat, statuses, tasks } =
   useStaffApi()
@@ -144,6 +144,46 @@ describe('items that become ready', () => {
       : race(session(sessionId), finish, mark))
     expect(results.map((res) => res.status)).toEqual([200, 200])
     expect(await statuses()).toEqual(['served', 'ready'])
+  })
+})
+
+describe('moving a group', () => {
+  const move = (id: string, table: number) =>
+    as('waiter', 'POST', `/sessions/${id}/move`, { table_id: tableId(table) })
+  const table = (n: number) => ({ table: 'dining_tables' as const, id: tableId(n) })
+
+  it.each([true, false])('never shares the table with who sits there (move first: %s)', async (first) => {
+    const { sessionId } = await seat([4])
+    const go = () => move(sessionId, 2)
+    const sit = () => order(newToken(), [4], 2)
+    const results = await (first ? race(table(2), go, sit) : race(table(2), sit, go))
+    // Moved first, the new phone adds to the table, as any other that arrives later.
+    expect(results.map((res) => res.status)).toEqual(first ? [200, 201] : [201, 409])
+    const sessions = await query(`select 1 from orders.table_sessions where status <> 'closed'`)
+    expect(sessions).toHaveLength(first ? 1 : 2)
+  })
+
+  it('leaves behind a new phone that orders at the first table meanwhile', async () => {
+    const { sessionId } = await seat([4])
+    const [moved, ordered] = await race(
+      session(sessionId),
+      () => move(sessionId, 2),
+      () => order(newToken(), [4]),
+    )
+    expect([moved.status, ordered.status]).toEqual([200, 201])
+    expect(ordered.body.view.session).toMatchObject({ status: 'pending', table_label: 'Terraza 1' })
+    expect(ordered.body.view.session.id).not.toBe(sessionId)
+  })
+
+  it('takes only one of two groups', async () => {
+    const one = await seat([4])
+    const two = await seat([4], { table: 2 })
+    const results = await race(
+      table(3),
+      () => move(one.sessionId, 3),
+      () => move(two.sessionId, 3),
+    )
+    expect(results.map((res) => res.status)).toEqual([200, 409])
   })
 })
 

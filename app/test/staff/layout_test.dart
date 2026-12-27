@@ -133,6 +133,11 @@ void main() {
           () => apiError(409, 'unserved_items', unservedJson(ids)),
         );
       }
+      await tapOn(tester, button('Cambiar de mesa'));
+      await tester.pumpAndSettle();
+      await check(tester);
+      await tapOn(tester, button('Volver'));
+      await tester.pumpAndSettle();
       await tapOn(tester, button('Resumen para el TPV'));
       await tester.pumpAndSettle();
       await check(tester);
