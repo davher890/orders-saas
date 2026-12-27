@@ -115,6 +115,15 @@ La aplicación **no cobra ni hace tickets**. Se cobra como siempre, y el ticket 
 - Si pide la cuenta de palabra, entra en **Mesas**, abre la suya y pulsa **Cerrar mesa** después de cobrar.
 - Si quedan cosas sin servir, la aplicación te las enseña antes de cerrar. Si sigues, se cancelan y no cuentan en el total.
 
+### Si quieren pagar por separado
+Abre la mesa y pulsa **Dividir la cuenta**. La aplicación calcula lo que paga cada uno; se cobra como siempre.
+
+- **Por personas:** elige entre cuántos se reparte. Si no sale exacto, te dice quién paga un céntimo más.
+- **Por artículos:** marca lo que paga una persona y, cuando cobres, pulsa **Ha pagado**. Lo suyo desaparece de la lista y ves lo que falta. Si te equivocas, **Deshacer el último**.
+- **Las dos cosas:** cobra primero a quien paga solo lo suyo y reparte después lo que falta entre los demás.
+
+Si cierras la mesa y queda algo por cobrar, la aplicación te avisa. Lo que apuntas se guarda solo en tu móvil: tus compañeros no lo ven, y se pierde si cierras la aplicación o recargas la página. Termina el cobro en el mismo móvil.
+
 > **Cierra siempre la mesa cuando se vaya el grupo.** Mientras esté abierta, lo que pidan los siguientes se sumará a la cuenta anterior y no pasará por la confirmación. Al cerrarla, los móviles de antes ya no pueden ver ni añadir nada.
 
 ## 6. La carta

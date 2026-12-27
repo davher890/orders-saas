@@ -357,12 +357,14 @@ class QuantityStepper extends StatelessWidget {
   const QuantityStepper({
     super.key,
     required this.quantity,
+    this.min = 1,
     required this.max,
     required this.onChanged,
     required this.itemName,
   });
 
   final int quantity;
+  final int min;
   final int max;
 
   /// Receives -1 or 1.
@@ -379,7 +381,7 @@ class QuantityStepper extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         IconButton(
-          onPressed: quantity > 1 ? () => onChanged(-1) : null,
+          onPressed: quantity > min ? () => onChanged(-1) : null,
           tooltip: tr('Una unidad menos de $itemName', 'One less $itemName'),
           icon: const Icon(Icons.remove),
         ),

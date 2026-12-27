@@ -12,7 +12,7 @@ En desarrollo, en la fase 1 del [diseño](docs/diseno.md). Desplegado para prueb
 - Pedido común de la mesa, con el estado de cada artículo, desde varios móviles.
 - Pedir la cuenta desde el móvil, con tarjeta o en efectivo. Cobra el camarero.
 - App del personal, con correo y contraseña:
-  - Camarero: turno, avisos, confirmar o rechazar mesas, cambiar un grupo de mesa, preparar bebidas, servir, cobrar y cerrar.
+  - Camarero: turno, avisos, confirmar o rechazar mesas, cambiar un grupo de mesa, preparar bebidas, servir, dividir la cuenta, cobrar y cerrar.
   - Cocina y barra: cola de pedidos, «Empezar» y «Listo».
   - Encargado: todo lo anterior, y terminar o liberar avisos de otras personas.
 - Panel del local, para el encargado:

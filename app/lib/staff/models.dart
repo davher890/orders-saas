@@ -378,6 +378,9 @@ List<String> _optionNames(Object? json) => [
   for (final option in json as List) option['name'] as String,
 ];
 
+/// What makes two units the same thing on a bill.
+typedef BillKey = ({String name, String options, int unitPriceCents});
+
 /// The same product, options and price, however many times it was ordered.
 class BillLine {
   const BillLine({
@@ -393,6 +396,16 @@ class BillLine {
   final int quantity;
 
   int get totalCents => unitPriceCents * quantity;
+
+  BillKey get key =>
+      (name: name, options: options.join('\n'), unitPriceCents: unitPriceCents);
+
+  BillLine withQuantity(int quantity) => BillLine(
+    name: name,
+    options: options,
+    unitPriceCents: unitPriceCents,
+    quantity: quantity,
+  );
 }
 
 enum TableStatus { pending, open, closed }
@@ -448,27 +461,22 @@ class TableDetail implements Snapshot {
   /// What there is to charge, to copy it into the till: the bar first, and each
   /// station in the order in which things were first ordered.
   List<BillLine> get billLines {
-    final lines = <(String, String, int), BillLine>{};
+    final lines = <BillKey, BillLine>{};
     for (final station in const [Station.bar, Station.kitchen]) {
       for (final item in items) {
         if (item.station != station || item.status == ItemStatus.cancelled) {
           continue;
         }
-        final options = [...item.options]..sort();
+        final line = BillLine(
+          name: item.name,
+          options: [...item.options]..sort(),
+          unitPriceCents: item.unitPriceCents,
+          quantity: item.quantity,
+        );
         lines.update(
-          (item.name, options.join('\n'), item.unitPriceCents),
-          (line) => BillLine(
-            name: line.name,
-            options: line.options,
-            unitPriceCents: line.unitPriceCents,
-            quantity: line.quantity + item.quantity,
-          ),
-          ifAbsent: () => BillLine(
-            name: item.name,
-            options: options,
-            unitPriceCents: item.unitPriceCents,
-            quantity: item.quantity,
-          ),
+          line.key,
+          (same) => same.withQuantity(same.quantity + item.quantity),
+          ifAbsent: () => line,
         );
       }
     }

@@ -6,6 +6,7 @@ import '../shared/api_client.dart';
 import '../shared/key_value_store.dart';
 import 'actions.dart';
 import 'arrivals.dart';
+import 'bill_split.dart';
 import 'close_table.dart';
 import 'device.dart';
 import 'feed.dart';
@@ -679,6 +680,12 @@ class StaffController extends ChangeNotifier {
   // ---------------------------------------------------------------------- Tables
 
   Feed<TableDetail>? get openedTable => _table;
+
+  final Map<String, BillSplit> _splits = {};
+
+  /// Kept while the app is open, so that it survives going to another table.
+  BillSplit splitOf(String sessionId) =>
+      _splits.putIfAbsent(sessionId, BillSplit.new);
 
   void openTable(String sessionId) {
     _leaveTable();
