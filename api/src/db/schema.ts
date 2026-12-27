@@ -57,6 +57,13 @@ export const products = ordersSchema.table('products', {
   position: position(),
 })
 
+/** Without the image, so that it is never read by accident. */
+export const productPhotos = ordersSchema.table('product_photos', {
+  id: uuid('id').primaryKey(),
+  merchantId: merchantId(),
+  productId: uuid('product_id').notNull(),
+})
+
 export const optionGroups = ordersSchema.table('option_groups', {
   id: id(),
   merchantId: merchantId(),
@@ -152,6 +159,10 @@ export const productRelations = relations(products, ({ one, many }) => ({
     references: [menuSections.id, menuSections.merchantId],
   }),
   optionGroups: many(optionGroups),
+  photo: one(productPhotos, {
+    fields: [products.id, products.merchantId],
+    references: [productPhotos.productId, productPhotos.merchantId],
+  }),
 }))
 
 export const optionGroupRelations = relations(optionGroups, ({ one, many }) => ({

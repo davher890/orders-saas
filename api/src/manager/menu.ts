@@ -8,38 +8,47 @@ import type { ProductInput } from './validation'
 const MAX_SECTIONS = 50
 const MAX_PRODUCTS = 500
 
-/** The whole menu in Spanish, including what is retired or sold out. */
+/** The whole menu, including what is retired or sold out. */
 export async function readManagedMenu(db: Db, staff: Staff) {
   const sections = await queryRows<{
     id: string
     name: string
+    name_en: string | null
     is_active: boolean
     products: (Omit<ProductInput, 'section_id' | 'version'> & {
       version: number
+      name_en: string | null
+      description_en: string | null
+      photo_id: string | null
       is_available: boolean
       is_active: boolean
     })[]
   }>(
     db,
     sql`
-      select s.id, s.name_es as name, s.is_active, coalesce(p.products, '[]') as products
+      select s.id, s.name_es as name, s.name_en, s.is_active, coalesce(p.products, '[]') as products
       from orders.menu_sections s
       left join lateral (
         select jsonb_agg(jsonb_build_object(
             'id', p.id, 'version', p.version, 'name', p.name_es, 'description', p.description_es,
+            'name_en', p.name_en, 'description_en', p.description_en,
+            'photo_id', (
+              select f.id from orders.product_photos f
+              where f.product_id = p.id and f.merchant_id = p.merchant_id),
             'category', p.category, 'station', p.station, 'price_cents', p.price_cents,
             'allergens', p.allergens, 'is_available', p.is_available, 'is_active', p.is_active,
             'option_groups', coalesce(g.groups, '[]')) order by p.position, p.id) as products
         from orders.products p
         left join lateral (
           select jsonb_agg(jsonb_build_object(
-              'id', g.id, 'name', g.name_es,
+              'id', g.id, 'name', g.name_es, 'name_en', g.name_en,
               'min_choices', g.min_choices, 'max_choices', g.max_choices,
               'options', coalesce(o.options, '[]')) order by g.position, g.id) as groups
           from orders.option_groups g
           left join lateral (
             select jsonb_agg(jsonb_build_object(
-                'id', o.id, 'name', o.name_es, 'price_delta_cents', o.price_delta_cents,
+                'id', o.id, 'name', o.name_es, 'name_en', o.name_en,
+                'price_delta_cents', o.price_delta_cents,
                 'allergens', o.allergens, 'is_available', o.is_available)
                 order by o.position, o.id) as options
             from orders.options o
@@ -55,13 +64,14 @@ export async function readManagedMenu(db: Db, staff: Staff) {
   return { sections }
 }
 
-/** Creates the section, at the end, or renames it. The English name is left as it was. */
+/** Creates the section, at the end, or renames it, which drops its old English name. */
 export function saveSection(db: Db, staff: Staff, { id, name }: { id: string; name: string }) {
   return asManager(db, staff, async (tx) => {
     const renamed = await queryRows(
       tx,
       sql`
-        update orders.menu_sections set name_es = ${name}
+        update orders.menu_sections set name_es = ${name},
+          name_en = case when name_es = ${name} then name_en end
         where id = ${id} and merchant_id = ${staff.merchantId} returning id`,
     )
     if (renamed.length > 0) return { id }
@@ -154,7 +164,7 @@ async function assertSameIds(tx: Db, ids: string[], current: SQL): Promise<void>
   }
 }
 
-async function assertSection(tx: Db, staff: Staff, id: string): Promise<void> {
+export async function assertSection(tx: Db, staff: Staff, id: string): Promise<void> {
   const found = await queryRows(
     tx,
     sql`select 1 from orders.menu_sections where id = ${id} and merchant_id = ${staff.merchantId}`,
@@ -164,7 +174,9 @@ async function assertSection(tx: Db, staff: Staff, id: string): Promise<void> {
 
 /**
  * Saves a product with all its options. Without a version it creates it, and with one it edits
- * it only if nobody else has done so since. The English texts and what is sold out are kept.
+ * it only if nobody else has done so since. What is sold out is kept, and so are
+ * the English texts, except those whose Spanish has changed: showing the old one would be worse than
+ * showing Spanish.
  */
 export function saveProduct(db: Db, staff: Staff, product: ProductInput & { id: string }) {
   return asManager(db, staff, async (tx) => {
@@ -239,7 +251,11 @@ async function updateProduct(
           where o.merchant_id = ${staff.merchantId}
             and o.menu_section_id = ${product.section_id}) end,
         menu_section_id = ${product.section_id}, category = ${product.category},
-        station = ${product.station}, name_es = ${product.name},
+        station = ${product.station},
+        name_en = case when p.name_es = ${product.name} then p.name_en end,
+        name_es = ${product.name},
+        description_en = case
+          when p.description_es = ${product.description} then p.description_en end,
         description_es = ${product.description}, price_cents = ${product.price_cents},
         allergens = ${sql.param(product.allergens)}::text[], version = p.version + 1
       where p.id = ${product.id} and p.merchant_id = ${staff.merchantId}
@@ -284,6 +300,7 @@ async function saveOptions(
       from jsonb_to_recordset(${JSON.stringify(groups)}::jsonb)
         as x (id uuid, name text, min_choices integer, max_choices integer, position integer)
       on conflict (id) do update set name_es = excluded.name_es,
+        name_en = case when g.name_es = excluded.name_es then g.name_en end,
         min_choices = excluded.min_choices, max_choices = excluded.max_choices,
         position = excluded.position
       where g.merchant_id = excluded.merchant_id and g.product_id = excluded.product_id
@@ -303,6 +320,7 @@ async function saveOptions(
         as x (id uuid, option_group_id uuid, name text, price_delta_cents integer,
               allergens text[], position integer)
       on conflict (id) do update set name_es = excluded.name_es,
+        name_en = case when o.name_es = excluded.name_es then o.name_en end,
         price_delta_cents = excluded.price_delta_cents, allergens = excluded.allergens,
         position = excluded.position
       where o.merchant_id = excluded.merchant_id and o.option_group_id = excluded.option_group_id
@@ -333,7 +351,7 @@ export function restoreProduct(db: Db, staff: Staff, id: string) {
   })
 }
 
-async function assertProduct(tx: Db, staff: Staff, id: string): Promise<void> {
+export async function assertProduct(tx: Db, staff: Staff, id: string): Promise<void> {
   const found = await queryRows(
     tx,
     sql`select 1 from orders.products where id = ${id} and merchant_id = ${staff.merchantId}`,

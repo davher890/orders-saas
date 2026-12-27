@@ -22,6 +22,12 @@ class PlatformDevice implements Device {
   Future<bool> printHtml(String html) => _call('print', html);
 
   @override
+  bool get canPickPhoto => false;
+
+  @override
+  Future<Uint8List?> pickPhoto({required VoidCallback onChosen}) async => null;
+
+  @override
   void warnBeforeClosing(bool on) {}
 
   @override

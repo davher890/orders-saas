@@ -122,6 +122,10 @@ export async function callApi(
       passThroughOnException: () => {},
     } as unknown as ExecutionContext,
   )
+  if (res.headers.get('Content-Type') === 'image/jpeg') {
+    const body = Buffer.from(await res.arrayBuffer()) as any
+    return { status: res.status, headers: res.headers, body }
+  }
   const text = await res.text()
   return {
     status: res.status,

@@ -3,16 +3,20 @@ import 'package:material_ui/material_ui.dart';
 import '../../../shared/allergens.dart';
 import '../../../shared/format.dart';
 import '../../../shared/ids.dart';
+import '../../../shared/photo.dart';
 import '../../../shared/theme.dart';
 import '../../../shared/widgets.dart';
 import '../../actions.dart';
+import '../../device.dart';
 import '../../ui/edit_dialog.dart';
 import '../../ui/parts.dart';
 import '../manager_controller.dart';
 import '../manager_models.dart';
 import '../manager_place.dart';
+import 'english_dialog.dart';
 import 'manager_parts.dart';
 import 'order_dialog.dart';
+import 'photo_dialog.dart';
 
 /// The longest name of a section, a product or an option.
 const maxMenuName = 80;
@@ -36,9 +40,10 @@ Future<void> createSection(BuildContext context, ManagerController manager) {
 
 /// The sections, and the products of one of them. Side by side if there is room.
 class MenuPage extends StatelessWidget {
-  const MenuPage({super.key, required this.manager});
+  const MenuPage({super.key, required this.manager, required this.device});
 
   final ManagerController manager;
+  final Device device;
 
   static const _sectionsWidth = 300.0;
 
@@ -195,6 +200,12 @@ class MenuPage extends StatelessWidget {
                 icon: const Icon(Icons.swap_vert),
                 label: const Text('Ordenar'),
               ),
+            if (menu.withoutEnglish.length case final missing when missing > 0)
+              TextButton.icon(
+                onPressed: () => translateMissing(context, manager),
+                icon: const Icon(Icons.translate),
+                label: Text('Traducir al inglés ($missing)'),
+              ),
           ],
         ),
         if (retired.isNotEmpty) ...[
@@ -256,6 +267,12 @@ class MenuPage extends StatelessWidget {
             maxLength: maxMenuName,
             send: (name) => manager.saveSection(section.id, name),
           ),
+        ),
+        (
+          icon: Icons.translate,
+          label: 'Nombre en inglés',
+          danger: false,
+          run: () => translateSection(context, manager, section),
         ),
         if (section.isActive)
           (
@@ -354,6 +371,7 @@ class MenuPage extends StatelessWidget {
                   product: product,
                   section: section,
                   manager: manager,
+                  device: device,
                 ),
             ],
           ),
@@ -447,11 +465,13 @@ class _ProductRow extends StatelessWidget {
     required this.product,
     required this.section,
     required this.manager,
+    required this.device,
   });
 
   final MenuProduct product;
   final MenuSection section;
   final ManagerController manager;
+  final Device device;
 
   Future<void> _retire(BuildContext context) async {
     if (await askFirst(
@@ -520,7 +540,20 @@ class _ProductRow extends StatelessWidget {
       excludeFromSemantics: true,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: AppSizes.touch),
-        child: info,
+        child: product.photoId == null
+            ? info
+            : Row(
+                spacing: 12,
+                children: [
+                  ProductPhoto(
+                    product.photoId!,
+                    key: ValueKey(product.photoId),
+                    width: 64,
+                    height: 64,
+                  ),
+                  Expanded(child: info),
+                ],
+              ),
       ),
     );
     final controls = Row(
@@ -557,6 +590,19 @@ class _ProductRow extends StatelessWidget {
                       _OptionsDialog(manager: manager, productId: product.id),
                 ),
               ),
+            if (device.canPickPhoto)
+              (
+                icon: Icons.photo_camera_outlined,
+                label: product.photoId == null ? 'Añadir foto' : 'Cambiar foto',
+                danger: false,
+                run: () => editPhoto(context, manager, device, product),
+              ),
+            (
+              icon: Icons.translate,
+              label: 'Textos en inglés',
+              danger: false,
+              run: () => translateProduct(context, manager, product),
+            ),
             (
               icon: Icons.archive_outlined,
               label: 'Retirar producto',

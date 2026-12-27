@@ -1,3 +1,5 @@
+import 'language.dart';
+
 /// 1150 -> `11,50 €`, 123456 -> `1.234,56 €`. The space does not break.
 String formatEuros(int cents) {
   final units = (cents.abs() ~/ 100).toString();
@@ -35,9 +37,18 @@ int? parseEuros(String text) {
 
 /// How many options of a group can be chosen, in plain words.
 String choiceRule(int min, int max) => switch ((min, max)) {
-  (0, 1) => 'Opcional. Puedes elegir una.',
-  (0, final max) => 'Opcional. Puedes elegir hasta $max.',
-  (1, 1) => 'Obligatorio. Elige una.',
-  (final min, final max) when min == max => 'Obligatorio. Elige $min.',
-  (final min, final max) => 'Obligatorio. Elige entre $min y $max.',
+  (0, 1) => tr('Opcional. Puedes elegir una.', 'Optional. You can choose one.'),
+  (0, final max) => tr(
+    'Opcional. Puedes elegir hasta $max.',
+    'Optional. You can choose up to $max.',
+  ),
+  (1, 1) => tr('Obligatorio. Elige una.', 'Required. Choose one.'),
+  (final min, final max) when min == max => tr(
+    'Obligatorio. Elige $min.',
+    'Required. Choose $min.',
+  ),
+  (final min, final max) => tr(
+    'Obligatorio. Elige entre $min y $max.',
+    'Required. Choose between $min and $max.',
+  ),
 };

@@ -30,7 +30,7 @@ export async function readMenu(db: Db, qrToken: string) {
       products: {
         where: eq(products.isActive, true),
         orderBy: [asc(products.position), asc(products.id)],
-        with: withOptions,
+        with: { ...withOptions, photo: { columns: { id: true } } },
       },
     },
   })
@@ -53,6 +53,7 @@ export async function readMenu(db: Db, qrToken: string) {
           price_cents: product.priceCents,
           allergens: product.allergens,
           is_available: product.isAvailable,
+          photo_id: product.photo?.id ?? null,
           option_groups: product.optionGroups.map((group) => ({
             id: group.id,
             name: { es: group.nameEs, en: group.nameEn },
@@ -69,6 +70,16 @@ export async function readMenu(db: Db, qrToken: string) {
         })),
       })),
   }
+}
+
+/** The JPEG of a product. Its id is only known from a menu, and whoever has it may see it. */
+export async function readPhoto(db: Db, id: string): Promise<Buffer> {
+  const [photo] = await queryRows<{ image: Buffer }>(
+    db,
+    sql`select image from orders.product_photos where id = ${id}`,
+  )
+  if (!photo) throw new ApiError(404, 'photo_not_found')
+  return photo.image
 }
 
 /**

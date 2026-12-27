@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../shared/api_client.dart';
+import '../shared/language.dart';
 import 'customer_api.dart';
 import 'menu.dart';
 import 'saved_state.dart';
@@ -66,6 +67,15 @@ class CartEntry {
   final bool blocksSending;
 
   int get totalCents => unitPriceCents * line.quantity;
+
+  /// In the language on screen while it is in the menu, whatever it was chosen in.
+  String get name => product?.name ?? line.name;
+  List<String> get optionNames {
+    final options = product?.chosen(line.optionIds) ?? const <Option>[];
+    return options.length == line.optionIds.length
+        ? [for (final option in options) option.name]
+        : line.optionNames;
+  }
 }
 
 /// All the state of the customer web for one QR.
@@ -73,9 +83,9 @@ class CustomerController extends ChangeNotifier {
   CustomerController({
     required this.qrToken,
     required this._api,
-    required KeyValueStore store,
+    required this._store,
     DateTime Function()? now,
-  }) : _repository = SavedStateRepository(store, qrToken),
+  }) : _repository = SavedStateRepository(_store, qrToken),
        _now = now ?? DateTime.now;
 
   static const maxLines = 30;
@@ -99,6 +109,7 @@ class CustomerController extends ChangeNotifier {
 
   final String qrToken;
   final CustomerApi _api;
+  final KeyValueStore _store;
   final SavedStateRepository _repository;
   final DateTime Function() _now;
 
@@ -185,6 +196,9 @@ class CustomerController extends ChangeNotifier {
       unawaited(loadMenu());
     }
   }
+
+  void saveLanguage(Language language) =>
+      unawaited(writeLanguage(_store, language));
 
   @override
   void notifyListeners() {

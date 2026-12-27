@@ -289,6 +289,10 @@ class ManagerController extends ChangeNotifier {
               'Puede haber hasta 500, contando los retirados. Aprovecha uno de '
               'ellos: restáuralo y edítalo.',
         ),
+        'product_changed' => (
+          title: 'Alguien ha cambiado este producto',
+          body: 'Cierra esto y ábrelo otra vez para ver cómo está ahora.',
+        ),
         'menu_changed' => (
           title: 'La carta ha cambiado',
           body: 'Alguien la ha cambiado a la vez. Revísala y repítelo.',
@@ -428,6 +432,34 @@ class ManagerController extends ChangeNotifier {
           ? '${section.name} vuelve a la carta'
           : '${section.name} retirada de la carta',
       body: active ? 'La encontrarás al final.' : null,
+    ),
+  );
+
+  Future<void> savePhoto(String productId, String photoId, Uint8List image) =>
+      _change(menu, () => _api.savePhoto(productId, photoId, image));
+
+  Future<void> deletePhoto(String productId) =>
+      _change(menu, () => _api.deletePhoto(productId));
+
+  Future<void> translateSection(String id, String? name) =>
+      _change(menu, () => _api.translateSection(id, name));
+
+  /// By id, null for what is not translated.
+  Future<void> translateProduct(
+    MenuProduct product, {
+    required String? name,
+    required String? description,
+    required Map<String, String?> groups,
+    required Map<String, String?> options,
+  }) => _change(
+    menu,
+    () => _api.translateProduct(
+      product.id,
+      version: product.version,
+      name: name,
+      description: description,
+      groups: groups,
+      options: options,
     ),
   );
 

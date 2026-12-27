@@ -106,21 +106,22 @@ Quien no tiene cuenta entra con un código que le enseña el encargado en un QR.
 ```json
 {
   "sections": [{
-    "id": "uuid", "name": "Bebidas", "is_active": true,
+    "id": "uuid", "name": "Bebidas", "name_en": "Drinks", "is_active": true,
     "products": [{
       "id": "uuid", "version": 3, "name": "Café", "description": null,
+      "name_en": "Coffee", "description_en": null, "photo_id": null,
       "category": "drink", "station": "bar", "price_cents": 150,
       "allergens": [], "is_available": true, "is_active": true,
       "option_groups": [{
-        "id": "uuid", "name": "Tipo", "min_choices": 1, "max_choices": 1,
-        "options": [{ "id": "uuid", "name": "Solo", "price_delta_cents": 0, "allergens": [], "is_available": true }]
+        "id": "uuid", "name": "Tipo", "name_en": "Type", "min_choices": 1, "max_choices": 1,
+        "options": [{ "id": "uuid", "name": "Solo", "name_en": null, "price_delta_cents": 0, "allergens": [], "is_available": true }]
       }]
     }]
   }]
 }
 ```
 
-Incluye lo retirado (`is_active: false`) y lo agotado (`is_available: false`). Los textos son los de español; los de inglés se conservan sin mostrarse.
+Incluye lo retirado (`is_active: false`) y lo agotado (`is_available: false`). Los textos en inglés terminan en `_en` y son `null` si faltan.
 
 | Método y ruta | Petición | Respuesta |
 |---|---|---|
@@ -132,6 +133,10 @@ Incluye lo retirado (`is_active: false`) y lo agotado (`is_available: false`). L
 | `PUT /v1/manager/sections/{id}/products/order` | `{ "ids" }`, todos los activos de la sección | `204` |
 | `PUT /v1/manager/products/{id}/availability` | `{ "is_available" }` | `204` |
 | `PUT /v1/manager/options/{id}/availability` | `{ "is_available" }` | `204` |
+| `PUT /v1/manager/sections/{id}/english` | `{ "name_en" }` | `{ "id" }` |
+| `PUT /v1/manager/products/{id}/english` | `ProductEnglish` | `{ "id" }` |
+| `PUT /v1/manager/products/{id}/photo` | `{ "id", "image" }`. Pone o cambia la foto | `{ "photo_id" }` |
+| `DELETE /v1/manager/products/{id}/photo` | | `204` |
 
 `ProductInput`:
 
@@ -158,6 +163,25 @@ Incluye lo retirado (`is_active: false`) y lo agotado (`is_available: false`). L
 - Guardar un producto no cambia si está agotado, ni él ni las opciones que ya tenía.
 - Límites: nombres de 1 a 80 caracteres, descripción hasta 500, precio de 0 a 100 000 céntimos, 10 grupos por producto y 30 opciones por grupo, con `min_choices` ≤ `max_choices` ≤ número de opciones. `409 too_many_sections` (50) y `409 too_many_products` (500), contando lo retirado.
 - Otros errores: `404 section_not_found`, `404 product_not_found`, `404 option_not_found`, `409 request_conflict` si un identificador ya es de otra cosa. Una opción no puede pasar a otro grupo con el mismo identificador.
+
+`ProductEnglish`:
+
+```json
+{
+  "version": 3, "name_en": "Coffee", "description_en": null,
+  "option_groups": [{ "id": "uuid", "name_en": "Type" }],
+  "options": [{ "id": "uuid", "name_en": "Espresso" }]
+}
+```
+
+- Un texto vacío o `null` deja el de español.
+- `version` es la que se tradujo. Si otra persona ha guardado el producto después, `409 product_changed`. Traducir no cambia la versión.
+- Los grupos y opciones que no se envían se quedan como estaban.
+- Al cambiar un texto en español se borra su traducción, para no mostrar algo que ya no corresponde.
+
+Fotos:
+- La app genera `id`, igual en cada reintento. Un cambio de foto lleva otro. `409 request_conflict` si ya es de otro producto.
+- `image` es un JPEG de 150 KB como máximo, en base64. La app la reduce antes de enviarla, y así quita también el lugar y la fecha que guardan las cámaras.
 
 ## Personal
 

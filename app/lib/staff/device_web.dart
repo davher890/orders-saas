@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
+import 'dart:math';
+import 'dart:typed_data';
+import 'dart:ui' show VoidCallback;
 
 import 'package:web/web.dart' hide Device;
 
@@ -118,6 +121,74 @@ class PlatformDevice implements Device {
     } catch (_) {
       return false;
     }
+  }
+
+  @override
+  bool get canPickPhoto => true;
+
+  /// On the longest side. Enough for the width of a phone.
+  static const _photoSide = 720;
+
+  /// The limit of the API.
+  static const _photoBytes = 150 * 1024;
+
+  @override
+  Future<Uint8List?> pickPhoto({required VoidCallback onChosen}) async {
+    final input = HTMLInputElement()
+      ..type = 'file'
+      ..accept = 'image/*'
+      ..style.display = 'none';
+    try {
+      final chosen = Completer<File?>();
+      void finish(Event _) {
+        if (!chosen.isCompleted) chosen.complete(input.files?.item(0));
+      }
+
+      input
+        ..addEventListener('change', finish.toJS)
+        ..addEventListener('cancel', finish.toJS);
+      // Safari forgets an input that is not in the page.
+      document.body!.append(input);
+      input.click();
+      final file = await chosen.future;
+      if (file == null) return null;
+      onChosen();
+      return await _smallJpeg(file);
+    } catch (_) {
+      return Uint8List(0);
+    } finally {
+      input.remove();
+    }
+  }
+
+  /// Drawing it again also leaves out the place and date that cameras write in it.
+  Future<Uint8List> _smallJpeg(File file) async {
+    final image = await window.createImageBitmap(file).toDart;
+    final longest = max(image.width, image.height);
+    final scale = min(1.0, _photoSide / longest);
+    final canvas = HTMLCanvasElement()
+      ..width = max(1, (image.width * scale).round())
+      ..height = max(1, (image.height * scale).round());
+    final context = canvas.getContext('2d')! as CanvasRenderingContext2D
+      ..imageSmoothingQuality = 'high'
+      // Instead of black where it is transparent.
+      ..fillStyle = '#ffffff'.toJS
+      ..fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    image.close();
+    for (final quality in const [0.8, 0.65, 0.5, 0.3]) {
+      final done = Completer<Blob?>();
+      canvas.toBlob(
+        ((Blob? blob) => done.complete(blob)).toJS,
+        'image/jpeg',
+        quality.toJS,
+      );
+      final blob = await done.future;
+      if (blob != null && blob.size <= _photoBytes) {
+        return (await blob.arrayBuffer().toDart).toDart.asUint8List();
+      }
+    }
+    return Uint8List(0);
   }
 
   late final _onClosing = ((Event event) => event.preventDefault()).toJS;

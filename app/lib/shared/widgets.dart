@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'theme.dart';
+import 'language.dart';
 
 /// Keeps content readable on tablets and desktops.
 class ContentWidth extends StatelessWidget {
@@ -200,7 +201,7 @@ class Notice extends StatelessWidget {
           if (onClose != null)
             IconButton(
               onPressed: onClose,
-              tooltip: 'Cerrar aviso',
+              tooltip: tr('Cerrar aviso', 'Close notice'),
               icon: const Icon(Icons.close),
             ),
         ],
@@ -379,7 +380,7 @@ class QuantityStepper extends StatelessWidget {
       children: [
         IconButton(
           onPressed: quantity > 1 ? () => onChanged(-1) : null,
-          tooltip: 'Una unidad menos de $itemName',
+          tooltip: tr('Una unidad menos de $itemName', 'One less $itemName'),
           icon: const Icon(Icons.remove),
         ),
         ConstrainedBox(
@@ -387,13 +388,13 @@ class QuantityStepper extends StatelessWidget {
           child: Text(
             '$quantity',
             textAlign: TextAlign.center,
-            semanticsLabel: 'Cantidad: $quantity',
+            semanticsLabel: tr('Cantidad: $quantity', 'Quantity: $quantity'),
             style: Theme.of(context).textTheme.titleLarge,
           ),
         ),
         IconButton(
           onPressed: quantity < max ? () => onChanged(1) : null,
-          tooltip: 'Una unidad más de $itemName',
+          tooltip: tr('Una unidad más de $itemName', 'One more $itemName'),
           icon: const Icon(Icons.add),
         ),
       ],

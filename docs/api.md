@@ -24,7 +24,7 @@ Sin clave. `Cache-Control: public, max-age=30`.
       "id": "uuid", "name": { "es": "Café", "en": "Coffee" },
       "description": { "es": null, "en": null },
       "category": "drink", "price_cents": 150,
-      "allergens": ["milk"], "is_available": true,
+      "allergens": ["milk"], "is_available": true, "photo_id": null,
       "option_groups": [{
         "id": "uuid", "name": { "es": "Tipo", "en": "Type" },
         "min_choices": 1, "max_choices": 1,
@@ -43,6 +43,13 @@ Solo incluye secciones y productos activos, por posición. Los agotados aparecen
 `accepting_orders` es `false` si no hay camarero ni encargado en turno, o si el personal ha pausado los pedidos. En ese segundo caso, `orders_paused_until` dice hasta cuándo.
 
 Los alérgenos de una opción se suman a los del producto cuando se elige.
+
+Lo que el bar no ha traducido llega con `en: null`, y la web lo muestra en español. Los pedidos guardan siempre los nombres en español; la web los traduce con la carta.
+
+## `GET /v1/photos/{photo_id}`
+Sin clave. Devuelve la foto de un producto en JPEG, de 150 KB como máximo, o `404 photo_not_found`. `Cache-Control: public, max-age=31536000, immutable`: al cambiar la foto cambia su identificador.
+
+Cloudflare guarda en su red lo que la API marca como público, que son la carta y las fotos. El resto de respuestas lleva `no-store`.
 
 ## `POST /v1/t/{qr_token}/orders`
 Con clave. Crea la sesión pendiente o se une a la activa.

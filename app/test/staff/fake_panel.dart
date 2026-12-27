@@ -98,6 +98,30 @@ class FakePanel {
       case ('POST', ['products', final id, final action]):
         product(id)['is_active'] = action == 'restore';
         return json({'id': id});
+      case ('PUT', ['products', final id, 'photo']):
+        product(id)['photo_id'] = body['id'];
+        return json({'photo_id': body['id']});
+      case ('DELETE', ['products', final id, 'photo']):
+        product(id)['photo_id'] = null;
+        return done;
+      case ('PUT', ['products', final id, 'english']):
+        final saved = product(id);
+        saved['name_en'] = body['name_en'];
+        saved['description_en'] = body['description_en'];
+        final names = {
+          for (final key in ['option_groups', 'options'])
+            for (final row in body[key]! as List) row['id']: row['name_en'],
+        };
+        for (final group in saved['option_groups']! as List<Row>) {
+          group['name_en'] = names[group['id']];
+          for (final option in group['options']! as List<Row>) {
+            option['name_en'] = names[option['id']];
+          }
+        }
+        return json({'id': id});
+      case ('PUT', ['sections', final id, 'english']):
+        sections.firstWhere((s) => s['id'] == id)['name_en'] = body['name_en'];
+        return json({'id': id});
       case ('PUT', ['products', final id]):
         final answer = _saveProduct(id, body);
         return losesSaves ? offline() : answer;

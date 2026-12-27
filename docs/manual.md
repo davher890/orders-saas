@@ -129,6 +129,23 @@ Dentro de una sección, pulsa **Crear producto** y rellena:
 - **Alérgenos:** es obligatorio. Márcalos todos o indica que no tiene ninguno. El cliente los ve antes de pedir, así que compruébalos bien: la responsabilidad de que sean correctos es del bar.
 - **Opciones**, si hay algo que elegir: el tipo de café, el punto de la carne o los extras. Cada opción puede tener un suplemento y sus propios alérgenos.
 
+### Fotos
+En el menú de cada producto, pulsa **Añadir foto**. Se hace desde la web, con el móvil o el ordenador.
+
+- Mejor en horizontal y con buena luz. Puede verse recortada por los lados o por arriba.
+- Usa fotos hechas por vosotros o con permiso, y que se parezcan a lo que servís.
+- No hace falta que todos los productos tengan una.
+
+### La carta en inglés
+La web del cliente sale en español o en inglés según el idioma de su móvil. El cliente también puede cambiarlo en la carta.
+
+Los botones y avisos ya están traducidos. Los nombres de vuestra carta los tenéis que escribir vosotros: en **Carta**, pulsa **Traducir al inglés** y la aplicación te enseña uno por uno los que faltan. Para corregir uno, usa **Textos en inglés** en el menú del producto.
+
+- Lo que no traduzcas se verá en español.
+- Los alérgenos se traducen solos.
+- Si cambias un nombre en español, su traducción se borra y hay que volver a escribirla.
+- Cocina, barra y camareros ven siempre los pedidos en español.
+
 ### Agotado o retirado
 | Situación | Qué hacer |
 |---|---|
@@ -152,7 +169,7 @@ En **Gestión**, abre **Mesas y QR**.
 - **Retirar una mesa** hace que su QR deje de funcionar. Tiene que estar cerrada. Si la restauras, el mismo QR vuelve a servir.
 - **Renovar QR:** úsalo si alguien pide desde fuera con una foto. El impreso deja de servir al momento, y hay que imprimir y colocar el nuevo. Si hay un grupo sentado, tendrá que escanearlo para volver a pedir.
 
-Si cambias a un grupo de sitio, el pedido se queda en la mesa donde empezó: todavía no se puede mover a otra. Avisa a tus compañeros.
+Si un grupo se cambia de sitio, abre su mesa y pulsa **Cambiar de mesa**: su pedido pasa a la nueva, que tiene que estar libre.
 
 ## 8. Pedidos anteriores y estadísticas
 

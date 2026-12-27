@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import '../../shared/api_client.dart';
 import '../merchant_access.dart';
 import '../models.dart';
@@ -56,6 +59,40 @@ class ManagerApi {
   /// Creates the product, or saves it if it still is at the version of [draft].
   Future<void> saveProduct(ProductDraft draft) =>
       _access.put('$_root/products/${draft.id}', draft.toJson());
+
+  Future<void> savePhoto(String productId, String photoId, Uint8List image) =>
+      _access.put('$_root/products/$productId/photo', {
+        'id': photoId,
+        'image': base64Encode(image),
+      });
+
+  Future<void> deletePhoto(String productId) =>
+      _access.delete('$_root/products/$productId/photo');
+
+  Future<void> translateSection(String id, String? name) =>
+      _access.put('$_root/sections/$id/english', {'name_en': name});
+
+  /// All the English texts of the product, as it was at [version].
+  Future<void> translateProduct(
+    String id, {
+    required int version,
+    required String? name,
+    required String? description,
+    required Map<String, String?> groups,
+    required Map<String, String?> options,
+  }) {
+    List<Object> rows(Map<String, String?> names) => [
+      for (final MapEntry(:key, :value) in names.entries)
+        {'id': key, 'name_en': value},
+    ];
+    return _access.put('$_root/products/$id/english', {
+      'version': version,
+      'name_en': name,
+      'description_en': description,
+      'option_groups': rows(groups),
+      'options': rows(options),
+    });
+  }
 
   Future<void> setProductActive(String id, bool active) =>
       _access.post('$_root/products/$id/${_activeAction(active)}');

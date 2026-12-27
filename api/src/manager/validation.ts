@@ -79,6 +79,37 @@ const productRequest = z.strictObject({
 })
 export type ProductInput = z.output<typeof productRequest>
 
+/** Null, or nothing written, to show the Spanish one. */
+const english = (max: number) =>
+  text(0, max)
+    .nullable()
+    .transform((value) => value || null)
+const translations = (max: number) =>
+  z
+    .array(z.strictObject({ id, name_en: english(80) }))
+    .max(max)
+    .refine((all) => areUnique(all.map((each) => each.id)))
+const sectionEnglishRequest = z.strictObject({ name_en: english(80) })
+const productEnglishRequest = z.strictObject({
+  version: z.int().min(1).max(2_147_483_647),
+  name_en: english(80),
+  description_en: english(500),
+  option_groups: translations(10),
+  options: translations(300),
+})
+export type ProductEnglish = Awaited<ReturnType<typeof parseProductEnglish>>
+
+const MAX_PHOTO_BYTES = 150 * 1024
+const photoRequest = z.strictObject({
+  id,
+  image: z.base64().refine((image) => {
+    const bytes = Buffer.from(image, 'base64')
+    // It is served to everybody as a JPEG, so it has to be one.
+    return bytes.length <= MAX_PHOTO_BYTES && bytes.subarray(0, 3).equals(Buffer.of(255, 216, 255))
+  }),
+})
+export type PhotoInput = Awaited<ReturnType<typeof parsePhoto>>
+
 const sectionRequest = z.strictObject({ name: menuName })
 const orderRequest = z.strictObject({ ids: z.array(id).max(500).refine(areUnique) })
 const availabilityRequest = z.strictObject({ is_available: z.boolean() })
@@ -125,6 +156,18 @@ export const parseProductOrder = async (c: Context) => ({
 export const parseProduct = async (c: Context) => ({
   id: parseId(c),
   ...(await parseBody(c, productRequest)),
+})
+export const parseSectionEnglish = async (c: Context) => ({
+  id: parseId(c),
+  ...(await parseBody(c, sectionEnglishRequest)),
+})
+export const parseProductEnglish = async (c: Context) => ({
+  id: parseId(c),
+  ...(await parseBody(c, productEnglishRequest)),
+})
+export const parsePhoto = async (c: Context) => ({
+  productId: parseId(c),
+  ...(await parseBody(c, photoRequest)),
 })
 export const parseAvailability = async (c: Context) => ({
   id: parseId(c),
