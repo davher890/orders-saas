@@ -5,7 +5,7 @@ import { limitBody, parseId } from '../validation'
 import { requestBill } from './bill'
 import { readMenu, readPhoto } from './menu'
 import { createOrder, joinSession } from './orders'
-import { readSessionView } from './session-view'
+import { readReviewUrl, readSessionView } from './session-view'
 import { parseBillRequest, parseOrderRequest, parseQrToken, parseTokenHash } from './validation'
 
 /** Routes for the customer's phone. The contract is docs/api.md. */
@@ -51,9 +51,13 @@ customerRoutes.post('/t/:qr_token/join', async (c) => {
 customerRoutes.get('/session', async (c) => {
   c.header('Cache-Control', 'no-store')
   const tokenHash = await parseTokenHash(c)
-  const view = await withDb(c, (db) => readSessionView(db, tokenHash))
-  if (view.session.status === 'closed') throw new ApiError(410, 'session_closed')
-  return c.json(view)
+  return withDb(c, async (db) => {
+    const view = await readSessionView(db, tokenHash)
+    if (view.session.status === 'closed') {
+      throw new ApiError(410, 'session_closed', { review_url: await readReviewUrl(db, tokenHash) })
+    }
+    return c.json(view)
+  })
 })
 
 customerRoutes.post('/session/bill', limitBody, async (c) => {

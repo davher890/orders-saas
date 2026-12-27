@@ -46,6 +46,7 @@ class ManagerController extends ChangeNotifier {
   /// The venues that this person manages, [_merchantId] among them.
   final List<Merchant> Function() _managed;
 
+  late final venue = Loader(_api.venue, onRefused: _onRefused);
   late final tables = Loader(_api.tables, onRefused: _onRefused);
   late final menu = Loader(_api.menu, onRefused: _onRefused);
   late final staff = Loader(_api.staff, onRefused: _onRefused);
@@ -65,6 +66,7 @@ class ManagerController extends ChangeNotifier {
   );
 
   List<ChangeNotifier> get _parts => [
+    venue,
     tables,
     menu,
     staff,
@@ -111,7 +113,12 @@ class ManagerController extends ChangeNotifier {
 
   /// Every time a page is opened, because others may have changed it.
   Future<void> _load() => switch (_place.page) {
-    ManagerPage.home => Future.wait([tables.load(), menu.load(), staff.load()]),
+    ManagerPage.home => Future.wait([
+      tables.load(),
+      menu.load(),
+      staff.load(),
+      venue.load(),
+    ]),
     ManagerPage.tables => tables.load(),
     // What is being edited must not be replaced by itself.
     ManagerPage.menu || ManagerPage.product => menu.load(),
@@ -344,6 +351,9 @@ class ManagerController extends ChangeNotifier {
     await _onStaffChanged();
     return null;
   }
+
+  Future<void> saveReviewUrl(String? url) =>
+      _change(venue, () => _api.saveReviewUrl(url));
 
   // ---------------------------------------------------------------------- Tables
 

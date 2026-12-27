@@ -23,12 +23,16 @@ class CustomerApp extends StatefulWidget {
     required this.qrToken,
     required this.api,
     required this.store,
+    required this.openLink,
   });
 
   /// Null when the page was not opened from the QR of a table.
   final String? qrToken;
   final CustomerApi api;
   final KeyValueStore store;
+
+  /// Opens another page, without leaving this one.
+  final ValueChanged<String> openLink;
 
   @override
   State<CustomerApp> createState() => _CustomerAppState();
@@ -84,7 +88,10 @@ class _CustomerAppState extends State<CustomerApp> {
           ),
         ),
       ),
-      final controller => HomePage(controller: controller),
+      final controller => HomePage(
+        controller: controller,
+        openLink: widget.openLink,
+      ),
     },
   );
 

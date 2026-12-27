@@ -26,7 +26,12 @@ void main() {
     server.join = () => json(viewJson(status: status, items: items));
     server.session = server.join;
     await tester.pumpWidget(
-      CustomerApp(qrToken: qrToken, api: server.api, store: server.store),
+      CustomerApp(
+        qrToken: qrToken,
+        api: server.api,
+        store: server.store,
+        openLink: (_) {},
+      ),
     );
     await tester.pumpAndSettle();
     await tap(tester, find.text('Mesa'));
@@ -169,7 +174,12 @@ void main() {
     server.menu = () =>
         json(menuJson(pausedUntil: until.toUtc().toIso8601String()));
     await tester.pumpWidget(
-      CustomerApp(qrToken: qrToken, api: server.api, store: server.store),
+      CustomerApp(
+        qrToken: qrToken,
+        api: server.api,
+        store: server.store,
+        openLink: (_) {},
+      ),
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('ha pausado los pedidos'), findsOneWidget);

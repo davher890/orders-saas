@@ -23,7 +23,12 @@ void main() {
 
   Future<void> open(WidgetTester tester) async {
     await tester.pumpWidget(
-      CustomerApp(qrToken: qrToken, api: server.api, store: server.store),
+      CustomerApp(
+        qrToken: qrToken,
+        api: server.api,
+        store: server.store,
+        openLink: (_) {},
+      ),
     );
     await tester.pumpAndSettle();
   }

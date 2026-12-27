@@ -29,6 +29,16 @@ Future<void> startCustomer() async {
       qrToken: qrTokenFromPath(binding.platformDispatcher.defaultRouteName),
       api: CustomerApi(ApiClient()),
       store: store,
+      openLink: _openLink,
     ),
   );
+}
+
+/// A link that is clicked is not taken for an unwanted window.
+void _openLink(String url) {
+  web.HTMLAnchorElement()
+    ..href = url
+    ..target = '_blank'
+    ..rel = 'noopener'
+    ..click();
 }

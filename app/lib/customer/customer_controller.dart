@@ -694,6 +694,9 @@ class CustomerController extends ChangeNotifier {
   DateTime? get viewLoadedAt => _viewLoadedAt;
   bool get joined => _saved.joined;
   bool get tableClosed => _saved.closed;
+
+  /// Where to review the venue, for who has just been there.
+  String? get reviewUrl => _saved.closed ? _saved.reviewUrl : null;
   TableNotice? get tableNotice => _tableNotice;
   bool get refreshing => _refreshing;
   bool get joining => _joining;
@@ -726,7 +729,11 @@ class CustomerController extends ChangeNotifier {
       if (version == _viewVersion) {
         // The API has answered, so an earlier "offline" is no longer true.
         _tableNotice = null;
-        await _dropToken(token, closed: error.code == 'session_closed');
+        await _dropToken(
+          token,
+          closed: error.code == 'session_closed',
+          reviewUrl: error.body['review_url'] as String?,
+        );
         // "Received" next to "closed" would be confusing.
         if (_phase == SendPhase.received) _phase = SendPhase.idle;
       }
@@ -817,7 +824,11 @@ class CustomerController extends ChangeNotifier {
   }
 
   /// Replaces a key that is no longer valid. A pending order keeps its own.
-  Future<void> _dropToken(String token, {required bool closed}) async {
+  Future<void> _dropToken(
+    String token, {
+    required bool closed,
+    String? reviewUrl,
+  }) async {
     await _update(
       (state) => state.token != token
           ? state
@@ -825,6 +836,7 @@ class CustomerController extends ChangeNotifier {
               token: newGuestToken(),
               joined: false,
               closed: closed,
+              reviewUrl: () => reviewUrl,
             ),
     );
     if (!_saved.joined) _view = null;

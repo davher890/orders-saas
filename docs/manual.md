@@ -126,6 +126,13 @@ Si cierras la mesa y queda algo por cobrar, la aplicación te avisa. Lo que apun
 
 > **Cierra siempre la mesa cuando se vaya el grupo.** Mientras esté abierta, lo que pidan los siguientes se sumará a la cuenta anterior y no pasará por la confirmación. Al cerrarla, los móviles de antes ya no pueden ver ni añadir nada.
 
+### Reseñas en Google
+En **Gestión**, abre **Reseñas en Google** y pega el enlace para dejar reseñas de vuestro bar. Lo encontrarás en vuestro Perfil de Empresa de Google, en **Pedir reseñas**.
+
+Desde entonces, cuando cierres una mesa, sus clientes verán en **Mesa** el botón **Dejar una reseña**. Quien rechaces sin confirmar no lo ve. Para dejar de pedirlas, borra el enlace.
+
+No ofrezcas nada a cambio de una reseña: Google no lo permite y puede retirarlas.
+
 ## 6. La carta
 
 En **Gestión**, abre **Carta**. La carta se organiza en secciones, como Bebidas o Raciones, y cada sección tiene sus productos.

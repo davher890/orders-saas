@@ -78,6 +78,10 @@ Quien no tiene cuenta entra con un código que le enseña el encargado en un QR.
 
 `PUT /v1/manager/merchant` con `{ "name" }` → `200` `{ "id", "name" }`. Nombre de 1 a 80 caracteres.
 
+`GET /v1/manager/merchant` → `200` `{ "name", "google_review_url" }`.
+
+`PUT /v1/manager/merchant/review-url` con `{ "google_review_url" }` → `200` con lo mismo. Es un enlace `https` de Google (`g.page`, `maps.app.goo.gl`, `share.google` o `google.*`) de hasta 500 caracteres, o `null` para no pedir reseñas.
+
 ## Mesas
 
 `ManagedTable`: `{ "id", "label", "qr_token", "is_active", "session_status": "pending" | "open" | "bill_requested" | null }`

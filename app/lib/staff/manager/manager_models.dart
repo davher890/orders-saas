@@ -413,3 +413,12 @@ class HistoryPage {
   /// Null on the last page.
   final String? nextCursor;
 }
+
+/// What a manager can set up of the venue itself.
+class Venue {
+  Venue.fromJson(Map<String, dynamic> json)
+    : reviewUrl = json['google_review_url'] as String?;
+
+  /// Where customers review it on Google. Null if they are not asked to.
+  final String? reviewUrl;
+}

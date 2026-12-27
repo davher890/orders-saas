@@ -69,7 +69,7 @@ it('serves a table from its first order until it is closed', async () => {
   expect(await waiter('POST', `/sessions/${sessionId}/close`)).toEqual({ status: 'closed' })
 
   const after = await call('GET', '/v1/session', customer)
-  expect([after.status, after.body]).toEqual([410, { error: 'session_closed' }])
+  expect([after.status, after.body]).toEqual([410, { error: 'session_closed', review_url: null }])
   expect((await order(customer, [4])).status).toBe(410)
   expect((await waiter('GET', '/tables')).tables[0].session).toBeNull()
 })

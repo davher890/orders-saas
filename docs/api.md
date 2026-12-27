@@ -76,6 +76,8 @@ Con clave y sin cuerpo. Une el móvil a la sesión activa. Repetirlo no tiene ef
 ## `GET /v1/session`
 Con clave. Responde `200` con `SessionView`, `404 session_not_found` si la clave no se ha usado, o `410 session_closed`. `Cache-Control: no-store`.
 
+El `410` incluye `review_url`: el enlace para dejar una reseña en Google, o `null` si el bar no lo ha puesto o si la mesa se rechazó sin confirmarla.
+
 ## `POST /v1/session/bill`
 Con clave. Cuerpo: `{ "payment_method": "card" | "cash" }`. Avisa al personal de que la mesa quiere pagar. No se paga nada en la app.
 

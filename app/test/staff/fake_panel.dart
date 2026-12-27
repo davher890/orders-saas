@@ -8,6 +8,7 @@ typedef Row = Map<String, Object?>;
 
 /// The part of the API that manages a venue. It keeps what it is told.
 class FakePanel {
+  String? reviewUrl;
   List<Row> tables = [];
   List<Row> sections = [];
   List<Row> staff = [
@@ -47,6 +48,11 @@ class FakePanel {
         : jsonDecode(request.body) as Row;
     final done = http.Response('', 204);
     switch ((method, parts)) {
+      case ('GET', ['merchant']):
+        return json({'name': 'Bar', 'google_review_url': reviewUrl});
+      case ('PUT', ['merchant', 'review-url']):
+        reviewUrl = body['google_review_url'] as String?;
+        return json(body);
       case ('PUT', ['merchant']):
         return json({'id': 'm1', 'name': body['name']});
 

@@ -7,6 +7,16 @@ const areUnique = (values: unknown[]) => new Set(values).size === values.length
 const role = z.enum(['manager', 'waiter', 'station'])
 
 const merchantRequest = z.strictObject({ name: merchantName })
+/** Only of Google: customers are sent there from our own page. */
+const GOOGLE =
+  /^(g\.page|goo\.gl|maps\.app\.goo\.gl|share\.google|((www|maps|search)\.)?google\.(com|[a-z]{2}|com?\.[a-z]{2}))$/
+const isOfGoogle = (value: string) => {
+  const url = URL.parse(value)
+  return url?.protocol === 'https:' && !url.port && !url.username && GOOGLE.test(url.hostname)
+}
+const reviewUrlRequest = z.strictObject({
+  google_review_url: text(1, 500).refine(isOfGoogle).nullable(),
+})
 const invitationRequest = z.strictObject({ role })
 /** A manager needs an account. */
 const newStaffRequest = z.strictObject({ id, name: accountName, role: role.exclude(['manager']) })
@@ -133,6 +143,8 @@ const historyRequest = z.strictObject({
 })
 export type HistoryQuery = ReturnType<typeof parseHistory>
 
+export const parseReviewUrl = async (c: Context) =>
+  (await parseBody(c, reviewUrlRequest)).google_review_url
 export const parseMerchantName = async (c: Context) => (await parseBody(c, merchantRequest)).name
 export const parseRole = async (c: Context) => (await parseBody(c, invitationRequest)).role
 export const parseLabels = async (c: Context) => (await parseBody(c, tablesRequest)).labels

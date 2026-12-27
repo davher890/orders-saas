@@ -1179,4 +1179,31 @@ void main() {
     ]);
     expect(find.textContaining('Bar Nuevo'), findsWidgets);
   });
+
+  testWidgets('the link for reviews on Google', (tester) async {
+    const route = 'PUT /manager/merchant/review-url';
+    await open(tester, '/manage');
+    await tapOn(tester, find.text('Reseñas en Google'));
+    await tester.pumpAndSettle();
+    final link = field('Enlace para reseñas');
+    for (final wrong in ['http://g.page/r/a', 'https://example.com/g.page']) {
+      await tester.enterText(link, wrong);
+      await tapOn(tester, button('Guardar'));
+      expect(find.textContaining('No es un enlace de Google'), findsOneWidget);
+    }
+    await tester.enterText(link, ' g.page/r/abc/review ');
+    await tapOn(tester, button('Guardar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Se piden al cerrar cada mesa'), findsOneWidget);
+    await tapOn(tester, find.text('Reseñas en Google'));
+    await tester.pumpAndSettle();
+    await tester.enterText(link, '');
+    await tapOn(tester, button('Guardar'));
+    await tester.pumpAndSettle();
+    expect(server.bodies(route), [
+      {'google_review_url': 'https://g.page/r/abc/review'},
+      {'google_review_url': null},
+    ]);
+    expect(find.text('Pídelas al cerrar cada mesa'), findsOneWidget);
+  });
 }
