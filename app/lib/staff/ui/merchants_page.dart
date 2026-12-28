@@ -283,6 +283,7 @@ class _NewMerchantPageState extends State<NewMerchantPage> {
       const SizedBox(height: 8),
       TextButton(
         onPressed: _sending ? null : () => widget.entry.showNewMerchant(false),
+        style: linkButton,
         child: const Text('Volver'),
       ),
     ],

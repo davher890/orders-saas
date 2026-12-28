@@ -6,8 +6,8 @@
     "start_url": "/entrar",
     "scope": "/",
     "display": "standalone",
-    "background_color": "#F3F4F2",
-    "theme_color": "#FFFFFF",
+    "background_color": "#FBF4E9",
+    "theme_color": "#FBF4E9",
     "description": "Carta y pedidos en mesa.",
     "prefer_related_applications": false,
     "icons": [

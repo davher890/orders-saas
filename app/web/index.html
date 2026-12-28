@@ -13,7 +13,7 @@
        the Referer header. `_headers` says the same for hosts that read it. -->
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#fbf4e9">
 
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -26,7 +26,7 @@
 
   <style>
     /* Same colours as lib/shared/theme.dart. */
-    body { margin: 0; background: #f3f4f2; color: #14181c; }
+    body { margin: 0; background: #fbf4e9; color: #2a1a14; }
     #loading {
       position: fixed; inset: 0; box-sizing: border-box; padding: 28px;
       display: flex; flex-direction: column; justify-content: center; align-items: center;
@@ -36,14 +36,14 @@
     #loading p { margin: 10px 0 0; max-width: 26rem; }
     #loading .bar {
       width: 160px; height: 6px; margin-bottom: 24px; border-radius: 3px;
-      background: linear-gradient(#14181c, #14181c) 0 0 / 40% 100% no-repeat #cdd2d5;
+      background: linear-gradient(#8c2f1b, #8c2f1b) 0 0 / 40% 100% no-repeat #d8c3a5;
       animation: slide 1.4s ease-in-out infinite alternate;
     }
     #loading button {
       min-height: 52px; margin-top: 20px; padding: 0 22px; border: 0; border-radius: 10px;
-      background: #14181c; color: #fff; font: inherit; font-weight: bold;
+      background: #2a1a14; color: #fffcf6; font: inherit; font-weight: bold;
     }
-    #loading button:focus-visible { outline: 3px solid #0b4a66; outline-offset: 3px; }
+    #loading button:focus-visible { outline: 3px solid #8c2f1b; outline-offset: 3px; }
     #loading.failed .bar, #loading:not(.failed) button { display: none; }
     @keyframes slide { to { background-position: 100% 0; } }
     @media (prefers-reduced-motion: reduce) { #loading .bar { animation: none; } }

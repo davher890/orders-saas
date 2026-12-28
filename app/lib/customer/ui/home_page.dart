@@ -187,7 +187,7 @@ class _HomePageState extends State<HomePage> {
     final units = _controller.cartUnits;
     Widget cartIcon(IconData icon, {bool selected = false}) => Badge(
       isLabelVisible: units > 0,
-      backgroundColor: selected ? AppColors.accentSoft : AppColors.accent,
+      backgroundColor: selected ? AppColors.gold : AppColors.accent,
       textColor: selected ? AppColors.ink : AppColors.paper,
       // Beside the icon, not on top of it.
       offset: const Offset(13, -5),

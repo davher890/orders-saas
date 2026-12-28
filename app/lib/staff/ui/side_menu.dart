@@ -61,7 +61,7 @@ class StaffViewIcon extends StatelessWidget {
     final icon = Icon(selected ? tab.selected : tab.icon);
     if (view != StaffView.tasks || openTasks == 0) return icon;
     return Badge(
-      backgroundColor: selected ? AppColors.accentSoft : AppColors.accent,
+      backgroundColor: selected ? AppColors.gold : AppColors.accent,
       textColor: selected ? AppColors.ink : AppColors.paper,
       // Beside the icon, not on top of it.
       offset: const Offset(13, -5),

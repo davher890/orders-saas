@@ -111,6 +111,7 @@ class LanguageButton extends StatelessWidget {
         language.value = other;
         onChosen(other);
       },
+      style: linkButton,
       icon: const Icon(Icons.language),
       label: Text(other.label),
     );

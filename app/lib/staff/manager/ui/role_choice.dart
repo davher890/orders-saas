@@ -39,14 +39,12 @@ class RoleChoice extends StatelessWidget {
                   checked: role == value,
                   inMutuallyExclusiveGroup: true,
                   child: Material(
-                    color: role == value
-                        ? AppColors.accentSoft
-                        : AppColors.paper,
+                    color: role == value ? AppColors.selected : AppColors.paper,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(AppSizes.radius),
                       side: BorderSide(
                         color: role == value
-                            ? AppColors.accent
+                            ? AppColors.ink
                             : AppColors.outline,
                         width: role == value ? 2 : 1.5,
                       ),

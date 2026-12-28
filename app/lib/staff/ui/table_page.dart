@@ -64,6 +64,7 @@ class TablePage extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(
                       onPressed: controller.closeTableDetail,
+                      style: linkButton,
                       icon: const Icon(Icons.arrow_back),
                       label: const Text('Todas las mesas'),
                     ),
@@ -252,7 +253,11 @@ class _ItemRow extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(2, 0, 6, 6),
           child: TextButton(
             onPressed: busy ? null : onCancel,
-            child: Text('Quitar', semanticsLabel: 'Quitar ${item.name}'),
+            child: Text(
+              'Quitar',
+              semanticsLabel: 'Quitar ${item.name}',
+              style: actionText,
+            ),
           ),
         ),
     ],

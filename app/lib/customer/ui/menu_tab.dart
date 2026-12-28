@@ -287,7 +287,7 @@ class _MenuTabState extends State<MenuTab> {
                         border: section.id == current
                             ? const Border(
                                 bottom: BorderSide(
-                                  color: AppColors.ink,
+                                  color: AppColors.accent,
                                   width: 4,
                                 ),
                               )
@@ -299,7 +299,7 @@ class _MenuTabState extends State<MenuTab> {
                           section.name,
                           style: text.titleSmall?.copyWith(
                             color: section.id == current
-                                ? null
+                                ? AppColors.accent
                                 : AppColors.inkSoft,
                           ),
                         ),

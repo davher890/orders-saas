@@ -4,9 +4,10 @@
 // Usage: swift scripts/make-icons.swift     (macOS, from the root of the repository)
 import AppKit
 
-let blue = CGColor(srgbRed: 0x0B / 255, green: 0x4A / 255, blue: 0x66 / 255, alpha: 1)
-let white = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
-let amber = CGColor(srgbRed: 1, green: 0xC8 / 255, blue: 0x57 / 255, alpha: 1)
+// Same colours as app/lib/shared/theme.dart.
+let vermouth = CGColor(srgbRed: 0x8C / 255, green: 0x2F / 255, blue: 0x1B / 255, alpha: 1)
+let cream = CGColor(srgbRed: 0xFB / 255, green: 0xF4 / 255, blue: 0xE9 / 255, alpha: 1)
+let gold = CGColor(srgbRed: 0xD9 / 255, green: 0xA4 / 255, blue: 0x41 / 255, alpha: 1)
 
 /// `scale` is that of the drawing. At 1 it fits in the circle that Android and iOS never cut.
 func write(_ path: String, size: Int, scale: CGFloat, rounded: Bool) {
@@ -20,7 +21,7 @@ func write(_ path: String, size: Int, scale: CGFloat, rounded: Bool) {
   context.scaleBy(x: CGFloat(size) / 512, y: -CGFloat(size) / 512)
 
   let square = CGRect(x: 0, y: 0, width: 512, height: 512)
-  context.setFillColor(blue)
+  context.setFillColor(vermouth)
   if rounded {
     context.addPath(CGPath(roundedRect: square, cornerWidth: 112, cornerHeight: 112, transform: nil))
     context.fillPath()
@@ -31,7 +32,7 @@ func write(_ path: String, size: Int, scale: CGFloat, rounded: Bool) {
   context.translateBy(x: 256, y: 256)
   context.scaleBy(x: scale, y: scale)
   context.translateBy(x: -256, y: -256)
-  context.setStrokeColor(white)
+  context.setStrokeColor(cream)
   context.setLineWidth(32)
   context.addPath(
     CGPath(
@@ -39,7 +40,7 @@ func write(_ path: String, size: Int, scale: CGFloat, rounded: Bool) {
       cornerHeight: 60, transform: nil))
   context.strokePath()
 
-  context.setFillColor(amber)
+  context.setFillColor(gold)
   context.fillEllipse(in: CGRect(x: 241, y: 185, width: 30, height: 30))
   context.move(to: CGPoint(x: 182, y: 286))
   context.addArc(

@@ -109,6 +109,7 @@ class BackLink extends StatelessWidget {
     alignment: Alignment.centerLeft,
     child: TextButton.icon(
       onPressed: onPressed,
+      style: linkButton,
       icon: const Icon(Icons.arrow_back),
       label: Text(label),
     ),
@@ -298,8 +299,8 @@ class PickButton extends StatelessWidget {
         onPressed: onPressed,
         style: picked
             ? OutlinedButton.styleFrom(
-                backgroundColor: AppColors.accentSoft,
-                side: const BorderSide(color: AppColors.accent, width: 2),
+                backgroundColor: AppColors.selected,
+                side: const BorderSide(color: AppColors.ink, width: 2),
               )
             : null,
         icon: Icon(switch ((picked, single)) {
@@ -422,6 +423,7 @@ class _RetiredListState extends State<RetiredList> {
                         onPressed: row.onRestore,
                         child: Text(
                           'Restaurar',
+                          style: actionText,
                           semanticsLabel: 'Restaurar ${row.name}',
                         ),
                       ),

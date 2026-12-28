@@ -182,7 +182,7 @@ class _TaskCard extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppSizes.radius),
         side: BorderSide(
-          color: isNew ? AppColors.waiting : AppColors.ink,
+          color: isNew ? AppColors.waitingBright : AppColors.ink,
           width: isNew ? 4 : 2,
         ),
       ),
@@ -194,7 +194,7 @@ class _TaskCard extends StatelessWidget {
                 ? AppColors.ink
                 : delivering
                 ? AppColors.successSoft
-                : AppColors.accentSoft,
+                : AppColors.infoSoft,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
               child: MergeSemantics(
@@ -457,7 +457,10 @@ class TaskButtons extends StatelessWidget {
           children: [
             TextButton(
               onPressed: unlessBusy(() => controller.release(task)),
-              child: Text(task.isMine ? 'Dejar para otro' : 'Liberar aviso'),
+              child: Text(
+                task.isMine ? 'Dejar para otro' : 'Liberar aviso',
+                style: actionText,
+              ),
             ),
             if (task.kind == TaskKind.confirmSession)
               OutlinedButton(

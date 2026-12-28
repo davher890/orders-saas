@@ -17,7 +17,7 @@ flutter run -d chrome --web-port 8080
 
 - **Estado:** todo está en `customer_controller.dart`: carta, carrito, envío y mesa.
 - **Envío:** la clave del móvil y la petición exacta se guardan en localStorage antes del primer intento. Los reintentos mandan los mismos datos con la misma clave. A los 15 minutos, pregunta antes de seguir.
-- **Aspecto:** colores, letra y tamaños están en `lib/shared/theme.dart`. `web/index.html` repite algunos colores para el mensaje de carga.
+- **Aspecto:** colores, letra y tamaños están en `lib/shared/theme.dart`. El rojo vermut es para la marca y los enlaces, nunca para avisar: `test/theme_test.dart` comprueba el contraste. Si cambias un color, cámbialo también en `web/index.html`, `web/manifest.json`, `scripts/make-icons.swift` (los iconos) y las pantallas de inicio de `android/` e `ios/`.
 - **Privacidad:** la dirección de la mesa contiene el código del QR. Por eso `web/index.html` y `web/_headers` (lo lee Cloudflare) piden no indexar y no enviar `Referer`. Solo la portada (`/` y `/landing/`) se puede indexar. `web/robots.txt` no debe bloquear nada, o los buscadores no verían el `noindex`.
 
 ## Portada

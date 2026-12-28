@@ -146,7 +146,7 @@ class _BusyTable extends StatelessWidget {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppSizes.radius),
               side: BorderSide(
-                color: pending ? AppColors.waiting : AppColors.ink,
+                color: pending ? AppColors.waitingBright : AppColors.ink,
                 width: 2,
               ),
             ),
@@ -175,7 +175,7 @@ class _BusyTable extends StatelessWidget {
                               ? const Tag(
                                   icon: Icons.receipt_long_outlined,
                                   label: 'Cuenta pedida',
-                                  color: AppColors.accent,
+                                  color: AppColors.info,
                                 )
                               : const Tag(
                                   icon: Icons.groups_outlined,
@@ -204,13 +204,13 @@ class _BusyTable extends StatelessWidget {
                         label: session.waitingTasks == 1
                             ? '1 aviso sin terminar'
                             : '${session.waitingTasks} avisos sin terminar',
-                        color: AppColors.accent,
+                        color: AppColors.info,
                       ),
                     if (session.hasNewPhoneOrder)
                       const Tag(
                         icon: Icons.smartphone,
                         label: 'Pedido de un móvil nuevo',
-                        color: AppColors.accent,
+                        color: AppColors.info,
                       ),
                   ],
                 ),

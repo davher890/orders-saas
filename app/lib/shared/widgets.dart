@@ -99,7 +99,7 @@ class _FocusRingState extends State<FocusRing> {
 }
 
 enum Tone {
-  info(AppColors.accent, AppColors.accentSoft),
+  info(AppColors.info, AppColors.infoSoft),
   waiting(AppColors.waiting, AppColors.waitingSoft),
   success(AppColors.success, AppColors.successSoft),
   danger(AppColors.danger, AppColors.dangerSoft);
@@ -291,7 +291,7 @@ class NameAndPrice extends StatelessWidget {
   }
 }
 
-/// White block that groups related rows.
+/// Light block that groups related rows.
 class Sheet extends StatelessWidget {
   const Sheet({super.key, required this.children});
 

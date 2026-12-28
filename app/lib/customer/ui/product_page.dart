@@ -216,7 +216,7 @@ class _ProductPageState extends State<ProductPage> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.accentSoft,
+        color: AppColors.infoSoft,
         borderRadius: BorderRadius.circular(AppSizes.radius),
       ),
       child: Column(
@@ -298,8 +298,9 @@ class _ProductPageState extends State<ProductPage> {
     final missing = product.invalidGroups(_chosen);
     final locked = widget.controller.cartLocked;
     if (!locked && missing.isNotEmpty) {
+      final names = missing.map((group) => group.name).join(', ');
       return BottomAction(
-        label: 'Falta elegir: ${missing.map((group) => group.name).join(', ')}',
+        label: tr('Falta elegir: $names', 'Still to choose: $names'),
         secondary: true,
         onPressed: () => _showGroup(missing.first),
       );
@@ -371,7 +372,7 @@ class _OptionRow extends StatelessWidget {
             onTap: onTap,
             child: Container(
               constraints: const BoxConstraints(minHeight: AppSizes.touch),
-              color: chosen ? AppColors.accentSoft : null,
+              color: chosen ? AppColors.selected : null,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               child: Row(
                 children: [
