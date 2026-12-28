@@ -233,7 +233,8 @@ Un solo Worker publica la web y la API en la misma dirección. `/v1/...` es la A
 
 Hay **una sola web**, con una única dirección (acordado el 24 de diciembre de 2026):
 - `/t/{qr_token}`: cliente, sin registro. Es a donde lleva el QR.
-- `/`: personal y panel, con acceso por correo y contraseña, o por QR para quien no tiene correo (`/enter`).
+- `/`: portada pública, en HTML (acordado el 27 de diciembre de 2026). Quien tiene la sesión del personal iniciada pasa a `/entrar`.
+- `/entrar`: personal y panel, con acceso por correo y contraseña, o por QR para quien no tiene correo (`/enter`).
 
 La parte del cliente y la del personal se descargan por separado, según la dirección, para que el cliente no cargue el código del personal. En Android e iOS solo está la app del personal.
 
@@ -393,7 +394,7 @@ Petición de cuenta, tarjeta o efectivo, resumen para el TPV y cierre completo.
 Alta de cuentas y locales, invitaciones, carta, opciones, mesas, impresión de QR, personal, pedidos en curso e historial, e inglés en la web del cliente.
 
 **Entrada al panel** (acordado el 23 de diciembre de 2026)
-1. `/`: acceso con correo y contraseña, y enlace para crear una cuenta. Las mesas de los clientes siguen en `/t/{qr_token}`.
+1. `/entrar`: acceso con correo y contraseña, y enlace para crear una cuenta. Las mesas de los clientes siguen en `/t/{qr_token}`.
 2. Crear cuenta: correo, nombre de usuario y contraseña. Se entra al momento. El nombre es el que ven los compañeros y puede repetirse; se entra siempre con el correo.
 3. Elegir local, entre los de esa persona. Si no tiene ninguno, se le ofrece crear uno. Con uno solo, camareros y tablets entran directamente.
 4. Dentro del local, el encargado accede a Mesas y a Carta. En Carta crea las secciones y los productos de cada una.

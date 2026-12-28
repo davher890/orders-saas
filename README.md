@@ -7,6 +7,7 @@ El cliente escanea el QR de su mesa, ve la carta en el navegador, pide y sigue e
 En desarrollo, en la fase 1 del [diseño](docs/diseno.md). Desplegado para pruebas en [Cloudflare](#desplegar-en-cloudflare) desde el 25 de diciembre de 2026.
 
 **Funciona, en local**
+- Portada pública en `/`: qué hace la app, precio y contacto.
 - Carta de la mesa con fotos, opciones, alérgenos y agotados, en español o en inglés.
 - Cuenta (lo elegido antes de enviarlo) y envío del pedido. Con mala cobertura se reintenta solo, sin duplicarlo.
 - Pedido común de la mesa, con el estado de cada artículo, desde varios móviles.
@@ -28,6 +29,7 @@ En desarrollo, en la fase 1 del [diseño](docs/diseno.md). Desplegado para prueb
 - Notificaciones: la app del personal consulta cada 5 segundos y solo avisa si está abierta.
 - Recuperar la contraseña y verificar el correo.
 - Límites de uso en los pedidos y que el cliente cancele desde su móvil.
+- Aviso legal de la portada, con los datos del titular. Hace falta antes de promocionarla.
 
 **Sin comprobar:**
 - La app en un móvil real, y la versión de iOS, que no se ha compilado. En Android solo se ha compilado.
@@ -40,7 +42,7 @@ En desarrollo, en la fase 1 del [diseño](docs/diseno.md). Desplegado para prueb
 | Carpeta | Contenido |
 |---|---|
 | [`api/`](api/README.md) | API en TypeScript y Hono, sobre Cloudflare Workers |
-| [`app/`](app/README.md) | Flutter: web del cliente y app del personal |
+| [`app/`](app/README.md) | Flutter: web del cliente y app del personal. La portada, en HTML, está en `app/web/landing.html` |
 | `supabase/` | Migraciones y datos de ejemplo |
 | `scripts/` | Base de datos local, cuentas simuladas y usuarios de prueba |
 | `docs/` | [Diseño](docs/diseno.md) y contrato de la API: [cliente](docs/api.md), [cuentas y panel](docs/api-panel.md) y [personal](docs/api-personal.md). [Manual](docs/manual.md) para enseñar a los bares. [Oferta](docs/oferta/oferta.md) comercial, también en [PDF](docs/oferta/oferta.pdf) |
@@ -74,11 +76,17 @@ Desde la raíz del repositorio:
    flutter run -d chrome --web-port 8080
    ```
 
-Hay una sola web: el personal entra en <http://localhost:8080/> y el cliente llega a `/t/…` desde el QR. Usa ese puerto: en local, la API no admite otro.
+Hay una sola web:
+
+- `/`: portada. Quien ya tiene la sesión del personal iniciada pasa directo a la app. Con `flutter run` no se ve: `/` lleva a `/entrar`.
+- `/entrar`: entrada del personal, en local <http://localhost:8080/entrar>.
+- `/t/…`: carta de una mesa. El cliente llega desde el QR.
+
+Usa el puerto 8080: en local, la API no admite otro.
 
 ### Probar con tu propio bar
 
-En <http://localhost:8080>:
+En <http://localhost:8080/entrar>:
 
 1. Pulsa «Crear cuenta». Sirve cualquier correo, aunque no exista, y una contraseña de 8 caracteres o más.
 2. Crea tu bar. El resumen indica lo que falta para recibir pedidos.
@@ -91,7 +99,7 @@ Para añadir un camarero, crea una invitación en «Personal» y abre el enlace 
 
 ### Probar con los datos de ejemplo
 
-Todos entran en <http://localhost:8080> con la contraseña `solo-en-local`, que solo sirve con `npm run dev:local`:
+Todos entran en <http://localhost:8080/entrar> con la contraseña `solo-en-local`, que solo sirve con `npm run dev:local`:
 
 | Correo | Puesto |
 |---|---|
@@ -113,7 +121,7 @@ Mesas de prueba, para entrar como cliente:
 
 **Recorrido de prueba:** pide comida y bebida en Terraza 1, acepta el aviso y confirma la mesa como camarera, marca «Listo» en Cocina y en Barra con la tablet, sirve los dos avisos y cierra la mesa.
 
-Las ventanas de un mismo navegador comparten la sesión. Para tener a la vez camarera y tablet, abre <http://localhost:8080> en una ventana privada para la segunda. Para simular un segundo móvil de cliente, abre la misma mesa en una ventana privada y pulsa «Mesa» y «Ver el pedido de la mesa».
+Las ventanas de un mismo navegador comparten la sesión. Para tener a la vez camarera y tablet, abre <http://localhost:8080/entrar> en una ventana privada para la segunda. Para simular un segundo móvil de cliente, abre la misma mesa en una ventana privada y pulsa «Mesa» y «Ver el pedido de la mesa».
 
 ### Base de datos local
 
@@ -163,7 +171,7 @@ flutter test
 
 ## Desplegar en Cloudflare
 
-Un solo Worker, `orders-api`, publica la web y la API en la misma dirección: `/v1/...` es la API y el resto, la web. Es el entorno `production` de [`api/wrangler.jsonc`](api/wrangler.jsonc).
+Un solo Worker, `orders-api`, publica la web y la API en la misma dirección: `/v1/...` es la API, `/` es la portada y el resto, la app. Es el entorno `production` de [`api/wrangler.jsonc`](api/wrangler.jsonc).
 
 **Una sola vez, antes del primer despliegue**
 
