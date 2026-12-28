@@ -79,7 +79,7 @@
         "VAPID_SUBJECT": "https://orders-api.davher890.workers.dev",
         // Written by scripts/push-keys.mjs, which saves the private one as a secret. That one is not
         // in "required" above, so that this can be published before the keys exist.
-        "VAPID_PUBLIC_KEY": ""
+        "VAPID_PUBLIC_KEY": "BGsdewEOY1DDlyFb_jeByhMWFrRTlehcVG8MCgl7tL8xSDy5nCskyHeOe4sSiK6hWa6l0T5fFBc1axKxFKVrKM4"
       }
     }
   }
