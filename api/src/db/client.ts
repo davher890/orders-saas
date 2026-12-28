@@ -1,7 +1,6 @@
 import { DrizzleQueryError, sql, type SQL } from 'drizzle-orm'
 import { drizzle, type NodePgQueryResultHKT } from 'drizzle-orm/node-postgres'
 import type { PgDatabase } from 'drizzle-orm/pg-core'
-import type { Context } from 'hono'
 import pg from 'pg'
 import { ApiError } from '../errors'
 import * as schema from './schema'
@@ -9,12 +8,15 @@ import * as schema from './schema'
 /** Either the connection itself or a transaction on it. */
 export type Db = PgDatabase<NodePgQueryResultHKT, typeof schema>
 
+/** What a request, the cron and a Durable Object have in common. */
+export type DbContext = { env: Env; executionCtx: Pick<ExecutionContext, 'waitUntil'> }
+
 /**
  * Runs `work` with a connection that lives only for this request: Workers cannot share
  * sockets between requests, and Hyperdrive keeps the real pool.
  */
 export async function withDb<T>(
-  c: Context<{ Bindings: Env }>,
+  c: DbContext,
   work: (db: Db) => Promise<T>,
 ): Promise<T> {
   const client = new pg.Client({

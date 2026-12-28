@@ -7,8 +7,8 @@
     "dev:local": "node ../scripts/dev-api-local.mjs",
     "build:web": "../scripts/build-web.sh",
     "deploy": "npm run build:web && wrangler deploy --env production",
-    "types": "wrangler types",
-    "typecheck": "wrangler types && tsc --noEmit",
+    "types": "wrangler types --strict-vars=false",
+    "typecheck": "npm run types && tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {

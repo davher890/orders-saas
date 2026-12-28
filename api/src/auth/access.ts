@@ -1,8 +1,9 @@
 import { sql } from 'drizzle-orm'
 import type { Context, Hono, MiddlewareHandler } from 'hono'
-import { isoDate, queryRows, withDb, type Db } from '../db/client'
+import { isoDate, queryRows, withDb, type Db, type DbContext } from '../db/client'
 import { ApiError } from '../errors'
 import { sha256 } from '../hash'
+import { announceOpenTask } from '../push/alerts'
 import { id, limitBody, limitLargeBody, parse } from '../validation'
 import { authenticate } from './supabase-auth'
 
@@ -20,6 +21,8 @@ export type Staff = {
   ordersPausedUntil: string | null
   /** The database clock when the request started. */
   now: string
+  /** The hash of the key of their phone, or null for somebody with an account. */
+  keyHash: string | null
 }
 /** Somebody on the staff, who may not be the one making the request. */
 export type StaffRef = Pick<Staff, 'id' | 'merchantId'>
@@ -32,17 +35,28 @@ type App = Hono<{ Bindings: Env }>
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
 /** The body of the 200 response, or nothing for a 204. */
 type Result = object | void
+/**
+ * What is left to do once the connection to the database has been closed. It goes on until the end
+ * even if the phone is locked and drops the request.
+ */
+export type Later = (c: DbContext) => Promise<Result>
 
 type Route<Input, Who> = {
   /** Reads and validates the request. It runs after the token check and before the database. */
   input?: (c: AppContext) => Input | Promise<Input>
   run: (request: { db: Db; input: Input } & Who) => Promise<Result> | Result
 }
-export type StaffRoute<Input> = Route<Input, { staff: Staff }> & {
+export type StaffRoute<Input> = Omit<Route<Input, unknown>, 'run'> & {
+  run: (request: { db: Db; input: Input; staff: Staff; env: Env }) =>
+    | Promise<Result | Later>
+    | Result
+    | Later
   /** Who may call it. */
   roles: readonly Role[]
   /** For the only request that can be larger than the others. */
   largeBody?: boolean
+  /** If it can leave a task open, for the alerts to be sent at once. */
+  opensTasks?: boolean
 }
 
 export const noStore: MiddlewareHandler = async (c, next) => {
@@ -59,7 +73,7 @@ export function addStaffRoute<Input = undefined>(
   app: App,
   method: Method,
   path: string,
-  { roles, largeBody, input, run }: StaffRoute<Input>,
+  { roles, largeBody, opensTasks, input, run }: StaffRoute<Input>,
 ): void {
   app.on(method, path, noStore, largeBody ? limitLargeBody : limitBody, async (c) => {
     const caller = await identify(c)
@@ -68,9 +82,13 @@ export function addStaffRoute<Input = undefined>(
     const result = await withDb(c, async (db) => {
       const staff = await findStaff(db, caller, merchantId)
       if (!roles.includes(staff.role)) throw new ApiError(403, 'forbidden')
-      return run({ db, staff, input: parsed })
+      return run({ db, staff, env: c.env, input: parsed })
     })
-    return send(c, result)
+    if (opensTasks) announceOpenTask(c, merchantId)
+    if (typeof result !== 'function') return send(c, result)
+    const work = (result as Later)(c)
+    c.executionCtx.waitUntil(work.catch(() => {}))
+    return send(c, await work)
   })
 }
 
@@ -170,5 +188,6 @@ async function findStaff(db: Db, caller: Caller, merchantId: string): Promise<St
     onShiftSince: isoDate(found.on_shift_since),
     ordersPausedUntil: isoDate(found.orders_paused_until),
     now: isoDate(found.now),
+    keyHash: 'keyHash' in caller ? caller.keyHash : null,
   }
 }

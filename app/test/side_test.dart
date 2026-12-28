@@ -41,6 +41,28 @@ void main() {
     }
   });
 
+  // On a phone of the staff, its worker also covers the pages of the customers.
+  test('customers have nothing to do with the alerts of the staff', () {
+    final push = RegExp('push-sw|serviceWorker|PushManager|Notification\\b');
+    for (final file in [
+      File('web/landing.html'),
+      for (final folder in ['customer', 'shared'])
+        ...Directory('lib/$folder').listSync(recursive: true).whereType<File>(),
+    ]) {
+      expect(file.readAsStringSync(), isNot(contains(push)), reason: file.path);
+    }
+    final worker = File('web/push-sw.js').readAsStringSync();
+    expect(
+      worker,
+      isNot(matches(RegExp(r"addEventListener\('fetch'|caches\."))),
+    );
+    // It would replace that worker on every visit.
+    expect(
+      File('web/index.html').readAsStringSync(),
+      isNot(contains('{{flutter_bootstrap_js}}')),
+    );
+  });
+
   // They share the storage of the browser.
   test('what each side keeps has its own prefix', () {
     final keys = RegExp(r"\b\w*[kK]ey = '([^']+)'");

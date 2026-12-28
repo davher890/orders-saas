@@ -39,6 +39,31 @@ class PlatformDevice implements Device {
   @override
   set tabNote(String? note) {}
 
+  // Alerts with the phone locked are only on the web for now.
+  @override
+  PushSupport get pushSupport => PushSupport.none;
+
+  @override
+  bool get isIPhone => false;
+
+  @override
+  PushPermission get pushPermission => PushPermission.notAsked;
+
+  @override
+  Future<PushPermission> askPushPermission() async => PushPermission.notAsked;
+
+  @override
+  Future<PushAddress?> subscribeToPush(String publicKey) async => null;
+
+  @override
+  Future<PushAddress?> currentPush() async => null;
+
+  @override
+  Future<void> unsubscribeFromPush() async {}
+
+  @override
+  set onPushChanged(VoidCallback? callback) {}
+
   Future<bool> _call(String method, [Object? argument]) async {
     try {
       await _channel.invokeMethod<void>(method, argument);

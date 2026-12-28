@@ -77,7 +77,58 @@ class FakeDevice implements Device {
 
   @override
   String? tabNote;
+
+  /// By default, as on a phone with the app: without alerts.
+  @override
+  PushSupport pushSupport = PushSupport.none;
+
+  @override
+  bool isIPhone = false;
+
+  @override
+  PushPermission pushPermission = PushPermission.notAsked;
+
+  /// What the person says when asked.
+  PushPermission pushAnswer = PushPermission.granted;
+
+  /// Null if the browser cannot make one.
+  PushAddress? newPush = pushAddress(1);
+  PushAddress? push;
+  final pushKeys = <String>[];
+
+  /// The order of what happens on the phone.
+  final pushLog = <String>[];
+
+  @override
+  Future<PushPermission> askPushPermission() async {
+    pushLog.add('ask');
+    return pushPermission = pushAnswer;
+  }
+
+  @override
+  Future<PushAddress?> subscribeToPush(String publicKey) async {
+    pushKeys.add(publicKey);
+    return push ??= newPush;
+  }
+
+  @override
+  Future<PushAddress?> currentPush() async => push;
+
+  @override
+  Future<void> unsubscribeFromPush() async {
+    if (push != null) pushLog.add('unsubscribe');
+    push = null;
+  }
+
+  @override
+  VoidCallback? onPushChanged;
 }
+
+PushAddress pushAddress(int number) => (
+  endpoint: 'https://push.example.test/$number',
+  p256dh: 'key-$number',
+  auth: 'auth-$number',
+);
 
 typedef Reply = FutureOr<http.Response> Function();
 
@@ -97,6 +148,10 @@ class FakeServer {
   List<Map<String, Object?>> items = [];
   Map<String, Object?> member = staffJson();
   String? pausedUntil;
+
+  /// Null if the server does not send alerts to locked phones.
+  String? pushKey = 'server-key';
+  bool testSent = true;
 
   /// Whose keys these are. By default, of somebody with one venue.
   Map<String, Object?>? account;
@@ -167,6 +222,7 @@ class FakeServer {
           'merchant_name': 'Bar Nuevo',
           'name': 'Marta',
           'role': 'waiter',
+          'has_alerts': true,
         });
       case 'POST /access/redeem':
         member = {
@@ -192,6 +248,12 @@ class FakeServer {
           'on_shift_since': member['on_shift_since'],
           'released_tasks': 0,
         });
+      case 'GET /push':
+        return json({'public_key': pushKey});
+      case 'PUT /push' || 'POST /push/remove':
+        return http.Response('', 204);
+      case 'POST /push/test':
+        return json({'sent': testSent});
       case 'GET /tasks':
         return json({
           'server_time': at(0),

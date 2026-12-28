@@ -10,6 +10,7 @@ import 'device.dart';
 import 'manager/manager_place.dart';
 import 'merchant_access.dart';
 import 'models.dart';
+import 'push_alerts.dart';
 import 'staff_controller.dart';
 import 'staff_session.dart';
 
@@ -38,7 +39,14 @@ enum EntryStep {
 typedef LeftMerchant = ({String name, bool byThemselves});
 
 typedef InvitationInfo = ({String merchantName, StaffRole role});
-typedef AccessInfo = ({String merchantName, String name, StaffRole role});
+typedef AccessInfo = ({
+  String merchantName,
+  String name,
+  StaffRole role,
+
+  /// Whether the server sends alerts to a locked phone.
+  bool hasAlerts,
+});
 
 /// Whether [text] is a link like `https://…/enter#code`.
 bool isAccessLink(String text) => text.contains('/enter#');
@@ -210,6 +218,8 @@ class Entry extends ChangeNotifier {
       _creating = false;
       _signingUp = false;
       unawaited(_forgetMember());
+      // Also when the session has ended on its own: somebody else may come next.
+      unawaited(_forgetPush());
     }
     _wasSignedIn = signedIn;
     notifyListeners();
@@ -222,6 +232,8 @@ class Entry extends ChangeNotifier {
       // It is only a copy of what the API says.
     }
   }
+
+  Future<void> _forgetPush() => PushAlerts.forget(device, _preferences);
 
   // -------------------------------------------------------------------- Account
 
@@ -255,6 +267,9 @@ class Entry extends ChangeNotifier {
     _wanted = null;
     _invitation = null;
     _code = null;
+    // While the server still knows who is asking.
+    await _controller?.push?.remove();
+    await _forgetPush();
     await session.signOut();
   }
 
@@ -411,14 +426,19 @@ class Entry extends ChangeNotifier {
     if (controller == null || _quitting) return;
     final name = controller.staff.merchantName;
     _quitting = true;
+    var stays = true;
     try {
       await controller.sendWaiting();
+      await controller.push?.remove();
       await controller.leaveMerchant();
+      stays = false;
     } on ApiError catch (error) {
       // An earlier attempt had arrived.
       if (error.code != 'not_staff') rethrow;
+      stays = false;
     } finally {
       _quitting = false;
+      if (stays) unawaited(controller.push?.check());
     }
     // Meanwhile, the session may have ended.
     if (controller != _controller) return;
@@ -515,6 +535,7 @@ class Entry extends ChangeNotifier {
         merchantName: json['merchant_name'] as String,
         name: json['name'] as String,
         role: StaffRole.values.byName(json['role'] as String),
+        hasAlerts: json['has_alerts'] == true,
       );
     } catch (_) {
       throw const ApiUnavailable(reached: true);
@@ -527,6 +548,7 @@ class Entry extends ChangeNotifier {
     await session.useCode(code);
     // What was known of whoever used this device before.
     await _forgetMember();
+    await _forgetPush();
     if (code != _code) return;
     dismissAccess();
   }

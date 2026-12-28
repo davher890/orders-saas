@@ -101,12 +101,13 @@ class MerchantAccess extends ChangeNotifier {
           (token) => _client.get(path, token: token, merchant: merchantId),
         );
 
-  Future<Json> post(String path, [Json? body]) => _send(
+  Future<Json> post(String path, [Json? body, Duration? timeout]) => _send(
     (token) => _client.post(
       path,
       token: token,
       merchant: merchant.id,
       body: body == null ? null : jsonEncode(body),
+      timeout: timeout,
     ),
   );
 

@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import pg from 'pg'
 import { afterAll, beforeAll, beforeEach } from 'vitest'
+import type { DbContext } from '../src/db/client'
 import app from '../src/index'
 
 const REPO = join(import.meta.dirname, '../..')
@@ -84,10 +85,30 @@ export function useTestDatabase(env: Partial<Env> = {}) {
     /** Sends a request to the API as a browser would. `merchant` is for the staff routes. */
     call: (method: string, path: string, token?: string, body?: unknown, merchant?: string) =>
       callApi(url, pending, method, path, token, body, env, merchant),
+    /** What has been given to `waitUntil`. */
+    pending,
+    /** What the cron and the Durable Objects are given. */
+    context: (): DbContext => context(url, pending, env),
   }
 }
 
 const NO_LIMIT: RateLimit = { limit: async () => ({ success: true }) }
+
+const context = (databaseUrl: string, pending: Promise<unknown>[], env: Partial<Env>) => ({
+  env: {
+    ALLOWED_ORIGINS: ORIGIN,
+    WEB_URL: ORIGIN,
+    VAPID_SUBJECT: 'https://carta.example',
+    SIGN_IN_LIMIT: NO_LIMIT,
+    ENTRY_LIMIT: NO_LIMIT,
+    HYPERDRIVE: { connectionString: databaseUrl },
+    ...env,
+  } as Env,
+  executionCtx: {
+    waitUntil: (promise: Promise<unknown>) => pending.push(promise),
+    passThroughOnException: () => {},
+  } as unknown as ExecutionContext,
+})
 
 export async function callApi(
   databaseUrl: string,
@@ -99,6 +120,7 @@ export async function callApi(
   env: Partial<Env> = {},
   merchant?: string,
 ) {
+  const { env: bindings, executionCtx } = context(databaseUrl, pending, env)
   const res = await app.request(
     path,
     {
@@ -110,17 +132,8 @@ export async function callApi(
       },
       body: body === undefined || typeof body === 'string' ? body : JSON.stringify(body),
     },
-    {
-      ALLOWED_ORIGINS: ORIGIN,
-      SIGN_IN_LIMIT: NO_LIMIT,
-      ENTRY_LIMIT: NO_LIMIT,
-      HYPERDRIVE: { connectionString: databaseUrl },
-      ...env,
-    },
-    {
-      waitUntil: (promise: Promise<unknown>) => pending.push(promise),
-      passThroughOnException: () => {},
-    } as unknown as ExecutionContext,
+    bindings,
+    executionCtx,
   )
   if (res.headers.get('Content-Type') === 'image/jpeg') {
     const body = Buffer.from(await res.arrayBuffer()) as any

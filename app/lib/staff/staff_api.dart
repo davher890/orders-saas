@@ -1,5 +1,6 @@
 import '../shared/api_client.dart';
 import '../shared/item_status.dart';
+import 'device.dart';
 import 'merchant_access.dart';
 import 'models.dart';
 
@@ -38,6 +39,30 @@ class StaffApi {
       final until = json['orders_paused_until'] as String?;
       return until == null ? null : DateTime.parse(until);
     });
+  }
+
+  /// The key to receive alerts with the phone locked. Null if the server does not
+  /// send them.
+  Future<String?> pushKey() =>
+      _get('/push', (json) => json['public_key'] as String?);
+
+  Future<void> registerPush(PushAddress address) =>
+      _access.put('/v1/staff/push', {
+        'endpoint': address.endpoint,
+        'p256dh': address.p256dh,
+        'auth': address.auth,
+      });
+
+  Future<void> removePush(String endpoint) =>
+      _post('/push/remove', {'endpoint': endpoint});
+
+  /// Returns whether the alert has left for this phone. The server waits 5 seconds
+  /// before sending it, and may take 10 to answer.
+  Future<bool> testPush(String endpoint) async {
+    final json = await _access.post('/v1/staff/push/test', {
+      'endpoint': endpoint,
+    }, const Duration(seconds: 20));
+    return _parse(() => json['sent'] as bool);
   }
 
   Future<TaskList> tasks() => _get('/tasks', TaskList.fromJson);

@@ -5,6 +5,7 @@ import { refreshSession, signIn, signOut, signUp, type Session } from '../auth/s
 import { logError, withDb } from '../db/client'
 import { acceptInvitation, lookUpInvitation } from '../manager/invitations'
 import { endAccess, lookUpAccess, readAccountOfKey, redeemAccess } from '../manager/staff-access'
+import { readVapidKeys } from '../push/config'
 import { limitBody } from '../validation'
 import { createMerchant, NO_NAME, readAccount, saveName, type Account } from './account'
 import {
@@ -71,7 +72,9 @@ accountRoutes.post('/invitations/lookup', noStore, limitBody, async (c) => {
 accountRoutes.post('/access/lookup', noStore, limitBody, async (c) => {
   const codeHash = await parseCodeHash(c)
   await limitEntry(c)
-  return c.json(await withDb(c, (db) => lookUpAccess(db, codeHash)))
+  const access = await withDb(c, (db) => lookUpAccess(db, codeHash))
+  // For an iPhone, where they only work in the installed app: the code must be used there.
+  return c.json({ ...access, has_alerts: readVapidKeys(c.env) !== undefined })
 })
 
 accountRoutes.post('/access/redeem', noStore, limitBody, async (c) => {

@@ -2,9 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/api_client.dart';
 import '../../shared/widgets.dart';
+import '../device.dart';
 import '../entry.dart';
+import '../models.dart';
 import 'entry_parts.dart';
 import 'invitation_page.dart';
+import 'push_view.dart';
 
 /// A code for somebody without an account. It works once, so it is not used until
 /// the person says so.
@@ -111,6 +114,14 @@ class _AccessPageState extends State<AccessPage> {
             icon: Icons.logout,
             title: 'Se cerrará la sesión de $previous',
             body: 'Es la que está abierta ahora en este dispositivo.',
+          ),
+        ],
+        if (info.hasAlerts &&
+            info.role != StaffRole.station &&
+            _entry.device.pushSupport == PushSupport.needsInstall) ...[
+          const SizedBox(height: 14),
+          InstallFirst(
+            link: '${_entry.device.webAddress}/enter#${_entry.code}',
           ),
         ],
         const SizedBox(height: 24),

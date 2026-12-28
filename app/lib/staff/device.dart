@@ -3,6 +3,20 @@ import 'dart:ui' show VoidCallback;
 
 import 'device_native.dart' if (dart.library.js_interop) 'device_web.dart';
 
+/// Whether alerts can arrive with the phone locked.
+enum PushSupport {
+  available,
+
+  /// An iPhone or iPad only allows it from the Home Screen, not in the browser.
+  needsInstall,
+  none,
+}
+
+enum PushPermission { notAsked, granted, denied }
+
+/// Where to send the alerts of this phone, and the keys to encrypt them.
+typedef PushAddress = ({String endpoint, String p256dh, String auth});
+
 /// What the phone, tablet or browser can do beyond showing the app. Everything here
 /// is best effort: nothing may depend on it, and it never throws.
 abstract interface class Device {
@@ -41,4 +55,28 @@ abstract interface class Device {
   /// null outside a browser.
   String? get tabNote;
   set tabNote(String? note);
+
+  PushSupport get pushSupport;
+
+  /// Also an iPad.
+  bool get isIPhone;
+
+  PushPermission get pushPermission;
+
+  /// Shows the question of the browser. Call it straight from a tap, before waiting
+  /// for anything: otherwise, an iPhone refuses.
+  Future<PushPermission> askPushPermission();
+
+  /// The address of this phone for [publicKey], new only if needed. Null if it
+  /// could not be made.
+  Future<PushAddress?> subscribeToPush(String publicKey);
+
+  /// The one there is now, if any.
+  Future<PushAddress?> currentPush();
+
+  /// No alert reaches this phone from here on, from any venue.
+  Future<void> unsubscribeFromPush();
+
+  /// Called when the browser has changed the address on its own.
+  set onPushChanged(VoidCallback? callback);
 }

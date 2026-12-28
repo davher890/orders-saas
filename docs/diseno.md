@@ -120,9 +120,9 @@ Tipos: `confirm_session` (confirmar mesa), `deliver` (llevar artículos) y `bill
 | 0 s | Notificación con sonido a todos los que están en turno |
 | 30 s | Se repite |
 | 60 s | Se repite |
-| 2 min | Se avisa también al encargado y se destaca en cocina y barra |
+| 2 min | Se avisa también a los encargados, aunque no estén en turno. Destacarlo en cocina y barra está pendiente |
 
-Después se repite cada 2 minutos (*). Un aviso aceptado pero sin terminar en 5 minutos (*) vuelve a quedar libre. Al abrir la app o recuperar la conexión, se carga siempre la lista completa.
+Después se repite cada 2 minutos (*) y deja de sonar a los 30 (acordado el 28 de diciembre de 2026). El aviso sigue en la lista. Un aviso aceptado pero sin terminar en 5 minutos (*) vuelve a quedar libre. Al abrir la app o recuperar la conexión, se carga siempre la lista completa.
 
 **Dos camareros.** Aceptar es una única actualización condicionada a que el aviso siga `open`. Solo una puede ganar; el otro ve quién lo ha aceptado.
 
@@ -209,8 +209,8 @@ flowchart LR
     API --> DB[(Supabase Postgres, UE)]
     API --> AU[Supabase Auth]
     API <--> DO[Durable Object por local]
-    DO -- WebSocket --> S
-    DO --> F[Firebase Cloud Messaging]
+    DO -. WebSocket, pendiente .-> S
+    DO --> F[Web Push: servicio de avisos del navegador]
     F --> S
 ```
 
@@ -228,8 +228,8 @@ Un solo Worker publica la web y la API en la misma dirección. `/v1/...` es la A
 |---|---|
 | Validación | Zod |
 | Acceso a Postgres | Drizzle a través de Hyperdrive |
-| Tiempo real y reenvío de avisos | Un Durable Object por local, con WebSockets y alarmas |
-| Notificaciones | Firebase Cloud Messaging |
+| Tiempo real y reenvío de avisos | Un Durable Object por local, con alarmas y, más adelante, WebSockets |
+| Notificaciones | Web Push, desde la web y sin Firebase (acordado el 28 de diciembre de 2026). Las apps de Android e iOS no las reciben por ahora |
 
 Hay **una sola web**, con una única dirección (acordado el 24 de diciembre de 2026):
 - `/t/{qr_token}`: cliente, sin registro. Es a donde lleva el QR.
@@ -248,7 +248,7 @@ La parte del cliente y la del personal se descargan por separado, según la dire
 - La cuenta (lo elegido, aún sin enviar) y los envíos pendientes se guardan en el móvil. El botón distingue entre «Enviando», «Recibido» y «Sin conexión, reintentando».
 
 **Envío de avisos**
-- Al guardar un aviso, la API avisa al Durable Object del local, que lo envía por WebSocket y como notificación.
+- Al guardar un aviso, la API avisa al Durable Object del local, que lo envía como notificación. El envío por WebSocket está pendiente.
 - El Durable Object programa alarmas para repetirlo y escalarlo mientras siga libre.
 - Una tarea programada cada minuto revisa la base de datos, por si el primer envío falló.
 
@@ -295,7 +295,6 @@ Las de acceso, turno, avisos, mesas, cocina y barra están detalladas en [api-pe
 
 | Método y ruta | Uso |
 |---|---|
-| `PUT /v1/staff/device` | Registrar el teléfono para recibir avisos |
 | `PUT /v1/staff/products/{id}/availability` | Marcar como agotado |
 | `GET /v1/staff/live` | WebSocket con los cambios del local |
 
@@ -372,7 +371,7 @@ La última decide si la idea queda validada. El tiempo del TPV se cronometra en 
 1. Pedido del cliente (hecho).
 2. Trabajo del personal, con consulta cada 5 segundos (hecho).
 3. Panel del local (fase 4) (hecho).
-4. Conexión en vivo y notificaciones, que completan la fase 1.
+4. Notificaciones con el móvil bloqueado (hecho el 28 de diciembre de 2026, sin probar en móviles reales) y conexión en vivo, que completan la fase 1.
 5. Fases 2, 3, 5 y 6.
 
 ### Fase 1. Recorrido completo
@@ -426,4 +425,4 @@ Estos datos no bloquean la aprobación del diseño, pero sí el calendario:
 - Fecha deseada del piloto y primer local.
 - TPV que usa ese local.
 - Identificador definitivo de la app. Ahora es `com.example.orders_app`, que no sirve para publicar.
-- Cuentas de Cloudflare, Supabase, Firebase, Google Play y Apple Developer.
+- Cuentas de Cloudflare, Supabase, Google Play y Apple Developer.

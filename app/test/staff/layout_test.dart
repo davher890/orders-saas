@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:orders_app/staff/device.dart';
 
 import 'support.dart';
 
@@ -23,6 +24,7 @@ void main() {
   setUpAll(loadFonts);
 
   for (final (width, height, scale) in const [
+    (320.0, 568.0, 1.0),
     (360.0, 640.0, 1.0),
     (360.0, 640.0, 2.0),
     (640.0, 360.0, 1.0),
@@ -73,6 +75,7 @@ void main() {
       await prepare(tester);
       final harness = Harness();
       final server = harness.server;
+      harness.device.pushSupport = PushSupport.available;
       await harness.open(tester);
       server.reply('POST /login', () => apiError(401, 'invalid_credentials'));
       await tester.enterText(find.byType(TextField).first, 'ana@bar.test');
@@ -103,6 +106,12 @@ void main() {
         ];
       await tapOn(tester, button('Entrar'));
       await check(tester);
+      await tapOn(tester, button('Activar avisos'));
+      await tester.pumpAndSettle();
+      await tapOn(tester, button('Probar aviso'));
+      await check(tester);
+      await tapOn(tester, button('Hecho'));
+      await tester.pumpAndSettle();
       // Something wrong at the same time takes the most space.
       server.always['GET /tasks'] = offline;
       server.reply('POST /tasks/t3/complete', offline);
@@ -197,6 +206,9 @@ void main() {
       await goTo(tester, '/invite#abcDEF-_0123456789abcDEF-_0123456789abcdefg');
       await check(tester);
       await tapOn(tester, button('Ahora no'));
+      harness.device
+        ..isIPhone = true
+        ..pushSupport = PushSupport.needsInstall;
       await goTo(tester, '/enter#abcDEF-_0123456789abcDEF-_0123456789abcdefg');
       await check(tester);
       await tapOn(tester, button('Ahora no'));

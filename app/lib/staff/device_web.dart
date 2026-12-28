@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 import 'dart:math';
@@ -220,6 +221,161 @@ class PlatformDevice implements Device {
           : window.sessionStorage.setItem(_tabKey, note);
     } catch (_) {
       // Storage may be full or blocked.
+    }
+  }
+
+  // ------------------------------------------------------------------------ Push
+
+  static const _workerUrl = '/push-sw.js';
+
+  /// The browser may never answer, for example without a connection.
+  static const _pushTimeout = Duration(seconds: 15);
+
+  @override
+  bool get isIPhone {
+    final navigator = window.navigator;
+    return RegExp('iPhone|iPad|iPod').hasMatch(navigator.userAgent) ||
+        // An iPad says that it is a Mac.
+        navigator.userAgent.contains('Macintosh') &&
+            navigator.maxTouchPoints > 1;
+  }
+
+  @override
+  PushSupport get pushSupport {
+    try {
+      if (isIPhone &&
+          !window.matchMedia('(display-mode: standalone)').matches) {
+        return PushSupport.needsInstall;
+      }
+      return window.isSecureContext &&
+              window.navigator.has('serviceWorker') &&
+              window.has('PushManager') &&
+              window.has('Notification')
+          ? PushSupport.available
+          : PushSupport.none;
+    } catch (_) {
+      return PushSupport.none;
+    }
+  }
+
+  static PushPermission _permission(String name) => switch (name) {
+    'granted' => PushPermission.granted,
+    'denied' => PushPermission.denied,
+    _ => PushPermission.notAsked,
+  };
+
+  @override
+  PushPermission get pushPermission {
+    try {
+      return _permission(Notification.permission);
+    } catch (_) {
+      return PushPermission.notAsked;
+    }
+  }
+
+  @override
+  Future<PushPermission> askPushPermission() async {
+    try {
+      // Nothing may be awaited before this line.
+      final answer = await Notification.requestPermission().toDart;
+      return _permission(answer.toDart);
+    } catch (_) {
+      return pushPermission;
+    }
+  }
+
+  @override
+  Future<PushAddress?> subscribeToPush(String publicKey) async {
+    try {
+      return await _subscribe(publicKey).timeout(_pushTimeout);
+    } catch (_) {
+      // Without a connection, or a browser without a push service.
+      return null;
+    }
+  }
+
+  Future<PushAddress?> _subscribe(String publicKey) async {
+    final workers = window.navigator.serviceWorker;
+    await workers.register(_workerUrl.toJS).toDart;
+    final manager = (await workers.ready.toDart).pushManager;
+    final current = await manager.getSubscription().toDart;
+    if (current != null) {
+      final key = current.options.applicationServerKey;
+      if (key == null || _base64Url(key) == publicKey.replaceAll('=', '')) {
+        return _address(current);
+      }
+      // Made for another key of the server, which can no longer use it.
+      await current.unsubscribe().toDart;
+    }
+    final made = await manager
+        .subscribe(
+          PushSubscriptionOptionsInit(
+            userVisibleOnly: true,
+            applicationServerKey: publicKey.toJS,
+          ),
+        )
+        .toDart;
+    return _address(made);
+  }
+
+  static PushAddress? _address(PushSubscription subscription) {
+    final p256dh = subscription.getKey('p256dh');
+    final auth = subscription.getKey('auth');
+    return p256dh == null || auth == null
+        ? null
+        : (
+            endpoint: subscription.endpoint,
+            p256dh: _base64Url(p256dh),
+            auth: _base64Url(auth),
+          );
+  }
+
+  static String _base64Url(JSArrayBuffer buffer) =>
+      base64Url.encode(buffer.toDart.asUint8List()).replaceAll('=', '');
+
+  Future<PushSubscription?> _currentSubscription() async {
+    final registration = await window.navigator.serviceWorker
+        .getRegistration('/')
+        .toDart;
+    return registration?.pushManager.getSubscription().toDart;
+  }
+
+  @override
+  Future<PushAddress?> currentPush() async {
+    try {
+      final current = await _currentSubscription().timeout(_pushTimeout);
+      return current == null ? null : _address(current);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> unsubscribeFromPush() async {
+    try {
+      final current = await _currentSubscription().timeout(_pushTimeout);
+      await current?.unsubscribe().toDart.timeout(_pushTimeout);
+    } catch (_) {
+      // There is none, or this browser does not have it.
+    }
+  }
+
+  VoidCallback? _onPushChanged;
+  late final _onWorkerMessage = ((MessageEvent event) {
+    // The only message of push-sw.js.
+    if (event.data.dartify() == 'push-changed') _onPushChanged?.call();
+  }).toJS;
+
+  @override
+  set onPushChanged(VoidCallback? callback) {
+    _onPushChanged = callback;
+    try {
+      final workers = window.navigator.serviceWorker;
+      callback == null
+          ? workers.removeEventListener('message', _onWorkerMessage)
+          : workers.addEventListener('message', _onWorkerMessage);
+    } catch (_) {
+      // Not in this browser, or without HTTPS.
     }
   }
 }

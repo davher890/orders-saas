@@ -8,6 +8,7 @@ import '../entry.dart';
 import '../manager/manager_place.dart';
 import '../manager/ui/manager_view.dart';
 import '../models.dart';
+import '../push_alerts.dart';
 import '../staff_controller.dart';
 import 'account_dialog.dart';
 import 'parts.dart';
@@ -253,6 +254,8 @@ class _ShiftSwitch extends StatelessWidget {
     final tasks = controller.myTasks;
     // An accidental tap here would silence every new task.
     if (onShift) {
+      const nobodyLeft =
+          'Si no queda nadie en turno, los clientes no podrán pedir.';
       final goOn = await askFirst(
         context,
         title: '¿Terminar el turno?',
@@ -264,8 +267,15 @@ class _ShiftSwitch extends StatelessWidget {
                 : 'Tienes ${tasks.length} avisos sin terminar '
                       '(${{for (final task in tasks) task.tableLabel}.join(', ')}). '
                       'Volverán a estar por aceptar.',
-          'Dejarás de recibir avisos. Si no queda nadie en turno, los clientes '
-              'no podrán pedir.',
+          controller.role == StaffRole.manager &&
+                  // The server may have this phone, even if not checked yet.
+                  const {
+                    PushState.on,
+                    PushState.pending,
+                  }.contains(controller.push?.state)
+              ? 'Solo te avisaremos de lo que lleve 2 minutos sin aceptar. '
+                    '$nobodyLeft'
+              : 'Dejarás de recibir avisos. $nobodyLeft',
         ].join('\n\n'),
         yes: 'Terminar turno',
       );

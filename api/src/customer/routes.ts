@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { withDb } from '../db/client'
 import { ApiError } from '../errors'
+import { announceOpenTask } from '../push/alerts'
 import { limitBody, parseId } from '../validation'
 import { requestBill } from './bill'
 import { readMenu, readPhoto } from './menu'
@@ -33,7 +34,8 @@ customerRoutes.post('/t/:qr_token/orders', limitBody, async (c) => {
   const qrToken = parseQrToken(c)
   const request = await parseOrderRequest(c)
   return withDb(c, async (db) => {
-    const { orderId, created } = await createOrder(db, qrToken, tokenHash, request)
+    const { orderId, created, alert } = await createOrder(db, qrToken, tokenHash, request)
+    if (alert) announceOpenTask(c, alert)
     const view = await readSessionView(db, tokenHash)
     return c.json({ order_id: orderId, view }, created ? 201 : 200)
   })
@@ -64,7 +66,8 @@ customerRoutes.post('/session/bill', limitBody, async (c) => {
   const tokenHash = await parseTokenHash(c)
   const { payment_method } = await parseBillRequest(c)
   return withDb(c, async (db) => {
-    await requestBill(db, tokenHash, payment_method)
+    const alert = await requestBill(db, tokenHash, payment_method)
+    if (alert) announceOpenTask(c, alert)
     return c.json(await readSessionView(db, tokenHash))
   })
 })

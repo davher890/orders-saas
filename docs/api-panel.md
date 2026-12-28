@@ -64,7 +64,7 @@ Quien no tiene cuenta entra con un código que le enseña el encargado en un QR.
 |---|---|---|
 | `POST /v1/manager/staff` | Encargado | `{ "id", "name", "role" }` → `StaffEntry`. El `id` lo genera la app; `role` no puede ser `manager` |
 | `POST /v1/manager/staff/{id}/access` | Encargado | `{ "code", "expires_at" }`. Anula el acceso anterior de esa persona |
-| `POST /v1/access/lookup` | Cualquiera, sin entrar | `{ "code" }` → `{ "merchant_name", "name", "role" }`. No gasta el código |
+| `POST /v1/access/lookup` | Cualquiera, sin entrar | `{ "code" }` → `{ "merchant_name", "name", "role", "has_alerts" }`. No gasta el código. `has_alerts` indica si hay [avisos en el móvil](api-personal.md#avisos-en-el-móvil) |
 | `POST /v1/access/redeem` | Cualquiera, sin entrar | `{ "code", "key" }` → `{ "account": Account }` |
 
 - `key` es `qr_` y 32 bytes aleatorios en base64url. Después va en `Authorization: Bearer`. Ni `code` ni `key` se guardan: solo su SHA-256.

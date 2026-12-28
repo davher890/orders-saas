@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import app from '../src/index'
+import { newPhone } from './push-support'
 import { answer, merchantOf, refusal, useStaffApi, userId, type Person } from './staff-support'
 import { merchantId, optionId, productId, sectionId, tableId } from './support'
 
@@ -43,6 +44,8 @@ const product = (section = sectionId(1)) => ({
   option_groups: [],
 })
 const itemBody = (id: string) => ({ item_ids: [id] })
+const PHONE = newPhone()
+const endpointBody = () => ({ endpoint: PHONE.endpoint })
 const available = () => ({ is_available: false })
 
 const ROUTES: Route[] = [
@@ -53,6 +56,10 @@ const ROUTES: Route[] = [
   route(floor, 'POST', '/staff/tasks/:id/claim', { missing: 'task_not_found' }),
   route(floor, 'POST', '/staff/tasks/:id/release', { missing: 'task_not_found' }),
   route(floor, 'POST', '/staff/tasks/:id/complete', { missing: 'task_not_found' }),
+  route(floor, 'GET', '/staff/push'),
+  route(floor, 'PUT', '/staff/push', { body: () => PHONE, status: 204 }),
+  route(everyone, 'POST', '/staff/push/remove', { body: endpointBody, status: 204 }),
+  route(floor, 'POST', '/staff/push/test', { body: endpointBody }),
   route(floor, 'GET', '/staff/tables'),
   route(floor, 'GET', '/staff/sessions/:id', { missing: 'session_not_found' }),
   route(floor, 'POST', '/staff/sessions/:id/confirm', { missing: 'session_not_found' }),

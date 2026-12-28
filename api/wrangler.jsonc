@@ -1,13 +1,18 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "orders-api",
-  "main": "src/index.ts",
+  "main": "src/worker.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
   // Without this, publishing deletes the variables saved in the Cloudflare dashboard, and staff
   // could not sign in. It applies to every environment.
   "keep_vars": true,
+  // One object per merchant sends the alerts to the phones of the staff, and the cron sends each
+  // minute what they have missed: see src/push/alerts.ts.
+  "durable_objects": { "bindings": [{ "name": "ALERTS", "class_name": "MerchantAlerts" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MerchantAlerts"] }],
+  "triggers": { "crons": ["* * * * *"] },
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
@@ -24,13 +29,21 @@
     { "name": "ENTRY_LIMIT", "namespace_id": "71202", "simple": { "limit": 30, "period": 60 } }
   ],
   // Taken from .dev.vars in development, and set with `wrangler secret put` elsewhere. Only
-  // these are passed to the Worker: any other key in .dev.vars stays out of it.
+  // these are passed to the Worker: any other key in .dev.vars stays out of it. In development,
+  // one that is missing only gives a warning.
   "secrets": {
-    "required": ["SUPABASE_URL", "SUPABASE_ANON_KEY"]
+    "required": ["SUPABASE_URL", "SUPABASE_ANON_KEY", "VAPID_PRIVATE_KEY"]
   },
   "vars": {
     // Comma-separated origins allowed to call the API from a browser. Here, the web of the README.
-    "ALLOWED_ORIGINS": "http://localhost:8080"
+    "ALLOWED_ORIGINS": "http://localhost:8080",
+    // The web that an alert opens.
+    "WEB_URL": "http://localhost:8080",
+    // Who the push services can contact. They want https, also in development.
+    "VAPID_SUBJECT": "https://orders-api.davher890.workers.dev",
+    // Optional: without it and its private key there are no alerts. Replaced by the one that
+    // scripts/push-keys.mjs writes in .dev.vars.
+    "VAPID_PUBLIC_KEY": ""
   },
   // What is published: the API and the web at the same address. Everything above is for
   // development. Hyperdrive, limits, secrets and vars are not inherited, so they are here again.
@@ -55,9 +68,19 @@
         { "name": "SIGN_IN_LIMIT", "namespace_id": "71203", "simple": { "limit": 5, "period": 60 } },
         { "name": "ENTRY_LIMIT", "namespace_id": "71204", "simple": { "limit": 30, "period": 60 } }
       ],
+      "durable_objects": { "bindings": [{ "name": "ALERTS", "class_name": "MerchantAlerts" }] },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MerchantAlerts"] }],
+      "triggers": { "crons": ["* * * * *"] },
       "secrets": { "required": ["SUPABASE_URL", "SUPABASE_ANON_KEY"] },
-      // The web is at the same address, so no other origin is allowed.
-      "vars": { "ALLOWED_ORIGINS": "" }
+      "vars": {
+        // The web is at the same address, so no other origin is allowed.
+        "ALLOWED_ORIGINS": "",
+        "WEB_URL": "https://orders-api.davher890.workers.dev",
+        "VAPID_SUBJECT": "https://orders-api.davher890.workers.dev",
+        // Written by scripts/push-keys.mjs, which saves the private one as a secret. That one is not
+        // in "required" above, so that this can be published before the keys exist.
+        "VAPID_PUBLIC_KEY": "BGsdewEOY1DDlyFb_jeByhMWFrRTlehcVG8MCgl7tL8xSDy5nCskyHeOe4sSiK6hWa6l0T5fFBc1axKxFKVrKM4"
+      }
     }
   }
 }

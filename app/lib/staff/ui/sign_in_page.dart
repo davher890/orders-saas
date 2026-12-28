@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../shared/api_client.dart';
 import '../../shared/theme.dart';
 import '../../shared/widgets.dart';
+import '../device.dart';
 import '../entry.dart';
 import 'entry_parts.dart';
 import 'paste_invitation.dart';
@@ -28,8 +29,14 @@ class SignInPage extends StatelessWidget {
       PasteInvitationButton(entry: entry),
       const SizedBox(height: 8),
       Text(
-        '¿No tienes correo? Pide a tu encargado o encargada un QR para entrar y '
-        'escanéalo con la cámara del móvil.',
+        // On an iPhone, the camera opens links in Safari, never in the app.
+        entry.device.isIPhone &&
+                entry.device.pushSupport != PushSupport.needsInstall
+            ? '¿No tienes correo? Pide a tu encargado o encargada un enlace para '
+                  'entrar, cópialo sin abrirlo y pégalo en «Tengo una '
+                  'invitación».'
+            : '¿No tienes correo? Pide a tu encargado o encargada un QR para '
+                  'entrar y escanéalo con la cámara del móvil.',
         style: Theme.of(context).textTheme.bodyMedium
             ?.copyWith(color: AppColors.inkSoft),
       ),
