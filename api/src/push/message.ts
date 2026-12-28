@@ -48,7 +48,7 @@ const pushMessage = (webUrl: string, tag: string, title: string, body: string) =
       dir: 'ltr',
       tag,
       renotify: true,
-      navigate: `${webUrl}/entrar`,
+      navigate: `${webUrl}/login`,
       silent: false,
     },
   })

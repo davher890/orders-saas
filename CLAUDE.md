@@ -4,7 +4,7 @@ Diseño completo: [docs/diseno.md](docs/diseno.md). Aprobado el 23 de diciembre 
 
 ## Estructura
 - `api/`: TypeScript y Hono en Cloudflare Workers. Es lo único que se conecta a Supabase.
-- `app/`: Flutter. Una sola web para todos: `/` es la portada, en HTML (`web/landing.html`); `/entrar`, la entrada del personal; y `/t/{qr_token}`, el cliente. En Android e iOS solo está la app del personal. `lib/customer/` y `lib/staff/` no se importan entre sí; lo común va en `lib/shared/`. El cliente no debe descargar el código del personal.
+- `app/`: Flutter. Una sola web para todos: `/` es la portada, en HTML (`web/landing.html`); `/login`, la entrada del personal; y `/t/{qr_token}`, el cliente. En Android e iOS solo está la app del personal. `lib/customer/` y `lib/staff/` no se importan entre sí; lo común va en `lib/shared/`. El cliente no debe descargar el código del personal.
 - `supabase/migrations/`: base de datos, schema `orders`.
 
 ## Comandos

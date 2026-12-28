@@ -210,7 +210,7 @@ describe('the test alert', () => {
       dir: 'ltr',
       tag: 'test',
       renotify: true,
-      navigate: 'http://localhost:8080/entrar',
+      navigate: 'http://localhost:8080/login',
       silent: false,
     })
   })

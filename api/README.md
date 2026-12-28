@@ -19,7 +19,7 @@ Sin la contraseña de la base de datos, la primera instalación se puede hacer a
 `SUPABASE_DB_URL` solo la usa ese script: puedes borrarla después y volver a ponerla para aplicar otra migración.
 
 Con `npm run dev:local`:
-- Los seis usuarios de prueba entran con la contraseña `solo-en-local`, que solo sirve aquí.
+- Los seis usuarios de prueba entran con la contraseña `local-only`, que solo sirve aquí.
 - Las cuentas nuevas se guardan en `.dev-db/auth-users.json` y siguen ahí al reiniciar. `scripts/dev-db.sh reset` las borra. Al reiniciar hay que volver a entrar.
 - La contraseña `12345678` se rechaza por débil, para poder ver ese error.
 - Necesita la base de datos en marcha (`scripts/dev-db.sh start`) y no funciona con ninguna otra.

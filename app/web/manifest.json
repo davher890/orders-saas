@@ -3,7 +3,7 @@
     "short_name": "Pedidos",
     "lang": "es",
     "id": "/",
-    "start_url": "/entrar",
+    "start_url": "/login",
     "scope": "/",
     "display": "standalone",
     "background_color": "#FBF4E9",

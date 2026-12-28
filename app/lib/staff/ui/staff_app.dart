@@ -135,7 +135,7 @@ class _Addresses extends PlatformRouteInformationProvider {
       from.pathSegments.lastOrNull == 'new';
 
   static String _part(Uri uri) => switch (uri.pathSegments.firstOrNull) {
-    _ when uri.path == staffEntrance => 'sign-in',
+    _ when isStaffEntrance(uri.path) => 'sign-in',
     null || '' || 'sign-up' => 'sign-in',
     final part && ('invite' || 'enter' || 'merchants') => part,
     _ => 'inside',

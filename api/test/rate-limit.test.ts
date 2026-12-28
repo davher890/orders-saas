@@ -49,7 +49,7 @@ it('sign-ups are stopped', async () => {
     call('POST', '/v1/auth/sign-up', undefined, {
       email: `new${n}@example.com`,
       name: 'Nueva',
-      password: 'una frase larga',
+      password: 'a long password',
     })
   for (let i = 0; i < 5; i++) expect((await signUp(i)).status).toBe(200)
   expect(answer(await signUp(5))).toEqual(TOO_MANY)

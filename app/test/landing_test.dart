@@ -25,6 +25,29 @@ void main() {
     expect(page, contains('href="$staffEntrance"'));
   });
 
+  test('every link to a section, also an old one, reaches it', () {
+    final ids = {
+      for (final match in RegExp(r'\bid="([^"]+)"').allMatches(page)) match[1],
+    };
+    final links = {
+      for (final match in RegExp(r'href="#([^"]+)"').allMatches(page)) match[1],
+    };
+    expect(links, isNotEmpty);
+    expect(ids, containsAll(links));
+
+    final list = RegExp(r'const renamed = \{(.*?)\};', dotAll: true);
+    final renamed = {
+      for (final match in RegExp(
+        r"'([a-z-]+)': '([a-z-]+)'",
+      ).allMatches(list.firstMatch(page)![1]!))
+        match[1]: match[2],
+    };
+    expect(renamed, hasLength(13));
+    expect(ids, containsAll(renamed.values));
+    // An old address that is in use again would lead to the wrong section.
+    expect(ids.intersection(renamed.keys.toSet()), isEmpty);
+  });
+
   test('every file it uses exists, and none comes from outside', () {
     final files = {
       for (final match in RegExp(r'/landing/[\w./-]+\.\w+').allMatches(page))

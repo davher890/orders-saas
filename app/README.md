@@ -3,7 +3,7 @@
 Una sola web para todos, con una única entrada, `lib/main.dart`:
 
 - `/t/{qr_token}`: cliente. Es a donde lleva el QR de la mesa.
-- `/entrar` y cualquier otra dirección: personal. En la web publicada, `/` es la portada (`web/landing.html`), que no usa Flutter; con `flutter run` y en el móvil, `/` lleva a `/entrar`.
+- `/login` y cualquier otra dirección: personal. En la web publicada, `/` es la portada (`web/landing.html`), que no usa Flutter; con `flutter run` y en el móvil, `/` lleva a `/login`. La dirección anterior, `/entrar`, sigue llevando a `/login`: la usan marcadores, webs instaladas y avisos ya enviados.
 
 ```bash
 flutter run -d chrome --web-port 8080
@@ -22,7 +22,7 @@ flutter run -d chrome --web-port 8080
 
 ## Portada
 
-`web/landing.html` y `web/landing/` son la página pública de presentación: HTML y CSS, sin nada de fuera. Quien tiene una sesión del personal guardada en ese navegador pasa directo a `/entrar`: un script al principio de la página comprueba que existe, con la clave de `StaffSession.storageKey`. Si cambia una, hay que cambiar la otra; `test/landing_test.dart` lo comprueba.
+`web/landing.html` y `web/landing/` son la página pública de presentación: HTML y CSS, sin nada de fuera. Quien tiene una sesión del personal guardada en ese navegador pasa directo a `/login`: un script al principio de la página comprueba que existe, con la clave de `StaffSession.storageKey`. Si cambia una, hay que cambiar la otra; `test/landing_test.dart` lo comprueba.
 
 Las letras son Fraunces y Source Sans 3, tal como las sirve Google Fonts, con su licencia OFL al lado.
 
@@ -44,7 +44,7 @@ Está en `lib/staff/manager/` y solo lo ven los encargados. `manager_controller.
 
 | Dirección | Pantalla |
 |---|---|
-| `/entrar`, `/sign-up` | Entrar y crear cuenta |
+| `/login`, `/sign-up` | Entrar y crear cuenta |
 | `/invite#<token>` | Invitación. El token se quita de la barra al aceptarla o dejarla |
 | `/merchants`, `/merchants/new` | Elegir y crear bar |
 | `/tasks`, `/tables`, `/kitchen`, `/bar` | Servicio |

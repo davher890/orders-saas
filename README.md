@@ -82,15 +82,15 @@ Desde la raíz del repositorio:
 
 Hay una sola web:
 
-- `/`: portada. Quien ya tiene la sesión del personal iniciada pasa directo a la app. Con `flutter run` no se ve: `/` lleva a `/entrar`.
-- `/entrar`: entrada del personal, en local <http://localhost:8080/entrar>.
+- `/`: portada. Quien ya tiene la sesión del personal iniciada pasa directo a la app. Con `flutter run` no se ve: `/` lleva a `/login`.
+- `/login`: entrada del personal, en local <http://localhost:8080/login>. La dirección anterior, `/entrar`, redirige aquí.
 - `/t/…`: carta de una mesa. El cliente llega desde el QR.
 
 Usa el puerto 8080: en local, la API no admite otro.
 
 ### Probar con tu propio bar
 
-En <http://localhost:8080/entrar>:
+En <http://localhost:8080/login>:
 
 1. Pulsa «Crear cuenta». Sirve cualquier correo, aunque no exista, y una contraseña de 8 caracteres o más.
 2. Crea tu bar. El resumen indica lo que falta para recibir pedidos.
@@ -103,7 +103,7 @@ Para añadir un camarero, crea una invitación en «Personal» y abre el enlace 
 
 ### Probar con los datos de ejemplo
 
-Todos entran en <http://localhost:8080/entrar> con la contraseña `solo-en-local`, que solo sirve con `npm run dev:local`:
+Todos entran en <http://localhost:8080/login> con la contraseña `local-only`, que solo sirve con `npm run dev:local`:
 
 | Correo | Puesto |
 |---|---|
@@ -125,7 +125,7 @@ Mesas de prueba, para entrar como cliente:
 
 **Recorrido de prueba:** pide comida y bebida en Terraza 1, acepta el aviso y confirma la mesa como camarera, marca «Listo» en Cocina y en Barra con la tablet, sirve los dos avisos y cierra la mesa.
 
-Las ventanas de un mismo navegador comparten la sesión. Para tener a la vez camarera y tablet, abre <http://localhost:8080/entrar> en una ventana privada para la segunda. Para simular un segundo móvil de cliente, abre la misma mesa en una ventana privada y pulsa «Mesa» y «Ver el pedido de la mesa».
+Las ventanas de un mismo navegador comparten la sesión. Para tener a la vez camarera y tablet, abre <http://localhost:8080/login> en una ventana privada para la segunda. Para simular un segundo móvil de cliente, abre la misma mesa en una ventana privada y pulsa «Mesa» y «Ver el pedido de la mesa».
 
 ### Probar los avisos con el móvil bloqueado
 

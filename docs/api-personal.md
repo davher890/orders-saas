@@ -116,7 +116,7 @@ Solo `waiter` y `manager`, menos `remove`, que admite todos los roles.
   "notification": {
     "title": "Terraza 8", "body": "Llevar de cocina · espera 2 min · Taberna La Alpargata Verde",
     "lang": "es", "dir": "ltr", "tag": "<id del aviso>", "renotify": true,
-    "navigate": "https://…/entrar", "silent": false
+    "navigate": "https://…/login", "silent": false
   }
 }
 ```

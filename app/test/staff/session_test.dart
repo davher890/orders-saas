@@ -245,29 +245,34 @@ void main() {
       harness.server.always['POST /refresh'] = () =>
           apiError(401, 'session_expired');
       await harness.open(tester);
-      await goTo(tester, '/entrar');
+      await goTo(tester, '/login');
       expect(find.text('Tu sesión ha caducado'), findsOneWidget);
-      expect(addressShown(tester).path, '/entrar');
+      expect(addressShown(tester).path, '/login');
       // Nothing for the page at `/` to jump with, so there is no loop.
       expect(harness.store.values[StaffSession.storageKey], isEmpty);
     });
 
-    testWidgets('`/` and `/entrar` are the same way in', (tester) async {
+    testWidgets('`/`, `/login` and the old `/entrar` are the same way in', (
+      tester,
+    ) async {
       await harness.open(tester);
       expect(find.text('Acceso del personal'), findsOneWidget);
-      expect(addressShown(tester).path, '/entrar');
-      for (final path in ['/', '/entrar', '/entrar/']) {
+      expect(addressShown(tester).path, '/login');
+      for (final path in ['/', '/login', '/login/', '/entrar', '/entrar/']) {
         await goTo(tester, '/sign-up');
         expect(find.text('Acceso del personal'), findsNothing);
         await goTo(tester, path);
         expect(find.text('Acceso del personal'), findsOneWidget, reason: path);
+        expect(addressShown(tester).path, '/login');
       }
       await signIn(tester);
       expect(addressShown(tester).path, '/tasks');
       // Once inside, it stays where it was.
-      await goTo(tester, '/entrar');
-      expect(find.text('Nada por aceptar'), findsOneWidget);
-      expect(addressShown(tester).path, '/tasks');
+      for (final path in ['/login', '/entrar']) {
+        await goTo(tester, path);
+        expect(find.text('Nada por aceptar'), findsOneWidget);
+        expect(addressShown(tester).path, '/tasks');
+      }
     });
 
     testWidgets('an address opened without a session is kept for later', (
@@ -296,7 +301,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Tu sesión ha caducado'), findsOneWidget);
       expect(find.text('Sigues en turno'), findsNothing);
-      expect(addressShown(tester).path, '/entrar');
+      expect(addressShown(tester).path, '/login');
     });
   });
 }

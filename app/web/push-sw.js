@@ -3,7 +3,8 @@
 // cache: without them, it does not touch any page.
 'use strict';
 
-const ENTRANCE = '/entrar';
+// Alerts that were sent before it was renamed carry `/entrar`, which leads here too.
+const ENTRANCE = '/login';
 
 self.addEventListener('install', () => self.skipWaiting());
 

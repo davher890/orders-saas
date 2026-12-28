@@ -197,7 +197,7 @@ describe('who gets each alert', () => {
       title: 'Terraza 1',
       body: `Confirmar mesa · ${VENUE}`,
       tag: id,
-      navigate: 'http://localhost:8080/entrar',
+      navigate: 'http://localhost:8080/login',
     })
     expect(headers.get('Topic')).toMatch(/^[\da-f]{32}$/)
     await pass(35)

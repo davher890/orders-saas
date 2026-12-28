@@ -5,7 +5,7 @@ import { LocalAuthServer } from './server.mjs'
 import { STAFF } from './staff.mjs'
 
 /** For the six people of the seed. Only this stand-in accepts it. */
-export const STAFF_PASSWORD = 'solo-en-local'
+export const STAFF_PASSWORD = 'local-only'
 /** Refused as Supabase refuses leaked passwords, to be able to try that error. */
 const WEAK_PASSWORDS = ['12345678', 'password', 'contraseña']
 
