@@ -33,7 +33,9 @@ Las letras son Fraunces y Source Sans 3, tal como las sirve Google Fonts, con su
 - **Estado:** `staff_controller.dart` reúne turno, avisos y mesas; `station_queue.dart`, la cola de cocina o barra. Cada lista es un `Feed` (`feed.dart`): consulta cada 5 segundos solo si está a la vista, nunca dos veces a la vez, y descarta lo que se pidió antes de la última acción.
 - **Sesión:** `staff_session.dart` renueva la clave una sola vez aunque fallen varias peticiones. Perder la conexión no cierra la sesión. Se guarda cifrada en Android y en el llavero en iOS. En la web va en localStorage sin cifrar: usa solo navegadores del local.
 - **«Listo» y «Entregado»:** esperan 5 segundos por si hay que deshacerlos, porque la API no permite volver atrás (`undo_window.dart`). Se envían antes si se cambia de pantalla, se cierra la sesión o la app pasa a segundo plano. «Entregado», también antes de terminar el turno; si no llega, el turno sigue abierto.
-- **Avisos:** suenan y vibran solo con la app abierta. En el navegador, solo después de tocar la página una vez; en iPhone, el navegador no vibra. La pantalla no se apaga en las tablets de cocina y barra (en la web hace falta HTTPS o localhost).
+- **Avisos con la app abierta:** suenan y vibran al consultar la lista. En el navegador, solo después de tocar la página una vez; en iPhone, el navegador no vibra. La pantalla no se apaga en las tablets de cocina y barra (en la web hace falta HTTPS o localhost).
+- **Avisos con el móvil bloqueado:** solo en la web. `push_alerts.dart` pide permiso, registra el móvil en la API y lo da de baja al cerrar sesión; `web/push-sw.js` enseña el aviso. En iPhone hace falta abrir la web desde la pantalla de inicio. Si la API no tiene clave (`public_key` nula), no aparece nada.
+- **`web/index.html` no usa `flutter_bootstrap_js`:** registraría en cada visita un service worker de Flutter que ocuparía el lugar de `push-sw.js`, y los avisos dejarían de llegar.
 - **Código nativo:** sonido, vibración, pantalla encendida, compartir e imprimir están en `MainActivity.kt` y `AppDelegate.swift`.
 
 ### Panel de gestión

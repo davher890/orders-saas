@@ -80,6 +80,44 @@ Errores: `409 claimed_by_other` (salvo encargado), `409 task_finished`, `404 tas
 Solo entregas. Sus artículos pasan a `served`. `200` con `{ "task_id" }`, también si ya estaba terminada.
 Errores: `409 not_claimed`, `409 claimed_by_other` (salvo encargado), `409 task_finished` si se canceló, `409 wrong_kind` en `confirm_session` y `bill`, `404 task_not_found`.
 
+## Avisos en el móvil
+Un aviso libre se envía como notificación a los móviles que la tengan activada: al momento, a los 30 s, a los 60 s, a los 2 min y después cada 2 min, hasta los 28. La reciben los `waiter` y `manager` en turno y, desde los 2 min, también los `manager` fuera de turno. Se detiene cuando alguien acepta el aviso, y empieza de nuevo si queda libre otra vez o si se le une un plato.
+
+La notificación solo es una ayuda: la lista de avisos es la de `GET /v1/staff/tasks`. Lleva la mesa, qué hacer y el nombre del local, nunca notas, productos ni importes.
+
+Solo `waiter` y `manager`, menos `remove`, que admite todos los roles.
+
+### `GET /v1/staff/push`
+`200` con `{ "public_key": string | null }`, la clave para suscribir el navegador. Con `null`, los avisos no están configurados y la app no los ofrece.
+
+### `PUT /v1/staff/push`
+`{ "endpoint", "p256dh", "auth" }`, tal como los da el navegador, en base64url sin `=`. `204`. Activa los avisos de este local en este móvil; repetirlo actualiza las claves.
+
+- Si antes usaba el móvil otra persona, deja de recibir ahí los suyos, en todos sus locales.
+- Se desactivan solos al dejar el local, al ser desactivado, con un código nuevo o al salir sin cuenta.
+- `400 invalid_request` si están mal formados o `endpoint` no es de Google, Apple, Mozilla o Microsoft.
+
+### `POST /v1/staff/push/remove`
+`{ "endpoint" }`. `204`, también si no estaba. Solo para este local.
+
+### `POST /v1/staff/push/test`
+`{ "endpoint" }`. Envía un aviso de prueba a ese móvil a los 5 s, para dar tiempo a bloquearlo, si es de quien lo pide y está activado en este local. Sale aunque el móvil corte la conexión.
+
+`200` con `{ "sent": boolean }`: `true` si el servicio del navegador lo ha aceptado. Responde después de enviarlo, normalmente en algo más de 5 s y como mucho en unos 15; si no hay nada que enviar, al momento. `429 too_many_requests` con más de 5 por minuto.
+
+### Contenido
+```json
+{
+  "web_push": 8030,
+  "notification": {
+    "title": "Terraza 8", "body": "Llevar de cocina · espera 2 min · Taberna La Alpargata Verde",
+    "lang": "es", "dir": "ltr", "tag": "<id del aviso>", "renotify": true,
+    "navigate": "https://…/entrar", "silent": false
+  }
+}
+```
+`body` empieza por «Confirmar mesa», «Llevar de cocina», «Llevar de barra» o «Piden la cuenta». Las repeticiones añaden cuánto espera el cliente. Al final va siempre el nombre del local, recortado si pasa de 80 caracteres. `tag` es `test` en el de prueba.
+
 ## Mesas
 Solo `waiter` y `manager`.
 

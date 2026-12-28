@@ -34,7 +34,7 @@ SUPABASE_URL=https://<proyecto>.supabase.co
 SUPABASE_ANON_KEY=<clave publicable>
 SUPABASE_SERVICE_ROLE_KEY=<clave secreta>
 ```
-Al desplegar, las dos primeras se guardan como secretos: `npx wrangler secret put <NOMBRE> --env production`. El Worker solo recibe esas dos, aunque el archivo tenga más: la clave secreta es solo para `scripts/dev-auth-users.mjs`, que crea los usuarios de prueba. Sin las dos primeras, la API arranca y el acceso del personal responde `500`.
+Al desplegar, las dos primeras se guardan como secretos: `npx wrangler secret put <NOMBRE> --env production`. El Worker solo recibe esas dos y las claves de los avisos, aunque el archivo tenga más: la clave secreta es solo para `scripts/dev-auth-users.mjs`, que crea los usuarios de prueba. Sin las dos primeras, la API arranca y el acceso del personal responde `500`.
 
 Una ruta nueva se añade siempre con una de estas dos funciones de `src/auth/access.ts`. Una prueba falla si alguna no está en su lista:
 - `addStaffRoute`, para `/v1/staff/...` y `/v1/manager/...`: comprueba la clave, que la persona trabaja en el local de `X-Merchant-Id`, y su rol.
@@ -42,8 +42,26 @@ Una ruta nueva se añade siempre con una de estas dos funciones de `src/auth/acc
 
 Un cambio hecho desde el panel usa además `asManager`, en `src/manager/lock.ts`, que bloquea el local y vuelve a comprobar el rol.
 
+## Avisos en el móvil
+Los avisos libres llegan al móvil del personal como notificación (Web Push), también con el móvil bloqueado. El código está en `src/push/`, y las rutas, en [api-personal.md](../docs/api-personal.md#avisos-en-el-móvil).
+
+- **Envío:** cada local tiene un Durable Object (`MerchantAlerts`, en `src/worker.ts`) que envía a la hora exacta. Un cron revisa cada minuto lo que se haya perdido. Los dos reservan el aviso con la misma actualización condicionada, así que no se repite.
+- **Una ruta nueva que pueda dejar libre un aviso** lleva `opensTasks: true`. Si se olvida, el aviso sale con el cron, hasta un minuto tarde.
+- **Sin claves** no se envía nada y la app no los ofrece. Lo demás funciona igual.
+
+Claves, desde la raíz:
+```bash
+node scripts/push-keys.mjs local        # las guarda en api/.dev.vars
+node scripts/push-keys.mjs production   # la privada, como secreto en Cloudflare; la pública, en wrangler.jsonc
+```
+La segunda se ejecuta una vez, con la sesión de Cloudflare iniciada, y después se guarda en git `wrangler.jsonc` y se publica. Con claves nuevas, cada móvil tiene que volver a activar los avisos.
+
+Antes de publicar este código, que es lo que ocurre al fusionarlo en `main`, aplica su migración (`20261228140000_add_push_alerts.sql`): sin ella fallan «Listo» y devolver un aviso.
+
+En local, los avisos funcionan con `npm run dev:local`, pero el cron no salta solo: `curl http://localhost:8787/cdn-cgi/local/scheduled`.
+
 ## Pruebas
-`npm test` necesita la base de datos local en marcha. Cada archivo de pruebas crea su propia base de datos `orders_test_*` y la borra al terminar. Nunca usan `orders_dev` ni llaman a Supabase: `test/supabase-stub.ts` lo sustituye.
+`npm test` necesita la base de datos local en marcha. Cada archivo de pruebas crea su propia base de datos `orders_test_*` y la borra al terminar. Nunca usan `orders_dev` ni llaman a Supabase: `test/supabase-stub.ts` lo sustituye. Tampoco envían notificaciones de verdad: `test/push-support.ts` hace de servicio de los navegadores y descifra lo que recibe.
 
 ## Hyperdrive
 Guarda las conexiones con Supabase del Worker publicado. Se crea una vez, en `api/`, con la sesión de Cloudflare iniciada (`npx wrangler login`):

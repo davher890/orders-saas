@@ -16,6 +16,7 @@ En desarrollo, en la fase 1 del [diseño](docs/diseno.md). Desplegado para prueb
   - Camarero: turno, avisos, confirmar o rechazar mesas, cambiar un grupo de mesa, preparar bebidas, servir, dividir la cuenta, cobrar y cerrar.
   - Cocina y barra: cola de pedidos, «Empezar» y «Listo».
   - Encargado: todo lo anterior, y terminar o liberar avisos de otras personas.
+  - Avisos con el móvil bloqueado, desde la web y sin instalar nada de una tienda. Se repiten si nadie los acepta y, a los 2 minutos, llegan también a los encargados.
 - Panel del local, para el encargado:
   - Crear una cuenta con correo, nombre y contraseña, y crear o elegir bar. Una persona puede tener varios.
   - Mesas, de una en una o varias a la vez, con su QR para imprimir. Se pueden retirar y se puede renovar el QR.
@@ -26,12 +27,14 @@ En desarrollo, en la fase 1 del [diseño](docs/diseno.md). Desplegado para prueb
   - Estadísticas por día: ventas, mesas, media por mesa, esperas, horas y lo más pedido. Quien lleva varios locales los ve juntos.
 
 **Todavía no**
-- Notificaciones: la app del personal consulta cada 5 segundos y solo avisa si está abierta.
+- Conexión en vivo: la app del personal consulta cada 5 segundos.
+- Avisos con el móvil bloqueado en las apps de Android e iOS: solo llegan a la web.
 - Recuperar la contraseña y verificar el correo.
 - Límites de uso en los pedidos y que el cliente cancele desde su móvil.
 - Aviso legal de la portada, con los datos del titular. Hace falta antes de promocionarla.
 
 **Sin comprobar:**
+- Los avisos en un móvil real: que lleguen y suenen con la pantalla bloqueada, en Android y en iPhone.
 - La app en un móvil real, y la versión de iOS, que no se ha compilado. En Android solo se ha compilado.
 - Escanear un QR impreso en papel.
 
@@ -123,6 +126,14 @@ Mesas de prueba, para entrar como cliente:
 
 Las ventanas de un mismo navegador comparten la sesión. Para tener a la vez camarera y tablet, abre <http://localhost:8080/entrar> en una ventana privada para la segunda. Para simular un segundo móvil de cliente, abre la misma mesa en una ventana privada y pulsa «Mesa» y «Ver el pedido de la mesa».
 
+### Probar los avisos con el móvil bloqueado
+
+1. Crea las claves, una sola vez, desde la raíz: `node scripts/push-keys.mjs local`. Reinicia la API.
+2. Entra como camarera en Chrome y, en «Avisos», pulsa «Activar avisos» y después «Probar aviso». Llega a los 5 segundos. Usa los servidores de Google, así que hace falta internet.
+3. Pide desde Terraza 1 y no aceptes el aviso: se repite a los 30 y a los 60 segundos.
+
+Sin las claves, la app no ofrece los avisos y lo demás funciona igual. Cómo funcionan: [api/README.md](api/README.md#avisos-en-el-móvil).
+
 ### Base de datos local
 
 - `scripts/dev-db.sh start` la pone en marcha, aplica las migraciones nuevas sin borrar nada y restaura los datos de ejemplo, con solo la camarera en turno.
@@ -189,7 +200,9 @@ Un solo Worker, `orders-api`, publica la web y la API en la misma dirección: `/
 
 4. Guardar `SUPABASE_URL` y `SUPABASE_ANON_KEY` como secretos del Worker. Nunca `SUPABASE_SERVICE_ROLE_KEY`.
 
-Desde entonces, cada cambio en `main` se publica solo. Desde un ordenador se hace con `npm run deploy`, en `api/`.
+5. Crear las claves de los avisos y guardar en git la pública. Ver [api/README.md](api/README.md#avisos-en-el-móvil). Sin ellas, todo funciona menos los avisos con el móvil bloqueado.
+
+Desde entonces, cada cambio en `main` se publica solo, así que una migración nueva se aplica en Supabase antes de fusionar su PR. Desde un ordenador se hace con `npm run deploy`, en `api/`.
 
 `npm run build:web` descarga Flutter si no está instalado. La versión está en `scripts/build-web.sh`. Al cambiar la de desarrollo, cámbiala también ahí.
 

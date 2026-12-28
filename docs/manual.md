@@ -68,7 +68,38 @@ En **Avisos** aparece lo que hay que hacer, sin tener que buscarlo:
 
 Si pulsas **Entregado** por error, tienes 5 segundos para **Deshacer**.
 
-> **Los avisos solo suenan con la aplicación abierta en la pantalla.** Con el móvil bloqueado o en otra aplicación no llega nada. Tenedla a la vista durante el turno, miradla a menudo y tocad la pantalla una vez al abrirla: sin eso, el navegador no deja que suene.
+> **Si no activas los avisos en tu móvil, solo suenan con la aplicación abierta en la pantalla.** En ese caso, tenla a la vista durante el turno y toca la pantalla una vez al abrirla: sin eso, el navegador no deja que suene.
+
+### Avisos con el móvil bloqueado
+Cada persona los activa una vez en su móvil. Las tablets de cocina y barra no los tienen.
+
+**En Android,** con Chrome: en **Avisos**, pulsa **Activar avisos** y permite las notificaciones.
+
+**En iPhone** hace falta iOS 16.4 o posterior y abrir Pedidos desde la pantalla de inicio:
+1. Abre Pedidos en Safari, pulsa **Compartir** y elige **Añadir a pantalla de inicio**.
+2. Abre Pedidos desde su icono nuevo y entra otra vez.
+3. En **Avisos**, pulsa **Activar avisos** y permite las notificaciones.
+
+**En iPhone y sin correo,** el enlace para entrar sirve una sola vez, así que no lo gastes en Safari. Al escanear el QR, pulsa **Copiar enlace** en lugar de **Entrar**. Añade Pedidos a la pantalla de inicio, ábrelo desde su icono, pulsa **Tengo una invitación** y pega el enlace. Si ya habías entrado en Safari, pide otro QR a tu encargado.
+
+Después, pulsa **Probar aviso** y bloquea el móvil: el aviso sale a los 5 segundos. Para probar otra vez o desactivarlos, entra en **Tu cuenta**, arriba a la derecha.
+
+Cada aviso dice la mesa, qué hay que hacer y el nombre del bar.
+
+**Cuándo suenan:**
+
+| Tiempo sin que nadie lo acepte | A quién avisa |
+|---|---|
+| Al momento, a los 30 segundos y al minuto | A quien esté en turno |
+| A los 2 minutos, y después cada 2 | A quien esté en turno y a los encargados, aunque no lo estén |
+| A los 30 minutos | Deja de sonar, pero sigue en la lista |
+
+Si alguien deja un aviso para otro, o queda listo otro plato para llevar a esa mesa, se empieza a contar de nuevo.
+
+**Ten en cuenta:**
+- En silencio, en No molestar o en un modo de concentración, puede que no suenen. Sin conexión no llegan.
+- Al cerrar sesión, ese móvil deja de recibirlos. Quien entre después tiene que activar los suyos.
+- Son una ayuda: mirad la lista de **Avisos** de vez en cuando.
 
 ### El primer pedido de cada mesa
 El primer pedido lo confirma siempre un camarero. Hasta entonces, cocina y barra no lo ven. Así, nadie puede hacer pedidos falsos con una foto del QR a una mesa vacía.
@@ -231,9 +262,9 @@ En **Personal**, pulsa **Invitar**, elige el puesto y envíale el enlace. Crear�
 
 ### Qué hacer si…
 
-**Pierde el móvil o se lo roban.** Hazlo cuanto antes: en **Personal**, abre el menú de su nombre y pulsa **Cambiar de móvil**. El anterior deja de funcionar en ese momento, aunque todavía no haya escaneado el QR nuevo.
+**Pierde el móvil o se lo roban.** Hazlo cuanto antes: en **Personal**, abre el menú de su nombre y pulsa **Cambiar de móvil**. El anterior deja de funcionar y de recibir avisos en ese momento, aunque todavía no haya escaneado el QR nuevo.
 
-**Cambia de móvil.** Es lo mismo: **Cambiar de móvil** y que escanee el QR con el nuevo. Cada persona puede usar un solo móvil a la vez.
+**Cambia de móvil.** Es lo mismo: **Cambiar de móvil** y que escanee el QR con el nuevo. Allí tiene que volver a activar los avisos. Cada persona puede usar un solo móvil a la vez.
 
 **Deja el bar.** En el menú de su nombre, pulsa **Desactivar**. Pierde el acceso en ese momento, termina su turno y los avisos que tuviera sin terminar vuelven a quedar libres para sus compañeros.
 
