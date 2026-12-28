@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:orders_app/customer/format.dart';
 import 'package:orders_app/customer/saved_state.dart';
 import 'package:orders_app/customer/ui/customer_app.dart';
-import 'package:orders_app/shared/allergens.dart';
 import 'package:orders_app/shared/language.dart';
 import 'package:orders_app/shared/photo.dart';
 
@@ -151,6 +151,29 @@ void main() {
     expect(await readLanguage(server.store), isNull);
     server.store.values['customer.v1.language'] = 'xx';
     expect(await readLanguage(server.store), isNull);
+  });
+
+  test('the currency of the menu is named in both, except the euro', () {
+    List<String?> notes() => Currency.values.map(currencyNote).toList();
+    expect(notes(), [
+      null,
+      'Precios en dólares estadounidenses (USD)',
+      'Precios en pesos mexicanos (MXN)',
+      'Precios en pesos colombianos (COP)',
+      'Precios en pesos chilenos (CLP)',
+      'Precios en pesos argentinos (ARS)',
+      'Precios en soles peruanos (PEN)',
+    ]);
+    language.value = Language.en;
+    expect(notes(), [
+      null,
+      'Prices in US dollars (USD)',
+      'Prices in Mexican pesos (MXN)',
+      'Prices in Colombian pesos (COP)',
+      'Prices in Chilean pesos (CLP)',
+      'Prices in Argentine pesos (ARS)',
+      'Prices in Peruvian soles (PEN)',
+    ]);
   });
 
   test('every allergen has its English name', () {
