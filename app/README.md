@@ -3,7 +3,7 @@
 Una sola web para todos, con una única entrada, `lib/main.dart`:
 
 - `/t/{qr_token}`: cliente. Es a donde lleva el QR de la mesa.
-- Cualquier otra dirección: personal, que entra en `/`.
+- `/entrar` y cualquier otra dirección: personal. En la web publicada, `/` es la portada (`web/landing.html`), que no usa Flutter; con `flutter run` y en el móvil, `/` lleva a `/entrar`.
 
 ```bash
 flutter run -d chrome --web-port 8080
@@ -18,7 +18,13 @@ flutter run -d chrome --web-port 8080
 - **Estado:** todo está en `customer_controller.dart`: carta, carrito, envío y mesa.
 - **Envío:** la clave del móvil y la petición exacta se guardan en localStorage antes del primer intento. Los reintentos mandan los mismos datos con la misma clave. A los 15 minutos, pregunta antes de seguir.
 - **Aspecto:** colores, letra y tamaños están en `lib/shared/theme.dart`. `web/index.html` repite algunos colores para el mensaje de carga.
-- **Privacidad:** la dirección de la mesa contiene el código del QR. Por eso `web/index.html` y `web/_headers` (lo lee Cloudflare) piden no indexar y no enviar `Referer`. `web/robots.txt` no debe bloquear nada, o los buscadores no verían el `noindex`.
+- **Privacidad:** la dirección de la mesa contiene el código del QR. Por eso `web/index.html` y `web/_headers` (lo lee Cloudflare) piden no indexar y no enviar `Referer`. Solo la portada (`/` y `/landing/`) se puede indexar. `web/robots.txt` no debe bloquear nada, o los buscadores no verían el `noindex`.
+
+## Portada
+
+`web/landing.html` y `web/landing/` son la página pública de presentación: HTML y CSS, sin nada de fuera. Quien tiene una sesión del personal guardada en ese navegador pasa directo a `/entrar`: un script al principio de la página comprueba que existe, con la clave de `StaffSession.storageKey`. Si cambia una, hay que cambiar la otra; `test/landing_test.dart` lo comprueba.
+
+Las letras son Fraunces y Source Sans 3, tal como las sirve Google Fonts, con su licencia OFL al lado.
 
 ## App del personal
 
@@ -36,7 +42,7 @@ Está en `lib/staff/manager/` y solo lo ven los encargados. `manager_controller.
 
 | Dirección | Pantalla |
 |---|---|
-| `/`, `/sign-up` | Entrar y crear cuenta |
+| `/entrar`, `/sign-up` | Entrar y crear cuenta |
 | `/invite#<token>` | Invitación. El token se quita de la barra al aceptarla o dejarla |
 | `/merchants`, `/merchants/new` | Elegir y crear bar |
 | `/tasks`, `/tables`, `/kitchen`, `/bar` | Servicio |
@@ -79,7 +85,7 @@ Desde la raíz. Deja en `build/web` la web que se publica junto a la API. Ver [D
 
 - **`API_URL` vacía:** la API está en la misma dirección que la web.
 - **`--no-web-resources-cdn`:** sirve el motor gráfico desde nuestro dominio y no desde gstatic.com. Ahorra una conexión y no envía a Google la IP del cliente. Para comprobarlo, `build/web/index.html` debe contener `"useLocalCanvasKit":true`.
-- **Alojamiento:** cualquier ruta sin archivo devuelve `index.html`. Está en `api/wrangler.jsonc`.
+- **Alojamiento:** `/` devuelve la portada, `landing.html`, sin redirigir (`web/_redirects`). Cualquier otra ruta sin archivo devuelve `index.html`, que es la app (`api/wrangler.jsonc`).
 - **Caché del navegador:** dejar la de Cloudflare por defecto, que comprueba cada archivo en cada visita. No marcar archivos como `immutable`: su nombre no cambia entre versiones. `--web-content-hash` (Flutter 3.50) lo cambia en `main.dart.js` y `assets/`, pero no en `canvaskit/`. Antes de usarlo con `immutable`, un archivo que falte debe devolver 404 y no `index.html`, o el navegador podría guardar el equivocado durante un año.
 
 ## Fuentes

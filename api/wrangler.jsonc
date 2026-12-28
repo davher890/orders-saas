@@ -37,7 +37,8 @@
   "env": {
     "production": {
       "name": "orders-api",
-      // Built by scripts/build-web.sh. A path without a file is a page of the app.
+      // Built by scripts/build-web.sh. A path without a file is a page of the app. `/` is the
+      // public page: see app/web/_redirects.
       "assets": {
         "directory": "../app/build/web",
         "not_found_handling": "single-page-application",

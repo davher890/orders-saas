@@ -1,4 +1,5 @@
-# Nothing is blocked here on purpose: a crawler must be able to open a page to
-# see its "noindex". Adding a Disallow would hide that from it.
+# Nothing is blocked here on purpose. Only `/` is meant for search engines: everything
+# else, such as the page of a table, says "noindex", and a crawler must be able to open
+# it to see that. With a Disallow, an address linked from elsewhere could still be listed.
 User-agent: *
 Disallow:
