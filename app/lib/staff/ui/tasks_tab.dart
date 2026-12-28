@@ -6,6 +6,7 @@ import '../../shared/widgets.dart';
 import '../models.dart';
 import '../staff_controller.dart';
 import 'parts.dart';
+import 'push_view.dart';
 
 /// What has to be done now: mine, free for anyone, and what others are doing.
 /// Mine go first: they are what this person has in their hands.
@@ -32,10 +33,14 @@ class TasksTab extends StatelessWidget {
           : others;
       section.add(task);
     }
+    final offersPush =
+        (controller.push?.showsCard ?? false) &&
+        (controller.staff.onShift || controller.role == StaffRole.manager);
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(12, 16, 12, 32),
       child: SteadyTaps(
         order: [
+          if (offersPush) 'push',
           for (final task in mine) 'mine:${task.id}',
           for (final task in open) 'open:${task.id}',
           for (final task in others) 'other:${task.id}',
@@ -61,6 +66,10 @@ class TasksTab extends StatelessWidget {
                     ),
                   ],
                 ),
+                const SizedBox(height: 18),
+              ],
+              if (offersPush) ...[
+                PushCard(controller: controller),
                 const SizedBox(height: 18),
               ],
               if (mine.isNotEmpty) ...[

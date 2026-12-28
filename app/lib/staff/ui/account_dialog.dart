@@ -4,10 +4,12 @@ import '../../shared/api_client.dart';
 import '../../shared/theme.dart';
 import '../../shared/widgets.dart';
 import '../entry.dart';
+import '../push_alerts.dart';
 import '../staff_controller.dart';
 import 'edit_dialog.dart';
 import 'merchants_page.dart';
 import 'parts.dart';
+import 'push_view.dart';
 import 'sign_up_page.dart';
 
 /// Who is signed in and where, and leaving: the venue or the app.
@@ -189,6 +191,16 @@ class _AccountDialogState extends State<AccountDialog> {
             children: [
               Text('${staff.role.label} · ${staff.merchantName}'),
               const SizedBox(height: 12),
+              if (_controller.push case final push?
+                  when push.state != PushState.hidden)
+                _action(
+                  push.state == PushState.on
+                      ? Icons.notifications_active_outlined
+                      : Icons.notifications_off_outlined,
+                  'Avisos con el móvil bloqueado: '
+                  '${pushStateLabel(push.state)}',
+                  () => showPushDialog(context, _controller),
+                ),
               if (!_hasNoAccount) ...[
                 _action(
                   Icons.swap_horiz,

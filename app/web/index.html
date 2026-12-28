@@ -110,7 +110,11 @@
   </script>
   <!-- Inlined by `flutter build`, to save a round trip before the big downloads. -->
   <script>
-    {{flutter_bootstrap_js}}
+    {{flutter_js}}
+    {{flutter_build_config}}
+    // Not `flutter_bootstrap_js`: on every visit, it would replace the worker of the alerts of
+    // the staff (push-sw.js) with one of Flutter that removes itself.
+    _flutter.loader.load();
   </script>
 </body>
 </html>

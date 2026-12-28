@@ -57,11 +57,13 @@ class ApiClient {
   }) => _run(() => _client.get(_uri(path), headers: _headers(token, merchant)));
 
   /// [body] is sent as is, so that a retry is byte for byte the same request.
+  /// [timeout] is for a request that is slow on purpose.
   Future<Map<String, dynamic>> post(
     String path, {
     String? token,
     String? merchant,
     String? body,
+    Duration? timeout,
   }) => _run(
     () => _client.post(
       _uri(path),
@@ -71,6 +73,7 @@ class ApiClient {
       },
       body: body,
     ),
+    timeout: timeout,
   );
 
   Future<Map<String, dynamic>> put(
@@ -105,11 +108,12 @@ class ApiClient {
   };
 
   Future<Map<String, dynamic>> _run(
-    Future<http.Response> Function() send,
-  ) async {
+    Future<http.Response> Function() send, {
+    Duration? timeout,
+  }) async {
     final http.Response response;
     try {
-      response = await send().timeout(timeout);
+      response = await send().timeout(timeout ?? this.timeout);
     } on Exception {
       throw const ApiUnavailable();
     }

@@ -15,6 +15,7 @@ import 'manager/manager_controller.dart';
 import 'manager/manager_place.dart';
 import 'merchant_access.dart';
 import 'models.dart';
+import 'push_alerts.dart';
 import 'staff_api.dart';
 import 'staff_session.dart';
 import 'station_queue.dart';
@@ -51,6 +52,7 @@ class StaffController extends ChangeNotifier {
       queue.addListener(notifyListeners);
     }
     manager?.addListener(notifyListeners);
+    push?.addListener(notifyListeners);
   }
 
   static const _stationKey = 'staff.station';
@@ -109,6 +111,16 @@ class StaffController extends ChangeNotifier {
         )
       : null;
 
+  /// Alerts with the phone locked. Null on the tablet of a station, which is always on.
+  late final PushAlerts? push = role == StaffRole.station
+      ? null
+      : PushAlerts(
+          api: _api,
+          device: device,
+          preferences: _preferences,
+          now: _now,
+        );
+
   /// The open table, if any.
   Feed<TableDetail>? _table;
   String? _tableSessionId;
@@ -159,6 +171,7 @@ class StaffController extends ChangeNotifier {
     _syncFeeds();
     notifyListeners();
     if (!_access.confirmed) unawaited(refreshMe());
+    unawaited(push?.start());
   }
 
   /// Where this person is, as an address. Null if it is nowhere in particular.
@@ -235,10 +248,16 @@ class StaffController extends ChangeNotifier {
   void setVisible(bool visible) {
     if (visible == _visible) return;
     _visible = visible;
-    if (!visible) _sendWaiting();
+    if (!visible) {
+      _sendWaiting();
+      push?.leave();
+    }
     _syncFeeds();
     notifyListeners();
-    if (visible && _started) unawaited(refreshMe());
+    if (visible && _started) {
+      unawaited(refreshMe());
+      unawaited(push?.check());
+    }
   }
 
   /// Sends what could still be undone, because nobody can see it to undo it.
@@ -278,6 +297,7 @@ class StaffController extends ChangeNotifier {
   void _onAnswer() {
     actions.dropSettled();
     if (_meOutdated) unawaited(refreshMe());
+    push?.retry();
   }
 
   void _alert({bool ifOnShift = true}) {
@@ -302,6 +322,7 @@ class StaffController extends ChangeNotifier {
     tasks.dispose();
     tables.dispose();
     manager?.dispose();
+    push?.dispose();
     actions.dispose();
     unawaited(device.keepAwake(false));
     super.dispose();
