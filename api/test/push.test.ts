@@ -130,6 +130,76 @@ describe('turning the alerts on', () => {
   })
 })
 
+describe('the language of a phone', () => {
+  const languages = async () =>
+    (
+      await query(
+        'select merchant_id, language from orders.staff_devices order by merchant_id, language',
+      )
+    ).map((each) => [each.merchant_id, each.language])
+  const [one, two] = [merchantOf('waiter2'), merchantOf('otherManager')]
+
+  it('is Spanish unless the app says otherwise, and can be changed', async () => {
+    const phone = newPhone()
+    for (const [sent, saved] of [
+      [{}, 'es'],
+      [{ language: 'en' }, 'en'],
+      [{ language: 'es' }, 'es'],
+      [{ language: 'en' }, 'en'],
+      // An app from before there was a choice.
+      [{}, 'es'],
+    ] as const) {
+      expect(answer(await save('waiter', { ...phone, ...sent }))).toEqual([204, undefined])
+      expect(await languages()).toEqual([[one, saved]])
+    }
+  })
+
+  it('is one of the two', async () => {
+    for (const language of ['fr', 'EN', 'en-GB', '', null, 1, ['en']]) {
+      const res = await save('waiter', { ...newPhone(), language })
+      expect(answer(res)).toEqual(refusal(400, 'invalid_request'))
+    }
+    expect(await devices()).toEqual([])
+  })
+
+  it('is that of whoever uses it now', async () => {
+    const phone = newPhone()
+    await save('waiter2', { ...phone, language: 'en' })
+    await save('otherManager', { ...phone, language: 'en' })
+    await save('waiter', phone)
+    expect(await devices()).toEqual([row('waiter', phone)])
+    expect(await languages()).toEqual([[one, 'es']])
+  })
+
+  it('changes at every merchant of the person, and only on that phone', async () => {
+    const phone = newPhone()
+    await save('waiter2', phone)
+    await save('otherManager', phone)
+    await save('waiter2', newPhone())
+    await save('waiter', newPhone())
+    await save('otherManager', { ...phone, language: 'en' })
+    expect(await languages()).toEqual([[one, 'en'], [one, 'es'], [one, 'es'], [two, 'en']])
+    expect(await devices()).toEqual(
+      expect.arrayContaining([row('waiter2', phone), row('otherManager', phone)]),
+    )
+  })
+
+  it('can be sent from two merchants at once', async () => {
+    const phone = newPhone()
+    await save('waiter2', phone)
+    await save('otherManager', phone)
+    for (let i = 0; i < 20; i++) {
+      const language = i % 2 === 0 ? 'en' : 'es'
+      const both = await Promise.all([
+        save('waiter2', { ...phone, language }),
+        save('otherManager', { ...phone, language }),
+      ])
+      expect(both.map(({ status }) => status)).toEqual([204, 204])
+      expect(await languages()).toEqual([[one, language], [two, language]])
+    }
+  })
+})
+
 describe('losing access', () => {
   it('turns the alerts off when somebody is deactivated or leaves', async () => {
     const { manager, hire } = await newMerchant()
@@ -212,6 +282,18 @@ describe('the test alert', () => {
       renotify: true,
       navigate: 'http://localhost:8080/login',
       silent: false,
+    })
+  })
+
+  it('is in the language of the phone', async () => {
+    const phone = newPhone()
+    await save('waiter', { ...phone, language: 'en' })
+    expect(answer(await test('waiter', phone))).toEqual([200, { sent: true }])
+    expect(service.received[0]!.notification).toMatchObject({
+      title: 'Test alert',
+      body: 'Alerts reach this phone · Bar La Gaviota Inventada',
+      lang: 'en',
+      tag: 'test',
     })
   })
 

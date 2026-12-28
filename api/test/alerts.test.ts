@@ -219,8 +219,58 @@ describe('who gets each alert', () => {
     ])
   })
 
+  it('is in the language of each phone', async () => {
+    const phones = await enable('waiter', 'waiter2')
+    await onShift('waiter2')
+    const english = { ...newPhone(), language: 'en' }
+    expect((await as('waiter2', 'PUT', '/push', english)).status).toBe(204)
+    /** What each phone has received, sorted. */
+    const received = () => {
+      const all = take()
+      return [phones.waiter, phones.waiter2, english.endpoint].map((endpoint) =>
+        all
+          .filter((each) => each.endpoint === endpoint)
+          .map(({ notification: { title, body, lang } }) => `${lang} ${title}: ${body}`)
+          .sort(),
+      )
+    }
+    const both = (spanish: string[], translated: string[]) => {
+      const es = spanish.map((text) => `es Terraza 1: ${text} · ${VENUE}`)
+      return [es, es, translated.map((text) => `en Terraza 1: ${text} · ${VENUE}`)]
+    }
+
+    const { customer, itemIds } = await seat([1, 9], { confirmed: false })
+    await ring()
+    expect(received()).toEqual(both(['Confirmar mesa'], ['Table to confirm']))
+    await pass(35)
+    await ring()
+    expect(received()).toEqual(
+      both(['Confirmar mesa · espera 30 s'], ['Table to confirm · waiting 30 s']),
+    )
+    await pass(90)
+    // The cron does the same.
+    await cron()
+    expect(received()).toEqual(
+      both(['Confirmar mesa · espera 2 min'], ['Table to confirm · waiting 2 min']),
+    )
+
+    const [task] = await tasks()
+    await as('waiter', 'POST', `/sessions/${task.session_id}/confirm`)
+    await ready(...itemIds)
+    await call('POST', '/v1/session/bill', customer, { payment_method: 'card' })
+    await ring()
+    expect(received()).toEqual(
+      both(
+        ['Llevar de barra', 'Llevar de cocina', 'Piden la cuenta'],
+        ['Bill requested', 'Pick up from the bar', 'Pick up from the kitchen'],
+      ),
+    )
+  })
+
   it('names the merchant of each alert, and shortens a name that is too long', async () => {
     const phones = await enable('waiter', 'otherWaiter')
+    const english = { ...newPhone(), language: 'en' }
+    await as('waiter', 'PUT', '/push', english)
     await query('update orders.staff_members set on_shift_since = now() where id = $1', [
       staffId('otherWaiter'),
     ])
@@ -236,6 +286,7 @@ describe('who gets each alert', () => {
     }
     const bodies = new Map(take().map((each) => [each.endpoint, each.notification.body]))
     expect(bodies.get(phones.waiter)).toBe(`Confirmar mesa · ${'🍤'.repeat(79)}…`)
+    expect(bodies.get(english.endpoint)).toBe(`Table to confirm · ${'🍤'.repeat(79)}…`)
     expect(bodies.get(phones.otherWaiter)).toBe(`Confirmar mesa · ${name}`)
   })
 })

@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { limitPushTest } from '../auth/rate-limit'
 import { ApiError } from '../errors'
 import { parseBody } from '../validation'
+import { LANGUAGES } from './message'
 import { isPhoneKey, isPushEndpoint } from './web-push'
 
 // The same as the checks of the table, plus the host.
@@ -12,6 +13,8 @@ const phoneRequest = z.strictObject({
   endpoint,
   p256dh: z.string().regex(/^[\w-]{87}$/),
   auth: z.string().regex(/^[\w-]{22}$/),
+  // Apps from before there was a choice do not send it.
+  language: z.enum(LANGUAGES).default('es'),
 })
 
 export async function parsePhone(c: Context) {
