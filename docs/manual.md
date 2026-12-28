@@ -96,6 +96,11 @@ Cada aviso dice la mesa, qué hay que hacer y el nombre del bar.
 
 Si alguien deja un aviso para otro, o queda listo otro plato para llevar a esa mesa, se empieza a contar de nuevo.
 
+**Si no te llegan en un Android,** aunque la app diga que el aviso ha salido, revisa el móvil en este orden y pulsa **Probar aviso** otra vez. Los nombres cambian un poco según la marca:
+1. **Notificaciones de Chrome.** En los ajustes del móvil, entra en **Aplicaciones**, **Chrome**, **Notificaciones**. Actívalas, y también las de la web de Pedidos, con sonido.
+2. **Sonido.** Quita el modo silencio y No molestar, y sube el volumen de las notificaciones.
+3. **Batería.** En los ajustes de Chrome, elige **Sin restricciones** y quita el ahorro de batería.
+
 **Ten en cuenta:**
 - En silencio, en No molestar o en un modo de concentración, puede que no suenen. Sin conexión no llegan.
 - Al cerrar sesión, ese móvil deja de recibirlos. Quien entre después tiene que activar los suyos.
