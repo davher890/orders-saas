@@ -345,6 +345,13 @@ Future<void> goTo(WidgetTester tester, String address) async {
   await settle(tester);
 }
 
+/// What the browser shows as the address.
+Uri addressShown(WidgetTester tester) => tester
+    .widget<Router<Object>>(find.byWidgetPredicate((w) => w is Router))
+    .routeInformationProvider!
+    .value
+    .uri;
+
 /// A [Tag]: an icon and a word.
 Finder tag(String text) => find.text('\uFFFC$text');
 

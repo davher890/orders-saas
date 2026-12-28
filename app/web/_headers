@@ -1,8 +1,19 @@
 # Response headers for Cloudflare (Workers static assets or Pages).
 # No Cache-Control on purpose: Cloudflare's default makes the browser check every
-# file on each visit. Flutter does not hash file names by default, so a longer
+# file on each visit. Neither Flutter nor /landing/ has hashed file names, so a longer
 # cache could mix files from two deployments.
 /*
-  X-Robots-Tag: noindex, nofollow
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
+
+# Every address except `/`, the public page. It cannot be /* with an exception for `/`:
+# Cloudflare sorts the rules by path, so the one for `/` would run first and remove nothing.
+/:page
+  X-Robots-Tag: noindex, nofollow
+/:page/*
+  X-Robots-Tag: noindex, nofollow
+
+# The images of the public page may appear too. A path here without a file gets
+# index.html, which has its own "noindex".
+/landing/*
+  ! X-Robots-Tag

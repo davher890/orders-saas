@@ -1,0 +1,7 @@
+# Read by Cloudflare. `/` is the public page (landing.html), at its own address: 200 is a rewrite,
+# not a redirect. It points to /landing because Cloudflare would redirect /landing.html to it.
+# Only the first rule that matches is applied, so these cannot loop.
+/ /landing 200
+/landing / 301
+/landing/ / 301
+/landing.html / 301

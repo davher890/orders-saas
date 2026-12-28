@@ -10,6 +10,7 @@ void main() {
     }
     for (final path in [
       '/',
+      staffEntrance,
       '/tasks',
       '/tables',
       '/invite',

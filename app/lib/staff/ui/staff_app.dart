@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/api_client.dart';
 import '../../shared/key_value_store.dart';
+import '../../shared/side.dart';
 import '../../shared/spanish.dart';
 import '../../shared/theme.dart';
 import '../../shared/widgets.dart';
@@ -125,13 +126,16 @@ class _Addresses extends PlatformRouteInformationProvider {
   }
 
   /// "Back" must not return to a sign-in form, to the choice of a venue or to a
-  /// form that has been sent. An invitation must not stay in the history.
+  /// form that has been sent. An invitation must not stay in the history, and
+  /// neither must `/`, which always leads to [staffEntrance].
   static bool _replaces(Uri from, Uri to) =>
+      from.pathSegments.isEmpty ||
       _part(from) != _part(to) ||
       const {'invite', 'enter'}.contains(_part(from)) ||
       from.pathSegments.lastOrNull == 'new';
 
   static String _part(Uri uri) => switch (uri.pathSegments.firstOrNull) {
+    _ when uri.path == staffEntrance => 'sign-in',
     null || '' || 'sign-up' => 'sign-in',
     final part && ('invite' || 'enter' || 'merchants') => part,
     _ => 'inside',

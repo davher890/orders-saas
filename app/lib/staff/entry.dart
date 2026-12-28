@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../shared/api_client.dart';
 import '../shared/key_value_store.dart';
+import '../shared/side.dart';
 import 'device.dart';
 import 'manager/manager_place.dart';
 import 'merchant_access.dart';
@@ -124,6 +125,8 @@ class Entry extends ChangeNotifier {
     return _creating ? EntryStep.newMerchant : EntryStep.merchants;
   }
 
+  static final _entrance = Uri(path: staffEntrance);
+
   /// What the browser shows as the address of this step.
   Uri get address => switch (step) {
     _ when _code != null => Uri(path: '/enter', fragment: _code),
@@ -132,8 +135,10 @@ class Entry extends ChangeNotifier {
     EntryStep.signUp => Uri(path: '/sign-up'),
     EntryStep.merchants => Uri(path: '/merchants'),
     EntryStep.newMerchant => Uri(path: '/merchants/new'),
-    EntryStep.inside => _controller!.address ?? Uri(path: '/'),
-    _ => _wanted ?? Uri(path: '/'),
+    EntryStep.inside => _controller!.address ?? _entrance,
+    // Where it was cut short is only remembered, to go back there.
+    EntryStep.signIn when session.expired => _entrance,
+    _ => _wanted ?? _entrance,
   };
 
   Future<void> start() async {
@@ -158,7 +163,8 @@ class Entry extends ChangeNotifier {
     final segments = [
       ...uri.pathSegments.where((segment) => segment.isNotEmpty),
     ];
-    final first = segments.firstOrNull;
+    final path = segments.firstOrNull;
+    final first = '/$path' == staffEntrance ? null : path;
     final isLink = first == 'invite' || first == 'enter';
     final token = isLink ? invitationToken(uri.fragment) : null;
     if (token != null) {

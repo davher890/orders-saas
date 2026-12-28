@@ -512,6 +512,7 @@ void main() {
     await tapOn(tester, button('Cerrar sesión'));
     await tester.pumpAndSettle();
     expect(find.text('Acceso del personal'), findsOneWidget);
+    expect(addressShown(tester).path, '/entrar');
     expect(harness.store.values[StaffSession.storageKey], isEmpty);
     expect(harness.store.values['staff.member.v1'], isEmpty);
   });

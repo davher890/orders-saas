@@ -22,3 +22,6 @@ flutter pub get --enforce-lockfile
 flutter build web --release --no-web-resources-cdn --dart-define=API_URL=
 # Otherwise every visit would tell Google the IP of the customer.
 grep -q '"useLocalCanvasKit":true' build/web/index.html
+# Without either of them, Cloudflare would answer `/` with the app instead of the public page.
+test -s build/web/landing.html
+test -s build/web/_redirects
