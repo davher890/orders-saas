@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:orders_app/customer/ui/customer_app.dart';
+import 'package:orders_app/shared/language.dart';
 
 import 'support.dart';
 
@@ -533,6 +534,50 @@ void main() {
     await tap(tester, find.text('Mesa'));
     expect(find.text(r'$16.00'), findsOneWidget);
   });
+
+  testWidgets('says which currency it is before the prices, not for the euro', (
+    tester,
+  ) async {
+    addTearDown(() => language.value = Language.es);
+    await open(tester);
+    expect(find.textContaining('Precios en'), findsNothing);
+    final euros = tester.getTopLeft(find.text('Alergias')).dy;
+    await tester.pumpWidget(const SizedBox());
+
+    server.menu = () => json(menuJson(currency: 'EUR'));
+    await open(tester);
+    expect(find.textContaining('Precios en'), findsNothing);
+    expect(tester.getTopLeft(find.text('Alergias')).dy, euros);
+    await tester.pumpWidget(const SizedBox());
+
+    server.menu = () => json(menuJson(currency: 'ARS'));
+    await open(tester);
+    const note = 'Precios en pesos argentinos (ARS)';
+    expect(find.bySemanticsLabel(note), findsOneWidget);
+    expect(
+      tester.getBottomLeft(find.text(note)).dy,
+      lessThan(tester.getTopLeft(find.text('\$\u00A03,50')).dy),
+    );
+    await tap(tester, find.text('English'));
+    expect(find.text('Prices in Argentine pesos (ARS)'), findsOneWidget);
+  });
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('the longest currency fits 320 px at x$scale', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 568);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      server.menu = () => json(menuJson(currency: 'USD'));
+      await open(tester);
+      final note = find.text('Precios en dólares estadounidenses (USD)');
+      final rect = tester.getRect(note);
+      expect(rect.left, greaterThanOrEqualTo(0));
+      expect(rect.right, lessThanOrEqualTo(320));
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+    });
+  }
 
   testWidgets('the table shows the status of everything in words', (
     tester,

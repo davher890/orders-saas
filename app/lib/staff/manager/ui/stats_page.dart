@@ -501,6 +501,10 @@ class _Figure extends StatelessWidget {
 class _Comparison extends StatelessWidget {
   const _Comparison({required this.stats, required this.day});
 
+  /// Beyond this, in %, it says nothing useful: most likely the venue has changed its
+  /// currency in between, and the two amounts are not in the same one.
+  static const _most = 999;
+
   final DayStats stats;
   final DateTime day;
 
@@ -513,6 +517,7 @@ class _Comparison extends StatelessWidget {
         '${stats.now == null ? '' : ' a esta hora'}';
     if (before == 0) return Text('Sin ventas $when', style: style);
     final change = ((stats.salesCents - before) * 100 / before).round();
+    if (change > _most) return const SizedBox.shrink();
     if (change == 0) return Text('Igual que $when', style: style);
     return Tag(
       icon: change > 0 ? Icons.arrow_upward : Icons.arrow_downward,

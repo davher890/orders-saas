@@ -173,7 +173,8 @@ No ofrezcas nada a cambio de una reseña: Google no lo permite y puede retirarla
 Los precios están en euros. Para usar otra, un encargado abre **Divisa** en **Gestión**. Puede elegir euro, dólar estadounidense, peso mexicano, colombiano, chileno o argentino, o sol peruano.
 
 - Antes hay que cerrar todas las mesas, también las que están por confirmar.
-- **Los precios no se convierten:** 3,50 € pasa a ser $3.50. Revisa toda la carta antes de volver a recibir pedidos.
+- **Los precios no se convierten:** 3,50 € pasa a ser $3.50. Revisa toda la carta antes de volver a recibir pedidos y, mientras, usa **Pausar pedidos**.
+- Si no es el euro, los clientes ven al principio de la carta en qué divisa están los precios.
 - El historial y las estadísticas de días pasados también se ven en la nueva divisa, sin convertir.
 - En pesos chilenos y colombianos los precios van sin decimales. Si alguno los tenía, se siguen viendo hasta que lo corrijas.
 

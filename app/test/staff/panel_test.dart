@@ -1070,6 +1070,21 @@ void main() {
       expect(server.count(route), then);
     });
 
+    testWidgets('a change that is too big to mean anything is not compared', (
+      tester,
+    ) async {
+      final comparison = find.textContaining('que el');
+      panel.stats = {'m1': statsJson(sales: 10990, tables: 12, weekAgo: 1000)};
+      await open(tester, '/manage/stats');
+      expect(find.textContaining('999 % más que el'), findsOneWidget);
+      panel.stats = {'m1': statsJson(sales: 11000, tables: 12, weekAgo: 1000)};
+      await tapOn(tester, button('Actualizar'));
+      await settle(tester);
+      expect(find.text('110,00\u00A0€'), findsOneWidget);
+      expect(comparison, findsNothing);
+      expect(find.textContaining('Sin ventas'), findsNothing);
+    });
+
     /// From the choice of venue, without entering each of them.
     Future<void> openAll(WidgetTester tester) async {
       await harness.session.restore();
@@ -1384,8 +1399,9 @@ void main() {
       );
       expect(find.textContaining('El historial'), findsOneWidget);
       expect(find.textContaining('sin decimales'), findsNothing);
+      expect(find.textContaining('«Pausar pedidos»'), findsOneWidget);
 
-      await tapOn(tester, button('Elegir otra divisa'));
+      await tapOn(tester, button('Volver'));
       await tapOn(tester, find.text('Peso chileno (CLP)'));
       await tapOn(tester, button('Continuar'));
       expect(find.textContaining('sin decimales'), findsOneWidget);
@@ -1475,13 +1491,81 @@ void main() {
       await tapOn(tester, button('Continuar'));
       server.reply(route, offline);
       await tapOn(tester, button('Cambiar la divisa'));
-      await tapOn(tester, button('Elegir otra divisa'));
+      await tapOn(tester, button('Volver'));
+      // The problem was of the step that has been left.
+      expect(button('Reintentar'), findsNothing);
       await tapOn(tester, find.text('Euro (EUR)').last);
-      await tapOn(tester, button('Reintentar'));
+      await tapOn(tester, button('Guardar'));
       await tester.pumpAndSettle();
       expect(server.bodies(route).last, {'currency': 'EUR'});
       expect(find.text('Divisa'), findsOneWidget);
       expect(find.text('Euro (EUR)'), findsOneWidget);
+    });
+
+    testWidgets('going back returns to the choice, and from there it closes', (
+      tester,
+    ) async {
+      final choice = find.textContaining('Es la de la carta');
+      final warning = find.text('Los precios no se convierten');
+      await open(tester, '/manage');
+      await choose(tester, 'Peso mexicano (MXN)');
+      for (final (name, back) in <(String, Future<void> Function())>[
+        ('button', () => tester.tap(button('Volver'))),
+        ('Escape', () => tester.sendKeyEvent(LogicalKeyboardKey.escape)),
+        ('system', () => tester.binding.handlePopRoute()),
+        ('outside', () => tester.tapAt(const Offset(4, 4))),
+      ]) {
+        await tapOn(tester, button('Continuar'));
+        await tester.pumpAndSettle();
+        expect(warning, findsOneWidget, reason: name);
+        await back();
+        await tester.pumpAndSettle();
+        expect(warning, findsNothing, reason: name);
+        // With what was chosen still there.
+        expect(choice, findsOneWidget, reason: name);
+        expect(button('Continuar'), findsOneWidget, reason: name);
+      }
+      await tester.pump(const Duration(milliseconds: 400));
+      await tapOn(tester, button('Volver'));
+      await tester.pumpAndSettle();
+      expect(choice, findsNothing);
+      expect(server.count(route), 0);
+    });
+
+    testWidgets('a double tap on going back does not close it', (tester) async {
+      await open(tester, '/manage');
+      await choose(tester, 'Peso mexicano (MXN)');
+      await tapOn(tester, button('Continuar'));
+      await tester.tap(button('Volver'));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(button('Volver'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Es la de la carta'), findsOneWidget);
+    });
+
+    testWidgets('there is no way back while it is being saved', (tester) async {
+      await open(tester, '/manage');
+      await choose(tester, 'Peso mexicano (MXN)');
+      await tapOn(tester, button('Continuar'));
+      await tester.pump(const Duration(milliseconds: 400));
+      final answer = Completer<http.Response>();
+      server.reply(route, () => answer.future);
+      await tester.tap(button('Cambiar la divisa'));
+      await tester.pump();
+      expect(
+        tester.widget<ButtonStyleButton>(button('Volver')).enabled,
+        isFalse,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.binding.handlePopRoute();
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Los precios no se convierten'), findsOneWidget);
+      expect(find.text('Cambiando…'), findsOneWidget);
+      answer.complete(json({'currency': 'MXN'}));
+      await tester.pumpAndSettle();
+      expect(find.text('Los precios no se convierten'), findsNothing);
+      expect(server.count(route), 1);
     });
 
     testWidgets('the history is shown in the one of now', (tester) async {

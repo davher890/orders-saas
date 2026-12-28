@@ -172,6 +172,9 @@ class _MenuTabState extends State<MenuTab> {
                       LanguageButton(onChosen: widget.controller.saveLanguage),
                     ],
                   ),
+                  if (sections.isNotEmpty)
+                    if (currencyNote(menu.currency) case final note?)
+                      Text(note, style: text.bodySmall),
                   const SizedBox(height: 16),
                   if (!menu.acceptingOrders) ...[
                     _NotAccepting(controller: widget.controller),
