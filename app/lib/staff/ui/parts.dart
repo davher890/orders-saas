@@ -109,7 +109,7 @@ class ItemStatusTag extends StatelessWidget {
       ItemStatus.preparing => (
         'Preparando',
         Icons.soup_kitchen_outlined,
-        AppColors.accent,
+        AppColors.info,
       ),
       ItemStatus.ready => (
         'Listo',
@@ -159,9 +159,9 @@ class NewPhoneHint extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
-          color: AppColors.accentSoft,
+          color: AppColors.infoSoft,
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: AppColors.accent),
+          border: Border.all(color: AppColors.info),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -169,7 +169,7 @@ class NewPhoneHint extends StatelessWidget {
             const Tag(
               icon: Icons.smartphone,
               label: newPhoneTitle,
-              color: AppColors.accent,
+              color: AppColors.info,
             ),
             if (only case final only?) Text(only, style: text.titleSmall),
             Text(

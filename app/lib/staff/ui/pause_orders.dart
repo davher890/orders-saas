@@ -113,7 +113,10 @@ class PausedBar extends StatelessWidget {
           onPressed: controller.changingPause
               ? null
               : () => controller.pauseOrders(0),
-          child: Text(controller.changingPause ? 'Enviando…' : 'Reanudar'),
+          child: Text(
+            controller.changingPause ? 'Enviando…' : 'Reanudar',
+            style: actionText,
+          ),
         ),
       ],
     ),

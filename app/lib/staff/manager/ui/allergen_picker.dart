@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/allergens.dart';
+import '../../../shared/theme.dart';
 import 'manager_parts.dart';
 
 /// The allergens of something. Nothing is marked until somebody does, and having
@@ -114,7 +115,7 @@ class _OptionAllergensState extends State<OptionAllergens> {
                 AllergenPicker(value: value, none: _none, onChanged: onChanged),
                 TextButton(
                   onPressed: () => setState(() => _open = false),
-                  child: const Text('Plegar la lista'),
+                  child: const Text('Plegar la lista', style: actionText),
                 ),
               ],
             )

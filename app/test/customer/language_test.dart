@@ -59,6 +59,17 @@ void main() {
     expect(await readLanguage(server.store), Language.es);
   });
 
+  testWidgets('what is still to be chosen is said in English too', (
+    tester,
+  ) async {
+    language.value = Language.en;
+    await open(tester);
+    await tap(tester, find.text('Tinto de verano'));
+    // The group has no translation.
+    expect(find.text('Still to choose: Mezcla'), findsOneWidget);
+    expect(find.textContaining('Falta elegir'), findsNothing);
+  });
+
   testWidgets('what has been ordered has the names of the menu', (
     tester,
   ) async {

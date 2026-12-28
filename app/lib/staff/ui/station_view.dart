@@ -142,7 +142,7 @@ class _TicketCard extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppSizes.radius),
         side: BorderSide(
-          color: isNew ? AppColors.waiting : AppColors.ink,
+          color: isNew ? AppColors.waitingBright : AppColors.ink,
           width: isNew ? 5 : 2,
         ),
       ),
@@ -255,7 +255,7 @@ class _Item extends StatelessWidget {
       color: finishing
           ? AppColors.successSoft
           : working
-          ? AppColors.accentSoft
+          ? AppColors.infoSoft
           : AppColors.paper,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

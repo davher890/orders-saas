@@ -446,7 +446,10 @@ class _ConnectionBar extends StatelessWidget {
           if (failed)
             TextButton(
               onPressed: controller.refreshing ? null : controller.refresh,
-              child: Text(controller.refreshing ? 'Probando…' : 'Reintentar'),
+              child: Text(
+                controller.refreshing ? 'Probando…' : 'Reintentar',
+                style: actionText,
+              ),
             ),
         ],
       ),

@@ -264,13 +264,13 @@ class _PersonRow extends StatelessWidget {
                           const Tag(
                             icon: Icons.qr_code_2,
                             label: 'Falta darle un QR',
-                            color: AppColors.danger,
+                            color: AppColors.waiting,
                           )
                         else if (person.access == PhoneAccess.pending)
                           const Tag(
                             icon: Icons.qr_code_2,
                             label: 'QR sin usar',
-                            color: AppColors.accent,
+                            color: AppColors.info,
                           ),
                         if (since != null)
                           Tag(
@@ -285,7 +285,7 @@ class _PersonRow extends StatelessWidget {
                           label: person.claimedTasks == 1
                               ? '1 aviso aceptado'
                               : '${person.claimedTasks} avisos aceptados',
-                          color: AppColors.accent,
+                          color: AppColors.info,
                         ),
                     ],
                   ),

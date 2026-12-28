@@ -14,15 +14,15 @@
         <path
             android:pathData="M182,122 H330 A60,60 0 0 1 390,182 V330 A60,60 0 0 1 330,390 H182 A60,60 0 0 1 122,330 V182 A60,60 0 0 1 182,122 Z"
             android:strokeWidth="32"
-            android:strokeColor="#FFFFFF" />
+            android:strokeColor="#FBF4E9" />
         <path
-            android:fillColor="#FFC857"
+            android:fillColor="#D9A441"
             android:pathData="M241,200 A15,15 0 1 1 271,200 A15,15 0 1 1 241,200 Z" />
         <path
-            android:fillColor="#FFC857"
+            android:fillColor="#D9A441"
             android:pathData="M182,286 A74,74 0 0 1 330,286 Z" />
         <path
-            android:fillColor="#FFC857"
+            android:fillColor="#D9A441"
             android:pathData="M181,300 H331 A11,11 0 0 1 331,322 H181 A11,11 0 0 1 181,300 Z" />
     </group>
 </vector>

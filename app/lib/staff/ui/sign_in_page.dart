@@ -179,7 +179,7 @@ class OtherWay extends StatelessWidget {
         style: Theme.of(context).textTheme.bodyMedium
             ?.copyWith(color: AppColors.inkSoft),
       ),
-      TextButton(onPressed: onPressed, child: Text(action)),
+      TextButton(onPressed: onPressed, style: linkButton, child: Text(action)),
     ],
   );
 }

@@ -293,6 +293,7 @@ class _CartRow extends StatelessWidget {
                   onPressed: () => controller.removeLine(line.id),
                   child: Text(
                     tr('Quitar', 'Remove'),
+                    style: actionText,
                     semanticsLabel: tr(
                       'Quitar ${entry.name}',
                       'Remove ${entry.name}',

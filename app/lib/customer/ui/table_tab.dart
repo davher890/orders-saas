@@ -425,7 +425,7 @@ class _ItemRow extends StatelessWidget {
       ItemStatus.preparing => (
         tr('Preparándose', 'Being prepared'),
         Icons.soup_kitchen_outlined,
-        AppColors.accent,
+        AppColors.info,
       ),
       ItemStatus.ready => (
         tr('Listo para servir', 'Ready to serve'),

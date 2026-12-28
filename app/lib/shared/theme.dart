@@ -2,29 +2,51 @@ import 'package:material_ui/material_ui.dart';
 
 /// Every colour of the app. To rebrand it, change these values and [_fontFamily].
 ///
-/// The look is neutral and made to be read in direct sunlight: text reaches at
-/// least 7:1 against its background.
+/// The palette is that of the public page (web/landing.html), and it is made to
+/// be read in direct sunlight: text reaches at least 7:1 against its background.
+/// test/theme_test.dart checks it for each pair in use.
 abstract final class AppColors {
-  static const ink = Color(0xFF14181C);
-  static const inkSoft = Color(0xFF444C54);
-  static const paper = Color(0xFFFFFFFF);
-  static const background = Color(0xFFF3F4F2);
+  /// Text, main buttons and what is selected.
+  static const ink = Color(0xFF2A1A14);
+  static const inkSoft = Color(0xFF563F35);
+  static const paper = Color(0xFFFFFCF6);
+  static const background = Color(0xFFFBF4E9);
 
   /// Decorative separators.
-  static const line = Color(0xFFCDD2D5);
+  static const line = Color(0xFFD8C3A5);
 
   /// Borders of controls, which must be visible on their own (3:1).
-  static const outline = Color(0xFF6B747C);
+  static const outline = Color(0xFF7A6152);
 
-  static const accent = Color(0xFF0B4A66);
-  static const accentSoft = Color(0xFFE2EDF2);
+  /// Vermouth: brand details, links, the active tab and the focus. Never a
+  /// state, because it is close to [danger].
+  static const accent = Color(0xFF8C2F1B);
 
-  static const waiting = Color(0xFF663C00);
-  static const waitingSoft = Color(0xFFFFF0D2);
+  /// Only on [ink] or [danger], or as decoration. It is too light for text.
+  static const gold = Color(0xFFD9A441);
+
+  /// Behind the chosen option, which also has a mark or a border.
+  static const selected = Color(0xFFF7EBD8);
+
+  // States. Always with an icon or a text.
+
+  /// Something to know, or that somebody is already on: calm, and the only cold
+  /// colour, to tell it from [waiting] with any kind of colour blindness.
+  static const info = Color(0xFF2C4562);
+  static const infoSoft = Color(0xFFE5EAEC);
+
+  static const waiting = Color(0xFF663D00);
+  static const waitingSoft = Color(0xFFFFE6AE);
+
+  /// Thick borders that must stand out beside [ink]. Never text.
+  static const waitingBright = Color(0xFFB86E00);
+
   static const success = Color(0xFF14522D);
-  static const successSoft = Color(0xFFE1F2E7);
-  static const danger = Color(0xFF8A1B1B);
-  static const dangerSoft = Color(0xFFFBE6E4);
+  static const successSoft = Color(0xFFDDF1E0);
+
+  /// Colder and more vivid than [accent].
+  static const danger = Color(0xFFA00028);
+  static const dangerSoft = Color(0xFFFFEAE3);
 }
 
 abstract final class AppSizes {
@@ -50,14 +72,26 @@ final dangerButton = FilledButton.styleFrom(
   foregroundColor: AppColors.paper,
 );
 
+/// For what only takes you somewhere else. What does something ("Quitar",
+/// "Liberar aviso") stays in ink: in [AppColors.accent] it would look like a
+/// warning, because that colour is close to [AppColors.danger].
+final linkButton = TextButton.styleFrom(foregroundColor: AppColors.accent);
+
+/// For a [TextButton] without an icon among other bold text, where ink alone
+/// would not say that it can be tapped.
+const actionText = TextStyle(
+  decoration: TextDecoration.underline,
+  decorationThickness: 1.5,
+);
+
 ThemeData buildAppTheme() {
   const scheme = ColorScheme.light(
     primary: AppColors.ink,
     onPrimary: AppColors.paper,
     secondary: AppColors.accent,
     onSecondary: AppColors.paper,
-    secondaryContainer: AppColors.accentSoft,
-    onSecondaryContainer: AppColors.accent,
+    secondaryContainer: AppColors.selected,
+    onSecondaryContainer: AppColors.ink,
     surface: AppColors.paper,
     onSurface: AppColors.ink,
     onSurfaceVariant: AppColors.inkSoft,
@@ -123,6 +157,10 @@ ThemeData buildAppTheme() {
     visualDensity: VisualDensity.standard,
     textTheme: text,
     scaffoldBackgroundColor: AppColors.background,
+    // Black by default, which looks cold on these backgrounds.
+    iconTheme: const IconThemeData(color: AppColors.ink),
+    hoverColor: AppColors.line.withValues(alpha: 0.16),
+    focusColor: AppColors.line.withValues(alpha: 0.3),
     dividerTheme: const DividerThemeData(
       color: AppColors.line,
       thickness: 1,
@@ -172,7 +210,7 @@ ThemeData buildAppTheme() {
               borderRadius: BorderRadius.circular(AppSizes.radius),
               side: _keyboardFocus(states)
                   ? const BorderSide(
-                      color: AppColors.paper,
+                      color: AppColors.gold,
                       width: AppSizes.focusRing,
                       strokeAlign: -2,
                     )
@@ -198,6 +236,7 @@ ThemeData buildAppTheme() {
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
+        foregroundColor: AppColors.ink,
         minimumSize: minimumSize,
         shape: shape,
         textStyle: text.labelLarge,
@@ -230,11 +269,19 @@ ThemeData buildAppTheme() {
       titleTextStyle: text.headlineSmall,
       contentTextStyle: text.bodyLarge,
     ),
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(
+        color: AppColors.ink,
+        // It often opens on top of a button of the same colour.
+        border: Border.all(color: AppColors.paper),
+        borderRadius: BorderRadius.circular(4),
+      ),
+    ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: AppColors.ink,
       contentTextStyle: text.bodyMedium?.copyWith(color: AppColors.paper),
-      actionTextColor: AppColors.paper,
+      actionTextColor: AppColors.gold,
       shape: shape,
     ),
   );

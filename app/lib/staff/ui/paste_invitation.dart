@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../shared/theme.dart';
 import '../entry.dart';
 
 /// For links that did not open the app: phones do not do it yet.
@@ -16,6 +17,7 @@ class PasteInvitationButton extends StatelessWidget {
         context: context,
         builder: (_) => _PasteDialog(entry: entry),
       ),
+      style: linkButton,
       icon: const Icon(Icons.link),
       label: const Text('Tengo una invitación'),
     ),

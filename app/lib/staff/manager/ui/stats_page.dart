@@ -160,7 +160,7 @@ List<Widget> _warnings(DayStats stats) {
         label: now.lateTasks == 1
             ? '1 aviso con retraso'
             : '${now.lateTasks} avisos con retraso',
-        color: AppColors.danger,
+        color: AppColors.waiting,
       ),
     if (now.onShift == 0)
       const Tag(
@@ -197,12 +197,12 @@ class _VenueCard extends StatelessWidget {
           button: true,
           selected: selected,
           child: Material(
-            color: selected ? AppColors.accentSoft : AppColors.paper,
+            color: selected ? AppColors.selected : AppColors.paper,
             clipBehavior: Clip.antiAlias,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppSizes.radius),
               side: selected
-                  ? const BorderSide(color: AppColors.accent, width: 2)
+                  ? const BorderSide(color: AppColors.ink, width: 2)
                   : const BorderSide(color: AppColors.outline),
             ),
             child: InkWell(
@@ -498,7 +498,7 @@ class _Hours extends StatelessWidget {
                         child: Container(
                           height: 16,
                           decoration: const BoxDecoration(
-                            color: AppColors.accent,
+                            color: AppColors.ink,
                             borderRadius: BorderRadius.horizontal(
                               right: Radius.circular(4),
                             ),
