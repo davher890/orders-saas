@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../shared/api_client.dart';
+import '../../shared/currency.dart';
 import '../actions.dart';
 import '../feed.dart';
 import '../models.dart';
@@ -296,6 +297,18 @@ class ManagerController extends ChangeNotifier {
               'Puede haber hasta 500, contando los retirados. Aprovecha uno de '
               'ellos: restáuralo y edítalo.',
         ),
+        'tables_open' => (
+          title: 'Hay mesas sin cerrar',
+          body:
+              'Cierra primero todas las mesas, también las que están por '
+              'confirmar. Después podrás cambiar la divisa.',
+        ),
+        'currency_changed' => (
+          title: 'La divisa del local ha cambiado',
+          body:
+              'No se ha guardado, pero lo que has escrito sigue aquí. Vuelve a '
+              'intentarlo y revisa los precios.',
+        ),
         'product_changed' => (
           title: 'Alguien ha cambiado este producto',
           body: 'Cierra esto y ábrelo otra vez para ver cómo está ahora.',
@@ -354,6 +367,15 @@ class ManagerController extends ChangeNotifier {
 
   Future<void> saveReviewUrl(String? url) =>
       _change(venue, () => _api.saveReviewUrl(url));
+
+  /// Everything with amounts is asked for again, also after losing the answer: it may
+  /// have been changed.
+  Future<void> saveCurrency(Currency currency) =>
+      _change(venue, () => _api.saveCurrency(currency)).whenComplete(() {
+        unawaited(menu.load());
+        unawaited(stats.reload());
+        unawaited(_onStaffChanged());
+      });
 
   // ---------------------------------------------------------------------- Tables
 

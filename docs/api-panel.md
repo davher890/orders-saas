@@ -78,9 +78,14 @@ Quien no tiene cuenta entra con un código que le enseña el encargado en un QR.
 
 `PUT /v1/manager/merchant` con `{ "name" }` → `200` `{ "id", "name" }`. Nombre de 1 a 80 caracteres.
 
-`GET /v1/manager/merchant` → `200` `{ "name", "google_review_url" }`.
+`GET /v1/manager/merchant` → `200` `{ "name", "google_review_url", "currency" }`.
 
 `PUT /v1/manager/merchant/review-url` con `{ "google_review_url" }` → `200` con lo mismo. Es un enlace `https` de Google (`g.page`, `maps.app.goo.gl`, `share.google` o `google.*`) de hasta 500 caracteres, o `null` para no pedir reseñas.
+
+`PUT /v1/manager/merchant/currency` con `{ "currency" }` → `200` con lo mismo. Es una de las [divisas admitidas](api.md#reglas-comunes): con otra, `400 invalid_request`.
+
+- No convierte nada: la carta y el historial conservan los números y se muestran en la nueva.
+- `409 tables_open` si hay alguna mesa con una sesión sin cerrar, también por confirmar. Poner la que ya tiene responde siempre `200`, así que repetir es seguro.
 
 ## Mesas
 
@@ -109,6 +114,7 @@ Quien no tiene cuenta entra con un código que le enseña el encargado en un QR.
 
 ```json
 {
+  "currency": "EUR",
   "sections": [{
     "id": "uuid", "name": "Bebidas", "name_en": "Drinks", "is_active": true,
     "products": [{
@@ -148,7 +154,7 @@ Incluye lo retirado (`is_active: false`) y lo agotado (`is_available: false`). L
 {
   "version": null,
   "section_id": "uuid", "name": "Café", "description": null,
-  "category": "drink", "station": "bar", "price_cents": 150, "allergens": [],
+  "category": "drink", "station": "bar", "currency": "EUR", "price_cents": 150, "allergens": [],
   "option_groups": [{
     "id": "uuid", "name": "Tipo", "min_choices": 1, "max_choices": 1,
     "options": [{ "id": "uuid", "name": "Solo", "price_delta_cents": 0, "allergens": [] }]
@@ -159,13 +165,17 @@ Incluye lo retirado (`is_active: false`) y lo agotado (`is_available: false`). L
 - Los identificadores nuevos los genera la app. Repetir una creación no duplica nada.
 - El producto y sus opciones se guardan juntos: lo que no se envía de `option_groups` se borra. Los pedidos anteriores conservan sus datos.
 - `version` es `null` al crear y la que se leyó al editar. Si otra persona lo guardó antes, `409 product_changed`: la app recarga sin perder lo escrito. `version` y `description` se envían siempre, aunque sean `null`.
+- `currency` es opcional: la divisa en la que se escribieron los precios. Si ya no es la del local, `409 currency_changed` y no se guarda nada.
 - `category` es `food`, `drink` u `other`; `station`, `kitchen` o `bar`.
 - `allergens` es obligatorio en productos y opciones. Una lista vacía declara que no tiene.
 - Cambiar de sección lleva el producto al final de la nueva.
 - Retirar una sección oculta sus productos; al restaurarla vuelven. Lo restaurado queda al final.
 - `409 menu_changed` al ordenar si la lista no coincide con la actual: la app recarga.
 - Guardar un producto no cambia si está agotado, ni él ni las opciones que ya tenía.
-- Límites: nombres de 1 a 80 caracteres, descripción hasta 500, precio de 0 a 100 000 céntimos, 10 grupos por producto y 30 opciones por grupo, con `min_choices` ≤ `max_choices` ≤ número de opciones. `409 too_many_sections` (50) y `409 too_many_products` (500), contando lo retirado.
+- Límites: nombres de 1 a 80 caracteres, descripción hasta 500, precio y suplementos según la divisa, 10 grupos por producto y 30 opciones por grupo, con `min_choices` ≤ `max_choices` ≤ número de opciones. `409 too_many_sections` (50) y `409 too_many_products` (500), contando lo retirado.
+- Precio máximo de un producto o suplemento, en unidades: 1000 en `EUR` y `USD`, 5000 en `PEN`, 20 000 en `MXN`, 1 000 000 en `CLP`, 2 000 000 en `ARS` y 5 000 000 en `COP`. En `CLP` y `COP` no se admiten decimales: `price_cents` y `price_delta_cents` son múltiplos de 100.
+- El precio más los suplementos más caros que se pueden elegir a la vez no puede pasar de 2 147 483 647 céntimos.
+- Incumplir cualquiera de esos límites da `400 invalid_request`. Lo guardado antes de cambiar de divisa no se toca, pero para volver a guardarlo debe cumplirlos.
 - Otros errores: `404 section_not_found`, `404 product_not_found`, `404 option_not_found`, `409 request_conflict` si un identificador ya es de otra cosa. Una opción no puede pasar a otro grupo con el mismo identificador.
 
 `ProductEnglish`:
@@ -205,10 +215,10 @@ Fotos:
 ## Pedidos
 
 ### `GET /v1/manager/orders/active`
-`{ "server_time", "sessions": [OrderSession] }`, de la más antigua a la más reciente.
+`{ "server_time", "currency", "sessions": [OrderSession] }`, de la más antigua a la más reciente.
 
 ### `GET /v1/manager/orders/history?day=2026-12-24&cursor=…`
-`{ "sessions": [OrderSession], "next_cursor": string | null }`, de la última cerrada a la primera, de 30 en 30. `day` es opcional, en hora de España, y se refiere al día en que se **cerró** la mesa. `cursor` se envía tal como se recibió.
+`{ "currency", "sessions": [OrderSession], "next_cursor": string | null }`, de la última cerrada a la primera, de 30 en 30. `day` es opcional, en hora de España, y se refiere al día en que se **cerró** la mesa. `cursor` se envía tal como se recibió.
 
 `OrderSession`:
 
@@ -239,7 +249,7 @@ Cómo va un día en el local de `X-Merchant-Id`. `day` es opcional, en hora de E
 
 ```json
 {
-  "server_time": "…", "merchant_name": "Bar Uno", "day": "2026-12-24",
+  "server_time": "…", "merchant_name": "Bar Uno", "currency": "EUR", "day": "2026-12-24",
   "tables": 12, "rejected_tables": 1, "sales_cents": 24500,
   "units": 63, "cancelled_units": 2,
   "confirm_seconds": 95, "kitchen_seconds": 840, "bar_seconds": 260,

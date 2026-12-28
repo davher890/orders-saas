@@ -81,6 +81,7 @@ const ROUTES: Route[] = [
 
   forManager('GET', '/merchant'),
   forManager('PUT', '/merchant/review-url', { body: () => ({ google_review_url: null }) }),
+  forManager('PUT', '/merchant/currency', { body: () => ({ currency: 'EUR' }) }),
   forManager('PUT', '/merchant', { body: () => ({ name: 'Bar La Gaviota Inventada' }) }),
   forManager('GET', '/invitations'),
   forManager('POST', '/invitations', { body: () => ({ role: 'waiter' }) }),

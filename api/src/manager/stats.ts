@@ -112,6 +112,7 @@ export async function readStats(db: Db, staff: Staff, day: string | null) {
   return {
     server_time: staff.now,
     merchant_name: staff.merchantName,
+    currency: staff.currency,
     day: stats.day,
     tables: stats.tables,
     rejected_tables: stats.rejected,

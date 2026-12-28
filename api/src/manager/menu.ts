@@ -1,12 +1,15 @@
 import { sql, type SQL } from 'drizzle-orm'
 import type { Staff } from '../auth/access'
+import { isValidPrice } from '../currency'
 import { queryRows, type Db } from '../db/client'
 import { ApiError } from '../errors'
-import { asManager } from './lock'
+import { asManager, readCurrency } from './lock'
 import type { ProductInput } from './validation'
 
 const MAX_SECTIONS = 50
 const MAX_PRODUCTS = 500
+/** What fits in an integer of Postgres, which is how the price of an ordered item is stored. */
+const MAX_UNIT_CENTS = 2_147_483_647
 
 /** The whole menu, including what is retired or sold out. */
 export async function readManagedMenu(db: Db, staff: Staff) {
@@ -15,7 +18,7 @@ export async function readManagedMenu(db: Db, staff: Staff) {
     name: string
     name_en: string | null
     is_active: boolean
-    products: (Omit<ProductInput, 'section_id' | 'version'> & {
+    products: (Omit<ProductInput, 'section_id' | 'version' | 'currency'> & {
       version: number
       name_en: string | null
       description_en: string | null
@@ -61,7 +64,7 @@ export async function readManagedMenu(db: Db, staff: Staff) {
       where s.merchant_id = ${staff.merchantId}
       order by s.position, s.id`,
   )
-  return { sections }
+  return { currency: staff.currency, sections }
 }
 
 /** Creates the section, at the end, or renames it, which drops its old English name. */
@@ -189,6 +192,7 @@ export function saveProduct(db: Db, staff: Staff, product: ProductInput & { id: 
     // A retry of the creation.
     if (product.version === null && current) return { id: product.id, version: current.version }
     if (product.version !== null && !current) throw new ApiError(404, 'product_not_found')
+    await assertPrices(tx, staff, product)
 
     // A product can stay in a retired section, but not enter one.
     const section = await queryRows(
@@ -210,6 +214,30 @@ export function saveProduct(db: Db, staff: Staff, product: ProductInput & { id: 
     await saveOptions(tx, staff, product)
     return { id: product.id, version }
   })
+}
+
+/** With the merchant locked, so that its currency cannot change before the prices are saved. */
+async function assertPrices(tx: Db, staff: Staff, product: ProductInput): Promise<void> {
+  const currency = await readCurrency(tx, staff)
+  if (product.currency && product.currency !== currency) {
+    throw new ApiError(409, 'currency_changed')
+  }
+  const deltas = product.option_groups.map((group) =>
+    group.options.map((option) => option.price_delta_cents),
+  )
+  const areValid = [product.price_cents, ...deltas.flat()].every((cents) =>
+    isValidPrice(cents, currency),
+  )
+  // The dearest unit that can be ordered: in each group, as many of the dearest as it admits.
+  const dearest = deltas.reduce(
+    (total, group, i) =>
+      group
+        .toSorted((a, b) => b - a)
+        .slice(0, product.option_groups[i]!.max_choices)
+        .reduce((sum, cents) => sum + cents, total),
+    product.price_cents,
+  )
+  if (!areValid || dearest > MAX_UNIT_CENTS) throw new ApiError(400, 'invalid_request')
 }
 
 async function insertProduct(tx: Db, staff: Staff, product: ProductInput & { id: string }) {

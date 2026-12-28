@@ -17,7 +17,7 @@ const act = (who: 'waiter' | 'manager', action: string, id: string, items?: stri
 
 describe('orders in progress', () => {
   it('has every open table with its items, oldest first', async () => {
-    expect(answer(await manage('/active'))).toEqual([200, { server_time: ISO, sessions: [] }])
+    expect(answer(await manage('/active'))).toEqual([200, { server_time: ISO, currency: 'EUR', sessions: [] }])
     const first = await seat([4, 9])
     const pending = await seat([1], { table: 3, confirmed: false })
     await ready(first.itemIds[0]!)
@@ -69,7 +69,7 @@ describe('orders in progress', () => {
         items: [item(pending.itemIds[0], 'Caña de cerveza', 'bar', 220)],
       },
     ])
-    expect(await history()).toEqual({ sessions: [], next_cursor: null })
+    expect(await history()).toEqual({ currency: 'EUR', sessions: [], next_cursor: null })
   })
 
   it('shows options and notes', async () => {
@@ -196,7 +196,7 @@ describe('history', () => {
     expect(ids(await history('?day=2026-10-25'))).toEqual([first, before])
     expect(ids(await history('?day=2026-10-24'))).toEqual([last])
     expect(ids(await history('?day=2026-10-26'))).toEqual([after])
-    expect(await history('?day=2026-10-27')).toEqual({ sessions: [], next_cursor: null })
+    expect(await history('?day=2026-10-27')).toEqual({ currency: 'EUR', sessions: [], next_cursor: null })
   })
 
   it('rejects a malformed day or cursor', async () => {

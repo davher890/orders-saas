@@ -528,6 +528,7 @@ void main() {
         'category': 'food',
         // Suggested by what it is.
         'station': 'kitchen',
+        'currency': 'EUR',
         'price_cents': 850,
         'allergens': ['eggs'],
         'option_groups': <Object>[],
@@ -689,6 +690,72 @@ void main() {
       }
       expect(puts(), 0);
     });
+
+    testWidgets('the form follows the currency of the venue', (tester) async {
+      panel.currency = 'CLP';
+      panel.product('p1')['price_cents'] = 250;
+      await open(tester, '/manage/menu/s1/p1');
+      final price = field('Precio, con impuestos');
+      // From before the change: neither hidden nor rounded, but not saved again.
+      expect(tester.widget<TextField>(price).controller!.text, '2,50');
+      expect(tester.widget<TextField>(price).decoration!.prefixText, r'$');
+      expect(tester.widget<TextField>(price).decoration!.suffixText, isNull);
+      expect(
+        tester.widget<TextField>(price).keyboardType,
+        const TextInputType.numberWithOptions(),
+      );
+      for (final (typed, error) in [
+        ('2,50', 'En CLP los precios van sin decimales. Por ejemplo, 12.500'),
+        ('12.50', 'En CLP los precios van sin decimales. Por ejemplo, 12.500'),
+        ('12,500', 'Escribe un precio, por ejemplo 12.500'),
+        ('1.000.001', r'El máximo es $1.000.000'),
+      ]) {
+        await tester.enterText(price, typed);
+        await tapOn(tester, button('Guardar'));
+        // The supplement of 20 cents has the first of them too.
+        expect(find.text(error), findsWidgets, reason: typed);
+      }
+      expect(puts(), 0);
+      await tester.enterText(price, '12.500');
+      await settle(tester);
+      expect(find.text(r'Se guardará como $12.500'), findsOneWidget);
+      // The supplement of 20 cents is still there: it has to be corrected too.
+      await tapOn(tester, button('Guardar'));
+      expect(puts(), 0);
+      await tester.enterText(field('Suplemento').last, '200');
+      await tapOn(tester, button('Guardar'));
+      expect(sent(0)['price_cents'], 1250000);
+      expect(sent(0)['currency'], 'CLP');
+    });
+
+    testWidgets(
+      'a price typed in another currency is never sent as if it were',
+      (tester) async {
+        await open(tester, '/manage/menu/s1/p1');
+        await tester.enterText(field('Nombre'), 'Cortado');
+        await tester.enterText(field('Precio, con impuestos'), '1,80');
+        panel.currency = 'MXN';
+        await tapOn(tester, button('Guardar'));
+        await settle(tester);
+        expect(puts(), 1);
+        expect(find.text('La divisa del local ha cambiado'), findsOneWidget);
+        expect(find.text('Cortado'), findsOneWidget);
+        expect(find.text('1,80'), findsOneWidget);
+        // Not until somebody has said what to do with them.
+        await tapOn(tester, button('Guardar'));
+        expect(puts(), 1);
+        await tapOn(tester, button('Seguir en MXN'));
+        expect(find.text('La divisa del local ha cambiado'), findsNothing);
+        expect(find.text('Cortado'), findsOneWidget);
+        expect(find.text('1.80'), findsOneWidget);
+        expect(find.text('0.20'), findsOneWidget);
+        expect(find.text(r'Se guardará como $1.80'), findsOneWidget);
+        await tapOn(tester, button('Guardar'));
+        expect(sent(1)['currency'], 'MXN');
+        expect(panel.product('p1')['price_cents'], 180);
+        expect(panel.product('p1')['name'], 'Cortado');
+      },
+    );
 
     testWidgets('trying again after losing the answer duplicates nothing', (
       tester,
@@ -1029,6 +1096,92 @@ void main() {
       expect(tag('2 avisos con retraso'), findsNWidgets(2));
     });
 
+    testWidgets('never adds up different currencies', (tester) async {
+      twoVenues();
+      server.account = {
+        'name': 'Ana',
+        'merchants': [
+          for (final id in ['m1', 'm2', 'm3', 'm4'])
+            merchantJson(id, 'Bar $id', 'manager'),
+        ],
+      };
+      panel.stats = {
+        'm1': statsJson(sales: 24000, tables: 12, now: nowJson()),
+        'm2': statsJson(sales: 10000, tables: 4, currency: 'MXN'),
+        'm3': statsJson(sales: 50000, tables: 5, currency: 'MXN'),
+        'm4': statsJson(sales: 9000000, tables: 3, currency: 'CLP'),
+      };
+      await openAll(tester);
+      // The euros, in the total, in the card of its venue and in its detail.
+      expect(find.text('240,00\u00A0€'), findsNWidgets(3));
+      expect(
+        find.text(
+          r'$600.00'
+          '\u00A0MXN',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          r'$100.00'
+          '\u00A0MXN',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          r'$90.000'
+          '\u00A0CLP',
+        ),
+        findsNWidgets(2),
+      );
+      expect(
+        find.textContaining(
+          r'$30.000'
+          '\u00A0CLP por mesa',
+        ),
+        findsOne,
+      );
+      expect(find.textContaining('9 mesas cobradas'), findsOneWidget);
+      await tapOn(tester, find.text('Bar m2'));
+      expect(
+        find.text(
+          r'$75.00'
+          '\u00A0MXN',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a long amount gets a wider card, not smaller digits', (
+      tester,
+    ) async {
+      twoVenues();
+      panel.stats = {
+        'm1': statsJson(sales: 24000, tables: 12),
+        'm2': statsJson(sales: 1452000000, tables: 6, currency: 'ARS'),
+      };
+      await openAll(tester);
+      tester.view.physicalSize = const Size(375, 2400);
+      await settle(tester);
+      double top(String label) => tester.getTopLeft(find.text(label)).dy;
+      expect(top('Cobrado'), top('Mesas cobradas'));
+      await tapOn(tester, find.text('Bar Dos'));
+      expect(top('Cobrado'), lessThan(top('Mesas cobradas')));
+    });
+
+    testWidgets('one currency for all is written without its code', (
+      tester,
+    ) async {
+      twoVenues();
+      for (final stats in panel.stats.values) {
+        stats['currency'] = 'ARS';
+      }
+      await openAll(tester);
+      expect(find.text('\$\u00A0340,00'), findsOneWidget);
+      expect(find.textContaining('ARS'), findsNothing);
+    });
+
     testWidgets('one that fails does not hide the others', (tester) async {
       twoVenues();
       server.always[route] = offline;
@@ -1205,5 +1358,140 @@ void main() {
       {'google_review_url': null},
     ]);
     expect(find.text('Pídelas al cerrar cada mesa'), findsOneWidget);
+  });
+
+  group('currency', () {
+    const route = 'PUT /manager/merchant/currency';
+    Future<void> choose(WidgetTester tester, String name) async {
+      await tapOn(tester, find.text('Divisa'));
+      await tester.pumpAndSettle();
+      await tapOn(tester, find.text(name).last);
+    }
+
+    testWidgets('says what changes with it before saving', (tester) async {
+      panel.sections = [
+        sectionJson('s1', 'Bebidas', products: [productJson('p1', 'Café')]),
+      ];
+      await open(tester, '/manage');
+      expect(find.text('Euro (EUR)'), findsOneWidget);
+      await choose(tester, 'Peso mexicano (MXN)');
+      await tapOn(tester, button('Continuar'));
+      expect(server.count(route), 0);
+      expect(find.text('Los precios no se convierten'), findsOneWidget);
+      expect(
+        find.textContaining('3,50\u00A0€ pasa a ser \$3.50.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('El historial'), findsOneWidget);
+      expect(find.textContaining('sin decimales'), findsNothing);
+
+      await tapOn(tester, button('Elegir otra divisa'));
+      await tapOn(tester, find.text('Peso chileno (CLP)'));
+      await tapOn(tester, button('Continuar'));
+      expect(find.textContaining('sin decimales'), findsOneWidget);
+      final menus = server.count('GET /manager/menu');
+      final me = server.count('GET /me');
+      await tapOn(tester, button('Cambiar la divisa'));
+      await tester.pumpAndSettle();
+      expect(server.bodies(route), [
+        {'currency': 'CLP'},
+      ]);
+      expect(find.text('Peso chileno (CLP)'), findsOneWidget);
+      expect(server.count('GET /manager/menu'), menus + 1);
+      expect(server.count('GET /me'), me + 1);
+      await goTo(tester, '/manage/menu/s1');
+      expect(find.text(r'$1,50'), findsOneWidget);
+    });
+
+    testWidgets('two with the same symbol are told apart', (tester) async {
+      panel.currency = 'USD';
+      await open(tester, '/manage');
+      await choose(tester, 'Peso mexicano (MXN)');
+      await tapOn(tester, button('Continuar'));
+      expect(
+        find.textContaining('\$3.50\u00A0USD pasa a ser \$3.50\u00A0MXN'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('not with a table open, and the same one sends nothing', (
+      tester,
+    ) async {
+      panel.tables = [managedTableJson('t1', 'Terraza 1', status: 'open')];
+      await open(tester, '/manage');
+      await choose(tester, 'Euro (EUR)');
+      await tapOn(tester, button('Guardar'));
+      await tester.pumpAndSettle();
+      expect(server.count(route), 0);
+
+      await choose(tester, 'Sol peruano (PEN)');
+      await tapOn(tester, button('Continuar'));
+      await tapOn(tester, button('Cambiar la divisa'));
+      expect(find.text('Hay mesas sin cerrar'), findsOneWidget);
+      panel.tables = [managedTableJson('t1', 'Terraza 1')];
+      // The answer is lost, and trying again is safe.
+      server.reply(route, offline);
+      await tapOn(tester, button('Cambiar la divisa'));
+      await tapOn(tester, button('Reintentar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sol peruano (PEN)'), findsOneWidget);
+    });
+
+    testWidgets('a double tap does not skip the warning', (tester) async {
+      await open(tester, '/manage');
+      await choose(tester, 'Peso mexicano (MXN)');
+      final target = tester.getCenter(button('Continuar'));
+      await tester.tapAt(target);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(button('Cambiar la divisa'));
+      await settle(tester);
+      expect(server.count(route), 0);
+      expect(find.text('Los precios no se convierten'), findsOneWidget);
+      await tapOn(tester, button('Cambiar la divisa'));
+      expect(server.count(route), 1);
+    });
+
+    testWidgets('on a small screen, each step and the refusal are in sight', (
+      tester,
+    ) async {
+      panel.tables = [managedTableJson('t1', 'Terraza 1', status: 'open')];
+      await open(tester, '/manage');
+      tester.view.physicalSize = const Size(812, 375);
+      await settle(tester);
+      await choose(tester, 'Sol peruano (PEN)');
+      await tapOn(tester, button('Continuar'));
+      expect(find.textContaining('¿Cambiar a').hitTestable(), findsOneWidget);
+      // Without `tapOn`, which would scroll.
+      await tester.tap(button('Cambiar la divisa'));
+      await tester.pumpAndSettle();
+      expect(find.text('Hay mesas sin cerrar').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('after losing the answer, the one of before is sent too', (
+      tester,
+    ) async {
+      await open(tester, '/manage');
+      await choose(tester, 'Peso mexicano (MXN)');
+      await tapOn(tester, button('Continuar'));
+      server.reply(route, offline);
+      await tapOn(tester, button('Cambiar la divisa'));
+      await tapOn(tester, button('Elegir otra divisa'));
+      await tapOn(tester, find.text('Euro (EUR)').last);
+      await tapOn(tester, button('Reintentar'));
+      await tester.pumpAndSettle();
+      expect(server.bodies(route).last, {'currency': 'EUR'});
+      expect(find.text('Divisa'), findsOneWidget);
+      expect(find.text('Euro (EUR)'), findsOneWidget);
+    });
+
+    testWidgets('the history is shown in the one of now', (tester) async {
+      panel
+        ..currency = 'PEN'
+        ..history = {
+          null: (sessions: [orderSessionJson('a', 'Mesa 1')], next: null),
+        };
+      await open(tester, '/manage/orders/history?day=2026-12-23');
+      expect(find.text('S/\u00A03.40'), findsOneWidget);
+    });
   });
 }

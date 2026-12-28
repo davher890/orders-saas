@@ -95,7 +95,12 @@ class OrdersPage extends StatelessWidget {
             body: 'Cuando alguien pida con el QR de su mesa, aparecerá aquí.',
           )
         else
-          _Sessions(sessions: sessions, day: manager.today, open: true),
+          _Sessions(
+            sessions: sessions,
+            currency: feed.data!.currency,
+            day: manager.today,
+            open: true,
+          ),
       ],
     );
   }
@@ -193,7 +198,7 @@ class _HistoryState extends State<_History> {
                 : 'Prueba con otro día.',
           )
         else ...[
-          _Sessions(sessions: sessions, day: day),
+          _Sessions(sessions: sessions, currency: history.currency, day: day),
           if (sessions.isNotEmpty) const SizedBox(height: 16),
           if (problem != null) ...[
             const Notice(
@@ -237,11 +242,13 @@ class _HistoryState extends State<_History> {
 class _Sessions extends StatelessWidget {
   const _Sessions({
     required this.sessions,
+    required this.currency,
     required this.day,
     this.open = false,
   });
 
   final List<OrderSession> sessions;
+  final Currency currency;
 
   /// The one the page is about: what happened on another is dated.
   final DateTime day;
@@ -266,6 +273,7 @@ class _Sessions extends StatelessWidget {
           _SessionCard(
             key: ValueKey(session.id),
             session: session,
+            currency: currency,
             day: day,
             startsOpen: open,
           ),
@@ -278,11 +286,13 @@ class _SessionCard extends StatefulWidget {
   const _SessionCard({
     super.key,
     required this.session,
+    required this.currency,
     required this.day,
     required this.startsOpen,
   });
 
   final OrderSession session;
+  final Currency currency;
   final DateTime day;
   final bool startsOpen;
 
@@ -355,7 +365,10 @@ class _SessionCardState extends State<_SessionCard> {
             style: text.bodyMedium,
           ),
           const SizedBox(height: 8),
-          NameAndPrice(name: 'Total', price: formatEuros(session.totalCents)),
+          NameAndPrice(
+            name: 'Total',
+            price: widget.currency.format(session.totalCents),
+          ),
           Align(
             alignment: Alignment.centerLeft,
             child: Semantics(
@@ -417,7 +430,7 @@ class _SessionCardState extends State<_SessionCard> {
                   ),
                   // A cancelled item is not part of the total.
                   if (item.status != ItemStatus.cancelled)
-                    Text(formatEuros(item.totalCents)),
+                    Text(widget.currency.format(item.totalCents)),
                 ],
               ),
             ],

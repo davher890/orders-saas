@@ -67,6 +67,7 @@ export async function readTables(db: Db, staff: Staff) {
   )
   return {
     server_time: rows[0] ? isoDate(rows[0].server_time) : staff.now,
+    currency: staff.currency,
     tables: rows
       .sort((a, b) => naturalOrder(a.label, b.label))
       .map((table) => ({
@@ -149,6 +150,7 @@ export async function readSession(db: Db, staff: Staff, sessionId: string) {
   )
   return {
     server_time: items[0] ? isoDate(items[0].server_time) : staff.now,
+    currency: staff.currency,
     session: {
       id: session.id,
       status: session.status,

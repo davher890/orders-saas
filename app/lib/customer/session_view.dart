@@ -1,3 +1,4 @@
+import '../shared/currency.dart';
 import '../shared/item_status.dart';
 import '../shared/language.dart';
 import '../shared/payment_method.dart';
@@ -10,6 +11,7 @@ export '../shared/payment_method.dart';
 class SessionView {
   SessionView({
     required this.tableLabel,
+    required this.currency,
     required this.status,
     required this.paymentMethod,
     required this.items,
@@ -18,6 +20,7 @@ class SessionView {
 
   factory SessionView.fromJson(Map<String, dynamic> json) => SessionView(
     tableLabel: json['session']['table_label'] as String,
+    currency: Currency.fromJson(json['session']['currency']),
     status: json['session']['status'] as String,
     paymentMethod: PaymentMethod.fromJson(json['session']['payment_method']),
     items: [
@@ -28,6 +31,7 @@ class SessionView {
   );
 
   final String tableLabel;
+  final Currency currency;
   final String status;
 
   /// Null until they ask for the bill.

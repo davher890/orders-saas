@@ -154,7 +154,7 @@ class TablePage extends StatelessWidget {
             ?table.paymentMethod?.label.toLowerCase(),
           ].join(' · '),
           body:
-              'Cobra ${formatEuros(table.totalCents)} y cierra la mesa. Si '
+              'Cobra ${table.currency.format(table.totalCents)} y cierra la mesa. Si '
               'piden algo más, volverá a estar abierta.',
         ),
         TableStatus.open => const Align(
@@ -209,6 +209,7 @@ class TablePage extends StatelessWidget {
             for (final item in order)
               _ItemRow(
                 item: item,
+                currency: table.currency,
                 unconfirmed: table.status == TableStatus.pending,
                 onCancel: item.isUnserved && table.status != TableStatus.closed
                     ? () => _cancelItem(context, table, item)
@@ -221,7 +222,7 @@ class TablePage extends StatelessWidget {
       const SizedBox(height: 18),
       NameAndPrice(
         name: 'Total de la mesa',
-        price: formatEuros(table.totalCents),
+        price: table.currency.format(table.totalCents),
         style: text.headlineSmall,
       ),
     ];
@@ -231,12 +232,14 @@ class TablePage extends StatelessWidget {
 class _ItemRow extends StatelessWidget {
   const _ItemRow({
     required this.item,
+    required this.currency,
     required this.unconfirmed,
     required this.onCancel,
     required this.busy,
   });
 
   final TableItem item;
+  final Currency currency;
   final bool unconfirmed;
 
   /// Null when it can no longer be cancelled.
@@ -285,7 +288,7 @@ class _ItemRow extends StatelessWidget {
               // A cancelled item is not part of the total.
               if (item.status != ItemStatus.cancelled)
                 Text(
-                  formatEuros(item.totalCents),
+                  currency.format(item.totalCents),
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
@@ -420,14 +423,15 @@ class _CloseTableDialogState extends State<CloseTableDialog> {
                 Notice(
                   tone: Tone.waiting,
                   icon: Icons.call_split,
-                  title: 'Falta por cobrar ${formatEuros(unpaid)}',
+                  title:
+                      'Falta por cobrar ${widget.table.currency.format(unpaid)}',
                   body: 'Es lo que queda en «Dividir la cuenta».',
                 ),
                 const SizedBox(height: 14),
               ],
               if (unserved.isEmpty)
                 Text(
-                  'Total: ${formatEuros(widget.table.totalCents)}. Desde sus '
+                  'Total: ${widget.table.currency.format(widget.table.totalCents)}. Desde sus '
                   'móviles ya no podrán ver ni añadir nada a este pedido.',
                 )
               else ...[

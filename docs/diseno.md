@@ -158,7 +158,7 @@ erDiagram
 
 | Tabla | Contenido |
 |---|---|
-| `merchants` | Comercio, y hasta cuándo tiene pausados los pedidos |
+| `merchants` | Comercio, su divisa y hasta cuándo tiene pausados los pedidos |
 | `accounts` | Nombre visible de cada cuenta |
 | `staff_invitations` | Enlaces para unirse al personal |
 | `staff_members` | Personal: rol, si está activo y si está en turno |
@@ -175,6 +175,8 @@ erDiagram
 Reglas:
 - `merchant_id` está en todas las tablas de un comercio, y las claves foráneas impiden mezclar comercios.
 - Los importes son enteros en céntimos e incluyen impuestos. `unit_price_cents` ya incluye los suplementos.
+- Cada comercio tiene una divisa (acordado el 28 de diciembre de 2026): `EUR`, por defecto, `USD`, `MXN`, `COP`, `CLP`, `ARS` o `PEN`. Los importes son centésimas en todas, también en `CLP` y `COP`, cuyos precios se escriben sin decimales.
+- Cambiar la divisa no convierte nada: la carta y el historial conservan los números y se ven en la nueva. Solo se puede con todas las mesas cerradas.
 - `category` dice qué es el producto y `station` dónde se prepara.
 - Los alérgenos son obligatorios. Una lista vacía significa «declarado sin alérgenos».
 - Los productos, secciones y mesas se retiran, no se borran. Los grupos de opciones sí se borran, porque cada pedido guarda su copia.
@@ -191,7 +193,7 @@ Reglas:
 | Preparar artículos de barra | No | Sí | Sí | Sí |
 | Marcar agotados | No | Sí | Sí | Sí |
 | Aceptar avisos, confirmar y cerrar mesas | No | No | Sí | Sí |
-| Editar carta, mesas y personal | No | No | No | Sí |
+| Editar carta, mesas, personal y divisa | No | No | No | Sí |
 
 - **Cliente:** nunca accede a la base de datos. Habla con la API usando la clave de su sesión, de la que solo se guarda el hash.
 - **Personal:** inicia sesión a través de la API, que usa Supabase Auth. En cada petición, la API comprueba la sesión, el rol y el comercio.
@@ -277,13 +279,14 @@ Ejemplo de creación de pedido:
   "items": [
     { "product_id": "uuid", "quantity": 2, "option_ids": ["uuid"], "notes": "Sin hielo" }
   ],
-  "expected_total_cents": 500
+  "expected_total_cents": 500,
+  "currency": "EUR"
 }
 ```
 
 | Error | Qué ve el cliente |
 |---|---|
-| `409 menu_changed` | El producto o precio que ha cambiado, para que confirme de nuevo |
+| `409 menu_changed` | El producto, precio o divisa que ha cambiado, para que confirme de nuevo |
 | `409 item_already_started` | Ya se está preparando; debe hablar con el camarero |
 | `410 session_closed` | La mesa se ha cerrado; debe escanear de nuevo |
 | `423 not_accepting_orders` | El local no acepta pedidos por QR ahora |

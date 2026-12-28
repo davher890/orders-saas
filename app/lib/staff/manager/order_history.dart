@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../shared/api_client.dart';
+import '../../shared/currency.dart';
 import 'days.dart';
 import 'manager_models.dart';
 
@@ -15,6 +16,7 @@ class OrderHistory extends ChangeNotifier {
 
   DateTime? _day;
   List<OrderSession>? _sessions;
+  Currency _currency = Currency.eur;
   String? _cursor;
   bool _loading = false;
   Exception? _problem;
@@ -27,6 +29,9 @@ class OrderHistory extends ChangeNotifier {
 
   /// Null until the first page of [day] arrives.
   List<OrderSession>? get sessions => _sessions;
+
+  /// Of all of them: nothing is converted when the venue changes it.
+  Currency get currency => _currency;
   bool get hasMore => _cursor != null;
   bool get loading => _loading;
 
@@ -101,6 +106,7 @@ class OrderHistory extends ChangeNotifier {
         ...before,
         ...page.sessions.where((session) => !known.contains(session.id)),
       ];
+      _currency = page.currency;
       _cursor = page.nextCursor;
     } on ApiUnavailable catch (error) {
       if (epoch == _epoch) _problem = error;

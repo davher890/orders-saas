@@ -10,7 +10,12 @@ type Status = 'open' | 'claimed' | 'done' | 'cancelled'
 
 export async function readTaskList(db: Db, staff: Staff) {
   const { serverTime, tasks } = await readLiveTasks(db, staff)
-  return { server_time: serverTime, orders_paused_until: staff.ordersPausedUntil, tasks }
+  return {
+    server_time: serverTime,
+    currency: staff.currency,
+    orders_paused_until: staff.ordersPausedUntil,
+    tasks,
+  }
 }
 
 /** The tasks nobody has finished, oldest first, or only the one with `taskId`. */
@@ -125,7 +130,7 @@ export function claimTask(db: Db, staff: Staff, taskId: string) {
     const { tasks } = await readLiveTasks(tx, staff, taskId)
     // Only a retry can get here without the task, if it is being finished at the same time.
     if (!tasks[0]) throw new ApiError(409, 'task_finished')
-    return tasks[0]
+    return { ...tasks[0], currency: staff.currency }
   })
 }
 

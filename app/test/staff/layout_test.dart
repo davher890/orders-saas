@@ -227,6 +227,61 @@ void main() {
       await check(tester);
     });
 
+    testWidgets('long amounts and the change of currency fit $size', (
+      tester,
+    ) async {
+      await prepare(tester);
+      final harness = Harness()..signedInAs('manager');
+      final server = harness.server;
+      server.account = {
+        'name': 'Ana',
+        'merchants': [
+          merchantJson('m1', 'Bar de Buenos Aires', 'manager'),
+          merchantJson('m2', 'Bar de Bogotá', 'manager'),
+        ],
+      };
+      server.panel
+        ..currency = 'ARS'
+        ..sections = [
+          sectionJson(
+            's1',
+            'Carta',
+            products: [
+              productJson(
+                'p1',
+                'Bocadillo de calamares con alioli',
+                price: 123456789,
+                groups: [groupJson()],
+              ),
+            ],
+          ),
+        ]
+        ..stats = {
+          'm1': statsJson(
+            sales: 12345678950,
+            tables: 11,
+            now: nowJson(),
+            currency: 'ARS',
+          ),
+          'm2': statsJson(sales: 98765432100, tables: 11, currency: 'COP'),
+        };
+      await harness.session.restore();
+      await harness.session.loadAccount();
+      await harness.open(tester);
+      await tapOn(tester, find.text('Bar de Buenos Aires'));
+      for (final place in ['stats', 'menu/s1', 'menu/s1/p1']) {
+        await goTo(tester, '/manage/$place');
+        await check(tester);
+      }
+      await goTo(tester, '/manage');
+      await tapOn(tester, find.text('Divisa'));
+      await tester.pumpAndSettle();
+      await check(tester);
+      await tapOn(tester, find.text('Peso chileno (CLP)'));
+      await tapOn(tester, button('Continuar'));
+      await check(tester);
+    });
+
     testWidgets('panel screens fit $size', (tester) async {
       await prepare(tester);
       final harness = Harness()..signedInAs('manager', onShift: false);

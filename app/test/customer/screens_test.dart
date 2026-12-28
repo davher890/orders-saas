@@ -499,6 +499,41 @@ void main() {
     });
   }
 
+  testWidgets('the prices of a phone left open follow the venue', (
+    tester,
+  ) async {
+    server.menu = () => json(menuJson(currency: 'USD'));
+    await open(tester);
+    await tap(tester, find.text('Agua mineral'));
+    await tap(tester, button('Añadir 1'));
+    expect(find.text(r'Ver cuenta · 1 · $2.00'), findsOneWidget);
+    await tap(tester, find.text('Cuenta'));
+    server
+      ..menu = (() => json(menuJson(currency: 'MXN')))
+      ..orderReplies.add(
+        () => apiError(409, 'menu_changed', {
+          'changes': <Object>[],
+          'current_total_cents': 200,
+        }),
+      );
+    await tap(tester, button('Enviar pedido'));
+    expect(find.text('La carta ha cambiado'), findsOneWidget);
+    expect(
+      find.textContaining('antes \$2.00\u00A0USD, ahora \$2.00\u00A0MXN'),
+      findsOneWidget,
+    );
+    server.session = () => json(viewJson(status: 'open', currency: 'MXN'));
+    server.orderReplies.add(
+      () => json({
+        'order_id': 'order-1',
+        'view': viewJson(status: 'open', currency: 'MXN'),
+      }, 201),
+    );
+    await tap(tester, button('Enviar pedido'));
+    await tap(tester, find.text('Mesa'));
+    expect(find.text(r'$16.00'), findsOneWidget);
+  });
+
   testWidgets('the table shows the status of everything in words', (
     tester,
   ) async {

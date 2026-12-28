@@ -4,8 +4,10 @@ import '../../../shared/theme.dart';
 import '../../../shared/widgets.dart';
 import '../../staff_controller.dart';
 import '../../ui/side_menu.dart';
+import '../currency_names.dart';
 import '../manager_controller.dart';
 import '../manager_place.dart';
+import 'currency_dialog.dart';
 import 'manager_parts.dart';
 import 'review_dialog.dart';
 import 'tables_page.dart';
@@ -91,7 +93,7 @@ class ManagerHome extends StatelessWidget {
                 onTap: () => manager.go(ManagerPlace(page)),
               ),
             // Not before what there is now is known: it would seem that there is none.
-            if (manager.venue.data case final venue?)
+            if (manager.venue.data case final venue?) ...[
               _AreaCard(
                 icon: Icons.star_outline,
                 label: 'Reseñas en Google',
@@ -100,6 +102,13 @@ class ManagerHome extends StatelessWidget {
                     : 'Se piden al cerrar cada mesa',
                 onTap: () => editReviewLink(context, manager),
               ),
+              _AreaCard(
+                icon: Icons.payments_outlined,
+                label: 'Divisa',
+                detail: currencyName(venue.currency),
+                onTap: () => editCurrency(context, manager, venue.currency),
+              ),
+            ],
           ],
         ),
       ],

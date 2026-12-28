@@ -214,6 +214,32 @@ void main() {
       expect(server.routes.where((r) => r.startsWith('POST')), isEmpty);
     });
 
+    for (final (cents, text) in [
+      (1000000, r'1 paga $3.334 y 2 pagan $3.333'),
+      (300000, r'Cada uno paga $1.000'),
+      // From before the change of currency: it still has to add up.
+      (1000025, r'2 pagan $3.333,42 y 1 paga $3.333,41'),
+    ]) {
+      testWidgets('without decimals where nobody uses them: $cents', (
+        tester,
+      ) async {
+        final [first, _] = (server.detail['items']! as List)
+            .cast<Map<String, Object?>>();
+        server.detail = {
+          ...server.detail,
+          'currency': 'CLP',
+          'items': [
+            {...first, 'quantity': 1, 'unit_price_cents': cents},
+          ],
+          'total_cents': cents,
+        };
+        await openTable(tester);
+        await tapOn(tester, split);
+        await tapOn(tester, more('persona'));
+        expect(find.text(text), findsOneWidget);
+      });
+    }
+
     testWidgets('by items, and what is left among the others', (tester) async {
       await openTable(tester);
       await tapOn(tester, split);

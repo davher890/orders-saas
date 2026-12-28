@@ -33,6 +33,7 @@ describe('GET /v1/manager/stats', () => {
       {
         server_time: ISO,
         merchant_name: 'Bar La Gaviota Inventada',
+        currency: 'EUR',
         day: '2026-01-15',
         tables: 0,
         rejected_tables: 0,

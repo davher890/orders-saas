@@ -12,7 +12,7 @@ describe('GET /v1/t/:qr_token/menu', () => {
 
     expect(status).toBe(200)
     expect(headers.get('Cache-Control')).toBe('public, max-age=30')
-    expect(body.merchant).toEqual({ name: 'Bar La Gaviota Inventada' })
+    expect(body.merchant).toEqual({ name: 'Bar La Gaviota Inventada', currency: 'EUR' })
     expect(body.table).toEqual({ label: 'Terraza 1' })
     expect(body.accepting_orders).toBe(true)
     expect(body.sections.map((s: any) => s.name.es)).toEqual([

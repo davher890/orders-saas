@@ -153,8 +153,9 @@ Map<String, Object?> menuJson({
   bool shortSections = false,
   Set<String> drinks = const {},
   String? pausedUntil,
+  String? currency,
 }) => _withDrinks(drinks, {
-  'merchant': {'name': 'Bar La Gaviota Inventada'},
+  'merchant': {'name': 'Bar La Gaviota Inventada', 'currency': ?currency},
   'table': {'label': 'Terraza 1'},
   'accepting_orders': accepting && pausedUntil == null,
   'orders_paused_until': pausedUntil,
@@ -263,6 +264,7 @@ Map<String, Object?> viewJson({
   String? payment,
   List<Map<String, Object?>>? items,
   String table = 'Terraza 1',
+  String? currency,
 }) {
   Map<String, Object?> item(String id, String status, {bool mine = false}) => {
     'id': id,
@@ -288,6 +290,7 @@ Map<String, Object?> viewJson({
       'created_at': '2026-12-23T20:30:00Z',
       'merchant_name': 'Bar La Gaviota Inventada',
       'table_label': table,
+      'currency': ?currency,
     },
     'items':
         items ??

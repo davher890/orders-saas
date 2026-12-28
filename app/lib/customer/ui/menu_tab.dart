@@ -209,6 +209,7 @@ class _MenuTabState extends State<MenuTab> {
                               for (final product in section.products)
                                 _ProductRow(
                                   product: product,
+                                  currency: menu.currency,
                                   acceptingOrders: menu.acceptingOrders,
                                   onTap: () => _openProduct(product),
                                 ),
@@ -317,7 +318,7 @@ class _MenuTabState extends State<MenuTab> {
   Widget _cartBar() {
     final controller = widget.controller;
     final units = controller.cartUnits;
-    final total = formatEuros(controller.cartTotalCents);
+    final total = controller.cartCurrency.format(controller.cartTotalCents);
     return BottomAction(
       icon: _justAdded ? Icons.check_circle : Icons.shopping_basket_outlined,
       label: tr(
@@ -350,8 +351,8 @@ class _MenuTabState extends State<MenuTab> {
         tr(
           '${product.name}: añadido a la cuenta. '
               'Llevas ${unitsText(widget.controller.cartUnits)}, '
-              '${formatEuros(widget.controller.cartTotalCents)}.',
-          '${product.name}: added to your basket. You have ${unitsText(widget.controller.cartUnits)}, ${formatEuros(widget.controller.cartTotalCents)}.',
+              '${widget.controller.cartCurrency.format(widget.controller.cartTotalCents)}.',
+          '${product.name}: added to your basket. You have ${unitsText(widget.controller.cartUnits)}, ${widget.controller.cartCurrency.format(widget.controller.cartTotalCents)}.',
         ),
         TextDirection.ltr,
       ),
@@ -401,11 +402,13 @@ class _NotAccepting extends StatelessWidget {
 class _ProductRow extends StatelessWidget {
   const _ProductRow({
     required this.product,
+    required this.currency,
     required this.acceptingOrders,
     required this.onTap,
   });
 
   final Product product;
+  final Currency currency;
   final bool acceptingOrders;
   final VoidCallback onTap;
 
@@ -435,7 +438,7 @@ class _ProductRow extends StatelessWidget {
                       children: [
                         NameAndPrice(
                           name: product.name,
-                          price: formatEuros(product.priceCents),
+                          price: currency.format(product.priceCents),
                           style: text.titleMedium?.copyWith(
                             color: soldOut ? AppColors.inkSoft : null,
                           ),

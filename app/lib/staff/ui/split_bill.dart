@@ -49,6 +49,8 @@ class _SplitBillState extends State<_SplitBill> {
   /// What the one paying now has had.
   final Map<BillKey, int> _chosen = {};
 
+  Currency get _currency => widget.table.currency;
+
   int _units(BillLine line) => min(_chosen[line.key] ?? 0, line.quantity);
 
   @override
@@ -73,14 +75,14 @@ class _SplitBillState extends State<_SplitBill> {
           children: [
             NameAndPrice(
               name: isEmpty ? 'Total de la mesa' : 'Falta por cobrar',
-              price: formatEuros(leftCents),
+              price: _currency.format(leftCents),
               style: text.titleLarge,
             ),
             if (!isEmpty) ...[
               const SizedBox(height: 4),
               Text(
                 '${parts == 1 ? 'Ha pagado 1 persona' : 'Han pagado $parts personas'}: '
-                '${formatEuros(widget.split.paidCents)}',
+                '${_currency.format(widget.split.paidCents)}',
                 style: text.bodyMedium,
               ),
               Align(
@@ -89,7 +91,7 @@ class _SplitBillState extends State<_SplitBill> {
                   onPressed: () => setState(widget.split.undoLast),
                   icon: const Icon(Icons.undo),
                   label: Text(
-                    'Deshacer el último (${formatEuros(widget.split.lastCents)})',
+                    'Deshacer el último (${_currency.format(widget.split.lastCents)})',
                   ),
                 ),
               ),
@@ -99,7 +101,7 @@ class _SplitBillState extends State<_SplitBill> {
               Notice(
                 tone: Tone.waiting,
                 icon: Icons.update,
-                title: 'Hay que devolver ${formatEuros(refund)}',
+                title: 'Hay que devolver ${_currency.format(refund)}',
                 body: 'Se ha quitado de la mesa algo que ya estaba pagado.',
               ),
             ],
@@ -151,16 +153,16 @@ class _SplitBillState extends State<_SplitBill> {
                     _chosen.clear();
                   })
                 : null,
-            child: Text('Ha pagado ${formatEuros(chosen)}'),
+            child: Text('Ha pagado ${_currency.format(chosen)}'),
           ),
       ],
     );
   }
 
   List<Widget> _byPeople(TextTheme text, int cents) {
-    final (:each, :more) = shareOut(cents, _people);
+    final (:each, :more, :extra) = shareOut(cents, _people, _currency);
     String pay(int people, int cents) =>
-        '${people == 1 ? '1 paga' : '$people pagan'} ${formatEuros(cents)}';
+        '${people == 1 ? '1 paga' : '$people pagan'} ${_currency.format(cents)}';
     return [
       Text(
         widget.split.isEmpty
@@ -184,8 +186,8 @@ class _SplitBillState extends State<_SplitBill> {
         liveRegion: true,
         child: Text(
           more == 0
-              ? 'Cada uno paga ${formatEuros(each)}'
-              : '${pay(more, each + 1)} y ${pay(_people - more, each)}',
+              ? 'Cada uno paga ${_currency.format(each)}'
+              : '${pay(more, each + extra)} y ${pay(_people - more, each)}',
           style: text.titleLarge,
         ),
       ),
@@ -206,7 +208,7 @@ class _SplitBillState extends State<_SplitBill> {
                 children: [
                   NameAndPrice(
                     name: line.name,
-                    price: formatEuros(line.unitPriceCents),
+                    price: _currency.format(line.unitPriceCents),
                   ),
                   if (line.options.isNotEmpty)
                     Text(line.options.join(', '), style: text.bodyMedium),

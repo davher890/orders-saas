@@ -1,9 +1,11 @@
+import '../shared/currency.dart';
 import '../shared/language.dart';
 
 /// The menu of a table, as returned by `GET /v1/t/{qr_token}/menu`.
 class Menu {
   Menu({
     required this.merchantName,
+    required this.currency,
     required this.tableLabel,
     required this.acceptingOrders,
     required this.ordersPausedUntil,
@@ -12,6 +14,7 @@ class Menu {
 
   factory Menu.fromJson(Map<String, dynamic> json) => Menu(
     merchantName: json['merchant']['name'] as String,
+    currency: Currency.fromJson(json['merchant']['currency']),
     tableLabel: json['table']['label'] as String,
     acceptingOrders: json['accepting_orders'] as bool,
     ordersPausedUntil: switch (json['orders_paused_until']) {
@@ -22,6 +25,9 @@ class Menu {
   );
 
   final String merchantName;
+
+  /// Of all its prices.
+  final Currency currency;
   final String tableLabel;
   final bool acceptingOrders;
 

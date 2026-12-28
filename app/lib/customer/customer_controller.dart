@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../shared/api_client.dart';
+import '../shared/currency.dart';
 import '../shared/language.dart';
 import 'customer_api.dart';
 import 'menu.dart';
@@ -54,6 +55,7 @@ class CartEntry {
     required this.line,
     required this.product,
     required this.unitPriceCents,
+    required this.currency,
     required this.change,
     required this.blocksSending,
   });
@@ -63,6 +65,10 @@ class CartEntry {
   /// Null when it is no longer in the menu.
   final Product? product;
   final int unitPriceCents;
+
+  /// The one of [unitPriceCents]. While something can no longer be ordered, that of
+  /// when it was chosen.
+  final Currency currency;
   final LineChange? change;
   final bool blocksSending;
 
@@ -286,8 +292,23 @@ class CustomerController extends ChangeNotifier {
   int get cartUnits =>
       _saved.cart.fold(0, (total, line) => total + line.quantity);
 
-  int get cartTotalCents =>
-      cart.fold(0, (total, entry) => total + entry.totalCents);
+  /// The one of the cart as a whole. While an order is on its way, the one it was
+  /// sent in.
+  Currency get cartCurrency {
+    final menu = _menu;
+    return menu != null && !cartLocked
+        ? menu.currency
+        : _saved.cart.firstOrNull?.currency ?? menu?.currency ?? Currency.eur;
+  }
+
+  /// Without what has only a price in another currency: it cannot be ordered, and
+  /// adding it up would mean nothing.
+  int get cartTotalCents {
+    final currency = cartCurrency;
+    return cart
+        .where((entry) => entry.currency == currency)
+        .fold(0, (total, entry) => total + entry.totalCents);
+  }
 
   CartEntry _check(CartLine line) {
     final menu = _menu;
@@ -298,6 +319,7 @@ class CustomerController extends ChangeNotifier {
         line: line,
         product: product,
         unitPriceCents: line.unitPriceCents,
+        currency: line.currency,
         change: null,
         blocksSending: false,
       );
@@ -306,6 +328,7 @@ class CustomerController extends ChangeNotifier {
     LineChange? change;
     var blocks = true;
     var price = line.unitPriceCents;
+    var currency = line.currency;
     if (product == null || !product.isAvailable) {
       change = LineChange.unavailable;
     } else if (!product.accepts(line.optionIds)) {
@@ -313,7 +336,9 @@ class CustomerController extends ChangeNotifier {
     } else {
       blocks = false;
       price = product.unitPriceCents(line.optionIds);
-      change = price != line.unitPriceCents
+      currency = menu.currency;
+      // The same number in another currency is another price.
+      change = price != line.unitPriceCents || currency != line.currency
           ? LineChange.priceChanged
           : _reportedChanges[line.productId];
     }
@@ -321,6 +346,7 @@ class CustomerController extends ChangeNotifier {
       line: line,
       product: product,
       unitPriceCents: price,
+      currency: currency,
       change: change,
       blocksSending: blocks,
     );
@@ -333,7 +359,8 @@ class CustomerController extends ChangeNotifier {
     required int quantity,
     required String notes,
   }) async {
-    if (cartLocked) return false;
+    final menu = _menu;
+    if (cartLocked || menu == null) return false;
     final note = notes.trim();
     final line = CartLine(
       id: newUuid(),
@@ -344,6 +371,7 @@ class CustomerController extends ChangeNotifier {
       name: product.name,
       optionNames: [for (final o in product.chosen(optionIds)) o.name],
       unitPriceCents: product.unitPriceCents(optionIds),
+      currency: menu.currency,
     );
     if (_phase == SendPhase.received) _phase = SendPhase.idle;
 
@@ -355,6 +383,7 @@ class CustomerController extends ChangeNotifier {
         (other) =>
             other.isSameAs(line) &&
             other.unitPriceCents == line.unitPriceCents &&
+            other.currency == line.currency &&
             other.quantity + quantity <= maxQuantity,
       );
       if (same >= 0) {
@@ -479,10 +508,14 @@ class CustomerController extends ChangeNotifier {
   /// Sends the cart as a new order, with a new `client_request_id`.
   Future<void> sendOrder() async {
     if (!canSend) return;
+    final currency = cartCurrency;
     // Before any await: from here on, a second tap does nothing.
     final lines = [
       for (final entry in cart)
-        entry.line.copyWith(unitPriceCents: entry.unitPriceCents),
+        entry.line.copyWith(
+          unitPriceCents: entry.unitPriceCents,
+          currency: entry.currency,
+        ),
     ];
     _phase = SendPhase.sending;
     _notRepeated = const [];
@@ -502,7 +535,7 @@ class CustomerController extends ChangeNotifier {
         pending: () => PendingOrder(
           id: id,
           token: token,
-          body: _orderBody(id, lines),
+          body: _orderBody(id, lines, currency),
           confirmedAt: _now(),
         ),
       );
@@ -514,8 +547,14 @@ class CustomerController extends ChangeNotifier {
     await _attempt();
   }
 
-  String _orderBody(String requestId, List<CartLine> lines) => jsonEncode({
+  String _orderBody(
+    String requestId,
+    List<CartLine> lines,
+    Currency currency,
+  ) => jsonEncode({
     'client_request_id': requestId,
+    // The API refuses the order if the venue has another one now.
+    'currency': currency.code,
     'expected_total_cents': lines.fold(
       0,
       (total, line) => total + line.unitPriceCents * line.quantity,
@@ -815,10 +854,16 @@ class CustomerController extends ChangeNotifier {
 
   Future<void> _showView(SessionView view, String token) async {
     _viewVersion++;
+    // The menu is older than the currency of the table.
+    final outdated =
+        _menu != null &&
+        view.currency != _menu!.currency &&
+        view.currency != _view?.currency;
     _view = view;
     _viewLoadedAt = _now();
     _tableNotice = null;
     if (view.billRequested) _billFailed = false;
+    if (outdated) unawaited(loadMenu(fresh: true));
     if (view.isClosed) await _dropToken(token, closed: true);
     notifyListeners();
   }

@@ -1,9 +1,11 @@
+import '../../shared/currency.dart';
 import '../models.dart';
 
 /// How a day is going at one venue. See `GET /v1/manager/stats`.
 class DayStats {
   DayStats.fromJson(Json json)
-    : tables = json['tables'] as int,
+    : currency = Currency.fromJson(json['currency']),
+      tables = json['tables'] as int,
       rejectedTables = json['rejected_tables'] as int,
       salesCents = json['sales_cents'] as int,
       units = json['units'] as int,
@@ -34,6 +36,8 @@ class DayStats {
           lateTasks: now['late_tasks'] as int,
         ),
       };
+
+  final Currency currency;
 
   /// Closed that day, without the rejected ones.
   final int tables;

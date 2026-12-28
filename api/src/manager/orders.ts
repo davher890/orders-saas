@@ -79,6 +79,7 @@ export async function readActiveOrders(db: Db, staff: Staff) {
   )
   return {
     server_time: rows[0] ? isoDate(rows[0].server_time) : staff.now,
+    currency: staff.currency,
     sessions: rows.map(toOrderSession),
   }
 }
@@ -107,6 +108,7 @@ export async function readOrderHistory(db: Db, staff: Staff, { day, cursor }: Hi
   const page = rows.slice(0, PAGE_SIZE)
   const last = page.at(-1)
   return {
+    currency: staff.currency,
     sessions: page.map(toOrderSession),
     next_cursor:
       last && rows.length > PAGE_SIZE

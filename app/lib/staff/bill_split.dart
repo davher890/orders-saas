@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../shared/currency.dart';
 import 'models.dart';
 
 /// What each one of a table has paid so far, noted by whoever charges them. Only on
@@ -51,6 +52,16 @@ class BillSplit {
   void undoLast() => _parts.removeLast();
 }
 
-/// [cents] among [people], to the cent: the first [more] pay one more than [each].
-({int each, int more}) shareOut(int cents, int people) =>
-    (each: cents ~/ people, more: cents % people);
+/// [cents] among [people], without losing any: the first [more] pay [extra] more than
+/// [each]. Everyone pays an amount that exists in [currency], unless [cents] itself
+/// does not: then it is shared to the hundredth, because it has to add up.
+({int each, int more, int extra}) shareOut(
+  int cents,
+  int people,
+  Currency currency,
+) {
+  final smallest = currency.smallestCents;
+  final extra = cents % smallest == 0 ? smallest : 1;
+  final parts = cents ~/ extra;
+  return (each: parts ~/ people * extra, more: parts % people, extra: extra);
+}

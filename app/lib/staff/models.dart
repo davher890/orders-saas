@@ -1,3 +1,4 @@
+import '../shared/currency.dart';
 import '../shared/item_status.dart';
 import '../shared/payment_method.dart';
 
@@ -81,6 +82,7 @@ class StaffMember {
     required this.name,
     required this.role,
     required this.merchantName,
+    required this.currency,
     required this.onShiftSince,
   });
 
@@ -89,6 +91,7 @@ class StaffMember {
     name: json['name'] as String,
     role: StaffRole.values.byName(json['role'] as String),
     merchantName: json['merchant_name'] as String,
+    currency: Currency.fromJson(json['currency']),
     onShiftSince: _dateOrNull(json['on_shift_since']),
   );
 
@@ -96,6 +99,9 @@ class StaffMember {
   final String name;
   final StaffRole role;
   final String merchantName;
+
+  /// The one of the venue.
+  final Currency currency;
   final DateTime? onShiftSince;
 
   bool get onShift => onShiftSince != null;
@@ -105,6 +111,7 @@ class StaffMember {
     name: name,
     role: role,
     merchantName: merchantName,
+    currency: currency,
     onShiftSince: since,
   );
 
@@ -113,6 +120,7 @@ class StaffMember {
     'name': name,
     'role': role.name,
     'merchant_name': merchantName,
+    'currency': currency.code,
     'on_shift_since': onShiftSince?.toIso8601String(),
   };
 }
@@ -242,12 +250,14 @@ class TaskList implements PausableSnapshot {
   const TaskList({
     required this.serverTime,
     required this.ordersPausedUntil,
+    required this.currency,
     required this.tasks,
   });
 
   factory TaskList.fromJson(Json json) => TaskList(
     serverTime: _date(json['server_time']),
     ordersPausedUntil: _dateOrNull(json['orders_paused_until']),
+    currency: Currency.fromJson(json['currency']),
     tasks: [
       for (final task in json['tasks'] as List)
         // Kinds added to the API later are of no use to this version.
@@ -260,10 +270,15 @@ class TaskList implements PausableSnapshot {
   final DateTime serverTime;
   @override
   final DateTime? ordersPausedUntil;
+  final Currency currency;
   final List<StaffTask> tasks;
 
-  TaskList pausedUntil(DateTime? until) =>
-      TaskList(serverTime: serverTime, ordersPausedUntil: until, tasks: tasks);
+  TaskList pausedUntil(DateTime? until) => TaskList(
+    serverTime: serverTime,
+    ordersPausedUntil: until,
+    currency: currency,
+    tasks: tasks,
+  );
 
   StaffTask? byId(String id) =>
       tasks.where((task) => task.id == id).firstOrNull;
@@ -271,6 +286,7 @@ class TaskList implements PausableSnapshot {
   TaskList without(bool Function(StaffTask) test) => TaskList(
     serverTime: serverTime,
     ordersPausedUntil: ordersPausedUntil,
+    currency: currency,
     tasks: [
       for (final task in tasks)
         if (!test(task)) task,
@@ -281,6 +297,7 @@ class TaskList implements PausableSnapshot {
       TaskList(
         serverTime: serverTime,
         ordersPausedUntil: ordersPausedUntil,
+        currency: currency,
         tasks: [for (final task in tasks) task.id == id ? change(task) : task],
       );
 }
@@ -331,10 +348,12 @@ class DiningTable {
 class TableList implements Snapshot {
   TableList.fromJson(Json json)
     : serverTime = _date(json['server_time']),
+      currency = Currency.fromJson(json['currency']),
       tables = _list(json['tables'], DiningTable.fromJson);
 
   @override
   final DateTime serverTime;
+  final Currency currency;
   final List<DiningTable> tables;
 }
 
@@ -413,6 +432,7 @@ enum TableStatus { pending, open, closed }
 class TableDetail implements Snapshot {
   const TableDetail({
     required this.serverTime,
+    required this.currency,
     required this.sessionId,
     required this.label,
     required this.status,
@@ -424,6 +444,7 @@ class TableDetail implements Snapshot {
 
   factory TableDetail.fromJson(Json json) => TableDetail(
     serverTime: _date(json['server_time']),
+    currency: Currency.fromJson(json['currency']),
     sessionId: json['session']['id'] as String,
     label: json['session']['table_label'] as String,
     status: switch (json['session']['status']) {
@@ -439,6 +460,7 @@ class TableDetail implements Snapshot {
 
   @override
   final DateTime serverTime;
+  final Currency currency;
   final String sessionId;
   final String label;
   final TableStatus status;
@@ -497,6 +519,7 @@ class TableDetail implements Snapshot {
 
   TableDetail withStatus(TableStatus status) => TableDetail(
     serverTime: serverTime,
+    currency: currency,
     sessionId: sessionId,
     label: label,
     status: status,

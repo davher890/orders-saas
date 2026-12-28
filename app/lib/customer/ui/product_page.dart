@@ -32,6 +32,15 @@ class _ProductPageState extends State<ProductPage> {
   int _quantity = 1;
   bool _adding = false;
 
+  /// For as long as the product is only known from when this page was opened.
+  late final Currency _openedIn;
+
+  @override
+  void initState() {
+    super.initState();
+    _openedIn = widget.controller.menu?.currency ?? Currency.eur;
+  }
+
   @override
   void dispose() {
     _notes.dispose();
@@ -106,6 +115,7 @@ class _ProductPageState extends State<ProductPage> {
       // The menu may be loaded again while this page is open.
       final current = controller.menu?.product(widget.product.id);
       final product = current ?? widget.product;
+      final currency = current == null ? _openedIn : controller.menu!.currency;
       _chosen.removeWhere(
         (id) => !product.chosen({id}).any((option) => option.isAvailable),
       );
@@ -135,7 +145,7 @@ class _ProductPageState extends State<ProductPage> {
                       Heading.page(product.name),
                       const SizedBox(height: 4),
                       Text(
-                        formatEuros(product.priceCents),
+                        currency.format(product.priceCents),
                         style: text.titleLarge,
                       ),
                       if (product.description case final description?) ...[
@@ -143,7 +153,7 @@ class _ProductPageState extends State<ProductPage> {
                         Text(description, style: text.bodyLarge),
                       ],
                       for (final group in product.optionGroups)
-                        _group(group, canOrder, text),
+                        _group(group, canOrder, text, currency),
                       const SizedBox(height: 20),
                       _allergens(product, text),
                       if (canOrder) ..._quantityAndNotes(product, text),
@@ -152,14 +162,19 @@ class _ProductPageState extends State<ProductPage> {
                 ),
               ),
             ),
-            _bottom(product, canOrder, listed: current != null),
+            _bottom(product, canOrder, currency, listed: current != null),
           ],
         ),
       );
     },
   );
 
-  Widget _group(OptionGroup group, bool canOrder, TextTheme text) {
+  Widget _group(
+    OptionGroup group,
+    bool canOrder,
+    TextTheme text,
+    Currency currency,
+  ) {
     final missing = canOrder && group.countIn(_chosen) < group.minChoices;
     final first = group.options
         .where((option) => option.isAvailable)
@@ -183,6 +198,7 @@ class _ProductPageState extends State<ProductPage> {
               for (final option in group.options)
                 _OptionRow(
                   option: option,
+                  currency: currency,
                   focusNode: option == first
                       ? _groupFocus.putIfAbsent(group.id, FocusNode.new)
                       : null,
@@ -276,7 +292,12 @@ class _ProductPageState extends State<ProductPage> {
     ),
   ];
 
-  Widget _bottom(Product product, bool canOrder, {required bool listed}) {
+  Widget _bottom(
+    Product product,
+    bool canOrder,
+    Currency currency, {
+    required bool listed,
+  }) {
     if (!widget.controller.acceptingOrders) {
       return _BottomText(
         tr(
@@ -307,7 +328,7 @@ class _ProductPageState extends State<ProductPage> {
     }
     return BottomAction(
       label: tr('Añadir $_quantity', 'Add $_quantity'),
-      amount: formatEuros(product.unitPriceCents(_chosen) * _quantity),
+      amount: currency.format(product.unitPriceCents(_chosen) * _quantity),
       hint: locked
           ? tr(
               'Podrás añadir más cuando se envíe el pedido anterior.',
@@ -341,6 +362,7 @@ class _BottomText extends StatelessWidget {
 class _OptionRow extends StatelessWidget {
   const _OptionRow({
     required this.option,
+    required this.currency,
     required this.focusNode,
     required this.chosen,
     required this.exclusive,
@@ -349,6 +371,7 @@ class _OptionRow extends StatelessWidget {
   });
 
   final Option option;
+  final Currency currency;
   final FocusNode? focusNode;
   final bool chosen;
   final bool exclusive;
@@ -393,7 +416,7 @@ class _OptionRow extends StatelessWidget {
                           name: option.name,
                           price: option.priceDeltaCents == 0
                               ? ''
-                              : '+${formatEuros(option.priceDeltaCents)}',
+                              : '+${currency.format(option.priceDeltaCents)}',
                           style: (chosen ? text.titleMedium : text.bodyLarge)
                               ?.copyWith(color: color),
                         ),

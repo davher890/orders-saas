@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import type { Context, Hono, MiddlewareHandler } from 'hono'
+import type { Currency } from '../currency'
 import { isoDate, queryRows, withDb, type Db, type DbContext } from '../db/client'
 import { ApiError } from '../errors'
 import { sha256 } from '../hash'
@@ -16,6 +17,8 @@ export type Staff = {
   role: Role
   name: string
   merchantName: string
+  /** To show amounts. Whatever depends on it when saving must read it again with a lock. */
+  currency: Currency
   onShiftSince: string | null
   /** Until when the customers cannot order from their phones, or null if they can. */
   ordersPausedUntil: string | null
@@ -158,13 +161,14 @@ async function findStaff(db: Db, caller: Caller, merchantId: string): Promise<St
     display_name: string
     on_shift_since: string | null
     merchant_name: string
+    currency: Currency
     orders_paused_until: string | null
     now: string
   }>(
     db,
     sql`
       select sm.id, sm.merchant_id, sm.role, sm.display_name, sm.on_shift_since,
-        m.name as merchant_name, now() as now,
+        m.name as merchant_name, m.currency, now() as now,
         case when m.orders_paused_until > now() then m.orders_paused_until end
           as orders_paused_until
       from orders.staff_members sm join orders.merchants m on m.id = sm.merchant_id
@@ -185,6 +189,7 @@ async function findStaff(db: Db, caller: Caller, merchantId: string): Promise<St
     role: found.role,
     name: found.display_name,
     merchantName: found.merchant_name,
+    currency: found.currency,
     onShiftSince: isoDate(found.on_shift_since),
     ordersPausedUntil: isoDate(found.orders_paused_until),
     now: isoDate(found.now),

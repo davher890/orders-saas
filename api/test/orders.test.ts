@@ -47,6 +47,7 @@ describe('creating an order', () => {
       payment_method: null,
       created_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/),
       merchant_name: 'Bar La Gaviota Inventada',
+      currency: 'EUR',
       table_label: 'Terraza 1',
     })
     expect(res.body.view.total_cents).toBe(1830)

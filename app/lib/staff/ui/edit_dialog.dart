@@ -41,6 +41,7 @@ class SendDialog extends StatefulWidget {
 class _SendDialogState extends State<SendDialog> {
   bool _sending = false;
   Exception? _problem;
+  final _problemKey = GlobalKey();
 
   Future<void> _submit() async {
     if (_sending) return;
@@ -56,8 +57,23 @@ class _SendDialogState extends State<SendDialog> {
     }
     if (!mounted) return;
     setState(() => _sending = false);
-    if (done) Navigator.pop(context, true);
+    if (done) return Navigator.pop(context, true);
+    if (_problem != null) _showProblem();
   }
+
+  /// In a long dialog it is below what fits, and it would seem that nothing happened.
+  void _showProblem() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (_problemKey.currentContext case final problem?) {
+      Scrollable.ensureVisible(
+        problem,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        duration: MediaQuery.disableAnimationsOf(problem)
+            ? Duration.zero
+            : const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+      );
+    }
+  });
 
   @override
   Widget build(BuildContext context) => PopScope(
@@ -75,7 +91,7 @@ class _SendDialogState extends State<SendDialog> {
             widget.builder(context, _submit),
             if (_problem case final problem?) ...[
               const SizedBox(height: 16),
-              ManagerProblem(problem),
+              ManagerProblem(problem, key: _problemKey),
             ],
           ],
         ),

@@ -237,6 +237,7 @@ class TableTab extends StatelessWidget {
           for (final item in view.items)
             _ItemRow(
               item: item,
+              currency: view.currency,
               options: item.optionsWith(
                 controller.menu?.product(item.productId),
               ),
@@ -246,7 +247,7 @@ class TableTab extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             child: NameAndPrice(
               name: tr('Total de la mesa', 'Table total'),
-              price: formatEuros(view.totalCents),
+              price: view.currency.format(view.totalCents),
               style: text.titleLarge,
             ),
           ),
@@ -359,9 +360,9 @@ class _PaymentDialog extends StatelessWidget {
         children: [
           Text(
             tr(
-              'Total de la mesa: ${formatEuros(view.totalCents)}. Pagas al '
+              'Total de la mesa: ${view.currency.format(view.totalCents)}. Pagas al '
                   'camarero, no desde el móvil.',
-              'Table total: ${formatEuros(view.totalCents)}. You pay the waiter, not on your phone.',
+              'Table total: ${view.currency.format(view.totalCents)}. You pay the waiter, not on your phone.',
             ),
           ),
           if (unserved) ...[
@@ -399,11 +400,13 @@ class _PaymentDialog extends StatelessWidget {
 class _ItemRow extends StatelessWidget {
   const _ItemRow({
     required this.item,
+    required this.currency,
     required this.options,
     required this.sessionPending,
   });
 
   final SessionItem item;
+  final Currency currency;
   final List<String> options;
   final bool sessionPending;
 
@@ -453,7 +456,7 @@ class _ItemRow extends StatelessWidget {
             NameAndPrice(
               name: '${item.quantity} × ${item.name}',
               // A cancelled item is not part of the total.
-              price: cancelled ? '' : formatEuros(item.totalCents),
+              price: cancelled ? '' : currency.format(item.totalCents),
             ),
             if (options.isNotEmpty)
               Text(options.join(', '), style: text.bodyMedium),

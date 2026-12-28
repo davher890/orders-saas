@@ -19,7 +19,7 @@ void main() {
       ('1.234,50', 123450),
       ('1.234', 123400),
     ]) {
-      expect(parseEuros(text), cents, reason: text);
+      expect(Currency.eur.parse(text), cents, reason: text);
     }
     for (final text in [
       '',
@@ -37,7 +37,7 @@ void main() {
       '0x10',
       '２',
     ]) {
-      expect(parseEuros(text), isNull, reason: text);
+      expect(Currency.eur.parse(text), isNull, reason: text);
     }
   });
 

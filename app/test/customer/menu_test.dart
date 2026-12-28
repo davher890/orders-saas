@@ -9,12 +9,6 @@ import 'support.dart';
 void main() {
   final menu = Menu.fromJson(menuJson());
 
-  test('formats prices in Spanish', () {
-    expect(formatEuros(1150), '11,50\u00A0€');
-    expect(formatEuros(5), '0,05\u00A0€');
-    expect(formatEuros(100000), '1.000,00\u00A0€');
-  });
-
   test('adds the price and the allergens of the chosen options', () {
     final tortilla = menu.product('tortilla')!;
     expect(tortilla.unitPriceCents({}), 550);
