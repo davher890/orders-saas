@@ -6,10 +6,11 @@ export type PaymentMethod = 'card' | 'cash'
 
 /**
  * Asks staff for the bill. Any phone of the table can do it, and asking again only changes how
- * they want to pay: there is a single alert, with the time of the first request.
+ * they want to pay: there is a single alert, with the time of the first request. Returns the
+ * merchant whose staff must be alerted, if it is the first time.
  */
-export function requestBill(db: Db, tokenHash: string, method: PaymentMethod): Promise<void> {
-  return inTransaction(db, async (tx) => {
+export function requestBill(db: Db, tokenHash: string, method: PaymentMethod) {
+  return inTransaction(db, async (tx): Promise<string | undefined> => {
     const [session] = await queryRows<{ id: string; merchant_id: string; status: string }>(
       tx,
       sql`
@@ -25,11 +26,11 @@ export function requestBill(db: Db, tokenHash: string, method: PaymentMethod): P
     await tx.execute(sql`
       update orders.table_sessions set status = 'bill_requested', payment_method = ${method}
       where id = ${session.id} and merchant_id = ${session.merchant_id}`)
-    if (session.status === 'open') {
-      await tx.execute(sql`
-        insert into orders.service_tasks (merchant_id, table_session_id, kind)
-        values (${session.merchant_id}, ${session.id}, 'bill')`)
-    }
+    if (session.status !== 'open') return undefined
+    await tx.execute(sql`
+      insert into orders.service_tasks (merchant_id, table_session_id, kind)
+      values (${session.merchant_id}, ${session.id}, 'bill')`)
+    return session.merchant_id
   })
 }
 

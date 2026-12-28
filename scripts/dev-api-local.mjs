@@ -1,15 +1,17 @@
 #!/usr/bin/env node
 // Starts the API with a local stand-in for Supabase Auth. Nothing here can reach the real
-// project: api/.dev.vars is not read, and it does not even have to exist.
+// project: of api/.dev.vars, which does not even have to exist, it only takes the keys of the
+// alerts (scripts/push-keys.mjs), which belong to no project.
 //
 // Usage: npm run dev:local [-- --port 8787]     (in api/, with scripts/dev-db.sh start running)
 //
 // Accounts are kept in .dev-db/auth-users.json, so scripts/dev-db.sh reset deletes them too.
 import { execFileSync, spawn } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { devNull } from 'node:os'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
-import { parseArgs } from 'node:util'
+import { parseArgs, parseEnv } from 'node:util'
 import { assertDevDatabase, LocalAccounts, STAFF_PASSWORD } from './local-auth/accounts.mjs'
 import { STAFF } from './local-auth/staff.mjs'
 
@@ -53,6 +55,20 @@ async function withDevDatabase(work) {
   return url.port
 }
 
+/** Without them everything works, except the alerts. */
+function readPushKeys() {
+  let saved = {}
+  try {
+    saved = parseEnv(readFileSync(join(API, '.dev.vars'), 'utf8'))
+  } catch {
+    // There is no file.
+  }
+  return {
+    VAPID_PUBLIC_KEY: saved.VAPID_PUBLIC_KEY ?? '',
+    VAPID_PRIVATE_KEY: saved.VAPID_PRIVATE_KEY ?? '',
+  }
+}
+
 const auth = new LocalAccounts(join(DEV_DB, 'auth-users.json'), async (ids) => {
   await withDevDatabase((client) =>
     client.query('insert into auth.users select unnest($1::uuid[]) on conflict do nothing', [ids]),
@@ -91,6 +107,8 @@ const wrangler = spawn(
     env: {
       ...process.env,
       ...bindings,
+      // Not with --var: the arguments of a process can be seen by the others.
+      ...readPushKeys(),
       // The same database as the accounts, also when it is on another port.
       CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: `postgresql://postgres:unused@127.0.0.1:${port}/orders_dev`,
     },

@@ -1,6 +1,8 @@
 import { Hono } from 'hono'
 import { addStaffRoute, type Role } from '../auth/access'
 import { leaveMerchant } from '../manager/staff'
+import { readPublicKey, removePhone, savePhone, testPhone } from '../push/devices'
+import { parseEndpoint, parsePhone, parsePushTest } from '../push/validation'
 import { parseId } from '../validation'
 import { cancelItem, markItemsReady, readStationQueue, startItems } from './items'
 import {
@@ -42,10 +44,12 @@ addStaffRoute(staffRoutes, 'GET', '/staff/me', {
 })
 addStaffRoute(staffRoutes, 'POST', '/staff/leave', {
   roles: everyone,
+  opensTasks: true,
   run: ({ db, staff }) => leaveMerchant(db, staff),
 })
 addStaffRoute(staffRoutes, 'PUT', '/staff/shift', {
   roles: floor,
+  opensTasks: true,
   input: parseShift,
   run: ({ db, staff, input: onShift }) => (onShift ? startShift(db, staff) : endShift(db, staff)),
 })
@@ -68,6 +72,7 @@ addStaffRoute(staffRoutes, 'POST', '/staff/tasks/:id/claim', {
 })
 addStaffRoute(staffRoutes, 'POST', '/staff/tasks/:id/release', {
   roles: floor,
+  opensTasks: true,
   input: parseId,
   run: ({ db, staff, input: taskId }) => releaseTask(db, staff, taskId),
 })
@@ -75,6 +80,28 @@ addStaffRoute(staffRoutes, 'POST', '/staff/tasks/:id/complete', {
   roles: floor,
   input: parseId,
   run: ({ db, staff, input: taskId }) => completeTask(db, staff, taskId),
+})
+
+// A tablet at a station gets no alerts.
+addStaffRoute(staffRoutes, 'GET', '/staff/push', {
+  roles: floor,
+  run: ({ env }) => readPublicKey(env),
+})
+addStaffRoute(staffRoutes, 'PUT', '/staff/push', {
+  roles: floor,
+  input: parsePhone,
+  run: ({ db, staff, input: phone }) => savePhone(db, staff, phone),
+})
+// Everyone, for whoever has been given another role since.
+addStaffRoute(staffRoutes, 'POST', '/staff/push/remove', {
+  roles: everyone,
+  input: parseEndpoint,
+  run: ({ db, staff, input: endpoint }) => removePhone(db, staff, endpoint),
+})
+addStaffRoute(staffRoutes, 'POST', '/staff/push/test', {
+  roles: floor,
+  input: parsePushTest,
+  run: ({ db, staff, env, input: endpoint }) => testPhone(db, staff, env, endpoint),
 })
 
 addStaffRoute(staffRoutes, 'GET', '/staff/tables', {
@@ -126,6 +153,7 @@ addStaffRoute(staffRoutes, 'POST', '/staff/items/start', {
 })
 addStaffRoute(staffRoutes, 'POST', '/staff/items/ready', {
   roles: everyone,
+  opensTasks: true,
   input: parseItemIds,
   run: ({ db, staff, input: itemIds }) => markItemsReady(db, staff, itemIds),
 })

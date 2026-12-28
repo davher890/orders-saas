@@ -31,7 +31,12 @@ export function createOrder(
   qrToken: string,
   tokenHash: string,
   request: OrderRequest,
-): Promise<{ orderId: string; created: boolean }> {
+): Promise<{
+  orderId: string
+  created: boolean
+  /** The merchant whose staff must be alerted, if this order has opened the session. */
+  alert?: string
+}> {
   return withLockedTable(db, qrToken, async (tx, table) => {
     const known = await lockSessionOfGuest(tx, table, tokenHash)
     if (known) {
@@ -63,7 +68,11 @@ export function createOrder(
 
     await insertItems(tx, table, order.id, items)
     await withdrawBill(tx, table.merchantId, sessionId)
-    return { orderId: order.id, created: true }
+    return {
+      orderId: order.id,
+      created: true,
+      ...(activeSessionId ? {} : { alert: table.merchantId }),
+    }
   })
 }
 

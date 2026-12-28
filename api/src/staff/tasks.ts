@@ -177,7 +177,10 @@ export async function releaseIfMine(tx: Db, staff: StaffRef, taskId: string): Pr
   return true
 }
 
-/** Opens a claimed task again and returns the id of the one left open. */
+/**
+ * Opens a claimed task again and returns the id of the one left open, whose alerts start from the
+ * beginning.
+ */
 async function releaseLockedTask(
   tx: Db,
   staff: StaffRef,
@@ -190,7 +193,8 @@ async function releaseLockedTask(
     const [other] = await queryRows<{ id: string }>(
       tx,
       sql`
-        update orders.service_tasks o set created_at = least(o.created_at, r.created_at)
+        update orders.service_tasks o set created_at = least(o.created_at, r.created_at),
+          open_since = now(), notify_count = 0, last_notified_at = null
         from orders.service_tasks r
         where r.id = ${taskId} and r.merchant_id = ${staff.merchantId}
           and o.merchant_id = r.merchant_id and o.table_session_id = r.table_session_id
@@ -209,7 +213,8 @@ async function releaseLockedTask(
     }
   }
   await tx.execute(sql`
-    update orders.service_tasks set status = 'open', claimed_by = null, claimed_at = null
+    update orders.service_tasks set status = 'open', claimed_by = null, claimed_at = null,
+      open_since = now(), notify_count = 0, last_notified_at = null
     where id = ${taskId} and merchant_id = ${staff.merchantId}`)
   return taskId
 }

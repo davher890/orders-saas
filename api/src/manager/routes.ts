@@ -177,6 +177,7 @@ add('POST', '/staff/:id/access', {
   run: ({ db, staff, input: id }) => createAccess(db, staff, id),
 })
 add('PUT', '/staff/:id', {
+  opensTasks: true,
   input: parseStaffChange,
   run: ({ db, staff, input }) => changeStaff(db, staff, input),
 })

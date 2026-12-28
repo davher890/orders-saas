@@ -23,6 +23,11 @@ export function limitEntry(c: RateLimited): Promise<void> {
   return check(c.env.ENTRY_LIMIT, address(c))
 }
 
+/** Each phone can only try its own alerts, so it counts by phone. */
+export async function limitPushTest(c: RateLimited, endpoint: string): Promise<void> {
+  await check(c.env.SIGN_IN_LIMIT, `push-test:${await sha256(endpoint)}`)
+}
+
 /** Set by Cloudflare, which overwrites whatever the client sends. */
 const address = (c: RateLimited) => c.req.header('CF-Connecting-IP') ?? 'unknown'
 

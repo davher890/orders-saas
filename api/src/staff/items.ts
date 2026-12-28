@@ -75,8 +75,9 @@ export function startItems(db: Db, staff: Staff, itemIds: string[]) {
  */
 export function markItemsReady(db: Db, staff: Staff, itemIds: string[]) {
   return changeItems(db, staff, itemIds, async (tx) => {
-    // The update that changes nothing locks the delivery that already existed and returns its
-    // id. If it is claimed at that very moment, Postgres creates another one.
+    // The update locks the delivery that already existed and returns its id. It also starts its
+    // alerts again, because there is something new to take. If it is claimed at that very moment,
+    // Postgres creates another one.
     await tx.execute(sql`
       with target as (
         select i.id, o.table_session_id, i.station from orders.order_items i
@@ -88,7 +89,7 @@ export function markItemsReady(db: Db, staff: Staff, itemIds: string[]) {
         select distinct ${staff.merchantId}::uuid, table_session_id, 'deliver', station from target
         order by table_session_id, station
         on conflict (table_session_id, station) where kind = 'deliver' and status = 'open'
-        do update set status = t.status
+        do update set open_since = now(), notify_count = 0, last_notified_at = null
         returning t.id, t.table_session_id, t.station
       )
       update orders.order_items i set status = 'ready', delivery_task_id = task.id

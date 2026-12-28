@@ -53,7 +53,7 @@ describe('somebody without an account', () => {
     expect(await accessOf(bar, id)).toBe('pending')
     expect(answer(await lookUp(created.body.code))).toEqual([
       200,
-      { merchant_name: 'Bar Uno', name: 'Marta', role: 'waiter' },
+      { merchant_name: 'Bar Uno', name: 'Marta', role: 'waiter', has_alerts: false },
     ])
 
     const account = { name: 'Marta', merchants: [{ id: bar.id, name: 'Bar Uno', role: 'waiter' }] }
