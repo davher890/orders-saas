@@ -2,7 +2,7 @@
 
 **Una app de pedidos por QR para bares y restaurantes con comedor o terraza, ya disponible.** El cliente pide con su móvil y tu equipo se ahorra los viajes para tomar nota y para preguntar cómo va a pagar.
 
-**Pruébala un mes gratis.** Después cuesta 39 €/mes + IVA, sin permanencia.
+**Pruébala dos semanas gratis.** Después cuesta 39 €/mes + IVA, sin permanencia.
 
 ## Cómo funciona
 
@@ -77,7 +77,7 @@ Estadísticas del día: ventas, media por mesa y cuánto esperan tus clientes. D
 
 | Concepto | Condición |
 | --- | --- |
-| Periodo de prueba | **1 mes gratis** |
+| Periodo de prueba | **2 semanas gratis** |
 | Cuota mensual después de la prueba | **39 €/mes + IVA** |
 | Alta y puesta en marcha | **Incluida** |
 | Permanencia | **Sin permanencia** |
