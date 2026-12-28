@@ -11,6 +11,7 @@ import '../../device.dart';
 import '../../models.dart';
 import '../../ui/edit_dialog.dart';
 import '../../ui/parts.dart';
+import '../currency_names.dart';
 import '../manager_controller.dart';
 import '../manager_models.dart';
 import '../manager_place.dart';
@@ -76,12 +77,19 @@ class _ProductPageState extends State<ProductPage> {
   ProductDraft? _read(ManagedMenu menu) {
     if (_place.productId case final id?) {
       return switch (menu.product(id)) {
-        (final section, final product) => ProductDraft.edit(section, product),
+        (final section, final product) => ProductDraft.edit(
+          section,
+          product,
+          menu.currency,
+        ),
         null => null,
       };
     }
     return menu.section(_place.sectionId)?.isActive ?? false
-        ? ProductDraft.create(sectionId: _place.sectionId)
+        ? ProductDraft.create(
+            sectionId: _place.sectionId,
+            currency: menu.currency,
+          )
         : null;
   }
 
@@ -109,9 +117,30 @@ class _ProductPageState extends State<ProductPage> {
     _manager.go(ManagerPlace.menu(_draft?.sectionId ?? _place.sectionId));
   }
 
+  /// The one the venue has now, if it is no longer that of what is being typed.
+  Currency? get _newCurrency {
+    final now = _manager.menu.data?.currency;
+    return now == _draft?.currency ? null : now;
+  }
+
+  void _changeCurrency(Currency currency) => _change(() {
+    _draft!.changeCurrency(currency);
+    // It compares prices in two currencies. Saving finds it out again.
+    _conflict = null;
+    _problem = null;
+    _round++;
+    _anchors.clear();
+  });
+
+  void _scrollToTop() => unawaited(
+    _scroll.animateTo(0, duration: _motion(context), curve: Curves.easeOut),
+  );
+
   Future<void> _save({bool overwrite = false, bool another = false}) async {
     final draft = _draft;
     if (_sending || draft == null) return;
+    // The notice at the top explains it.
+    if (_newCurrency != null) return _scrollToTop();
     final problems = draft.problems;
     setState(() {
       _another = another;
@@ -147,10 +176,8 @@ class _ProductPageState extends State<ProductPage> {
           ..showNextStep()
           ..go(ManagerPlace.menu(draft.sectionId));
       }
-    } else if (_conflict != null) {
-      unawaited(
-        _scroll.animateTo(0, duration: _motion(context), curve: Curves.easeOut),
-      );
+    } else if (_conflict != null || _newCurrency != null) {
+      _scrollToTop();
     }
   }
 
@@ -200,7 +227,11 @@ class _ProductPageState extends State<ProductPage> {
   void _discardMine() {
     final SaveConflict(:section, :product) = _conflict!;
     _change(() {
-      _draft = ProductDraft.edit(section, product);
+      _draft = ProductDraft.edit(
+        section,
+        product,
+        _manager.menu.data!.currency,
+      );
       _conflict = null;
       _problem = null;
       _checking = false;
@@ -273,6 +304,16 @@ class _ProductPageState extends State<ProductPage> {
                                 : 'Editar producto',
                           ),
                           const SizedBox(height: 18),
+                          if (_newCurrency case final currency?) ...[
+                            _CurrencyNotice(
+                              typed: draft.currency,
+                              now: currency,
+                              onChange: _sending
+                                  ? null
+                                  : () => _changeCurrency(currency),
+                            ),
+                            const SizedBox(height: 20),
+                          ],
                           if (_conflict case final conflict?) ...[
                             _ConflictNotice(
                               conflict: conflict,
@@ -344,7 +385,7 @@ class _ProductPageState extends State<ProductPage> {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      if (_problem case final problem?) ...[
+      if (_problem case final problem? when _newCurrency == null) ...[
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
           child: ManagerProblem(problem),
@@ -407,7 +448,7 @@ class _ProductPageState extends State<ProductPage> {
     String? hint,
     int? maxLength,
     int maxLines = 1,
-    bool price = false,
+    Currency? price,
     FocusNode? focusNode,
     bool autofocus = false,
   }) => KeyedSubtree(
@@ -420,12 +461,12 @@ class _ProductPageState extends State<ProductPage> {
       maxLength: maxLength,
       minLines: 1,
       maxLines: maxLines,
-      keyboardType: price
-          ? const TextInputType.numberWithOptions(decimal: true)
+      keyboardType: price != null
+          ? TextInputType.numberWithOptions(decimal: !price.wholeOnly)
           : maxLines > 1
           ? TextInputType.multiline
           : TextInputType.text,
-      textCapitalization: price
+      textCapitalization: price != null
           ? TextCapitalization.none
           : TextCapitalization.sentences,
       textInputAction: maxLines > 1 ? null : TextInputAction.next,
@@ -437,16 +478,19 @@ class _ProductPageState extends State<ProductPage> {
         errorText: errors[field],
         errorMaxLines: 3,
         counterText: '',
-        suffixText: price ? '€' : null,
+        prefixText: price == null || price.prefix.isEmpty ? null : price.prefix,
+        suffixText: price == null || price.suffix.isEmpty
+            ? null
+            : price.suffix.trim(),
       ),
     ),
   );
 
   /// What the typed price will be, once it is one.
-  static String? _priceHelp(String typed, int? cents) =>
-      typed.trim().isEmpty || cents == null || cents > maxPriceCents
+  static String? _priceHelp(Currency currency, String typed) =>
+      typed.trim().isEmpty || priceProblem(currency, typed) != null
       ? null
-      : 'Se guardará como ${formatEuros(cents)}';
+      : 'Se guardará como ${currency.format(currency.parse(typed)!)}';
 
   Widget _basics(
     ManagedMenu menu,
@@ -480,9 +524,9 @@ class _ProductPageState extends State<ProductPage> {
           draft.price,
           (value) => draft.price = value,
           errors: errors,
-          hint: '2,50',
-          help: _priceHelp(draft.price, draft.priceCents),
-          price: true,
+          hint: priceExample(draft.currency),
+          help: _priceHelp(draft.currency, draft.price),
+          price: draft.currency,
         ),
         gap,
         _text(
@@ -711,7 +755,7 @@ class _ProductPageState extends State<ProductPage> {
         ),
         KeyedSubtree(
           key: ValueKey(option.id),
-          child: _option(group, option, position, errors),
+          child: _option(draft.currency, group, option, position, errors),
         ),
       ],
       const SizedBox(height: 14),
@@ -760,6 +804,7 @@ class _ProductPageState extends State<ProductPage> {
   }
 
   Widget _option(
+    Currency currency,
     GroupDraft group,
     OptionDraft option,
     int position,
@@ -783,8 +828,8 @@ class _ProductPageState extends State<ProductPage> {
       (value) => option.price = value,
       errors: errors,
       hint: '0',
-      help: _priceHelp(option.price, option.priceCents),
-      price: true,
+      help: _priceHelp(currency, option.price),
+      price: currency,
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -912,6 +957,35 @@ class _Stepper extends StatelessWidget {
           ),
         ],
       ),
+    ],
+  );
+}
+
+/// The venue has another currency since these prices were typed. They are never taken
+/// for prices in the new one without saying so.
+class _CurrencyNotice extends StatelessWidget {
+  const _CurrencyNotice({
+    required this.typed,
+    required this.now,
+    required this.onChange,
+  });
+
+  final Currency typed;
+  final Currency now;
+  final VoidCallback? onChange;
+
+  @override
+  Widget build(BuildContext context) => Notice(
+    tone: Tone.waiting,
+    icon: Icons.payments_outlined,
+    title: 'La divisa del local ha cambiado',
+    body:
+        'Ahora es ${currencyInText(now)}. Lo que has escrito sigue aquí y todavía no '
+        'se ha guardado, pero sus precios están en ${currencyInText(typed)}. Si '
+        'sigues, se queda el mismo número sin convertir: revísalos antes de '
+        'guardar.',
+    actions: [
+      FilledButton(onPressed: onChange, child: Text('Seguir en ${now.code}')),
     ],
   );
 }

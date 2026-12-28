@@ -30,6 +30,9 @@ class StatsPage extends StatelessWidget {
     final merchants = board.merchants;
     final several = merchants.length > 1;
     final selected = board.selected;
+    // With several currencies on screen, `$` is not enough to tell which one it is.
+    final mixed =
+        {for (final m in merchants) ?board.of(m.id)?.currency}.length > 1;
     return ManagerScaffold(
       title: 'Estadísticas',
       back: (
@@ -69,6 +72,7 @@ class StatsPage extends StatelessWidget {
                   key: ValueKey(merchant.id),
                   merchant: merchant,
                   stats: board.of(merchant.id),
+                  withCode: mixed,
                   failed: board.problemOf(merchant.id) != null,
                   selected: merchant.id == selected?.id,
                   onTap: () => board.select(merchant.id),
@@ -83,6 +87,7 @@ class StatsPage extends StatelessWidget {
             merchant: selected,
             day: day,
             named: several,
+            withCode: mixed,
           ),
       ],
     );
@@ -110,11 +115,12 @@ class _Total extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final loaded = board.nonNulls;
-    final missing = board.length - loaded.length;
-    int sum(int Function(DayStats) of) =>
-        loaded.fold(0, (total, stats) => total + of(stats));
-    final open = sum((stats) => stats.now?.tables ?? 0);
+    final missing = board.length - board.nonNulls.length;
+    // Amounts in different currencies cannot be added up.
+    final byCurrency = <Currency, List<DayStats>>{};
+    for (final stats in board.nonNulls) {
+      (byCurrency[stats.currency] ??= []).add(stats);
+    }
     return ManagerCard(
       padding: const EdgeInsets.all(18),
       child: MergeSemantics(
@@ -122,19 +128,13 @@ class _Total extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text('Todos tus locales', style: text.titleMedium),
-            Text(
-              loaded.isEmpty ? '—' : formatEuros(sum((s) => s.salesCents)),
-              style: text.headlineLarge,
-            ),
-            Text(
-              [
-                _tables(sum((s) => s.tables), 'cobrada'),
-                if (loaded.any((stats) => stats.now != null))
-                  '${_tables(open, 'abierta')} ahora, con '
-                      '${formatEuros(sum((s) => s.now?.salesCents ?? 0))}',
-              ].join(' · '),
-              style: text.bodyLarge,
-            ),
+            if (byCurrency.length <= 1)
+              ..._of(byCurrency.values.firstOrNull ?? const [], text)
+            else
+              for (final (index, loaded) in byCurrency.values.indexed) ...[
+                if (index > 0) const Divider(height: 25),
+                ..._of(loaded, text, withCode: true),
+              ],
             if (missing > 0)
               Text(
                 missing == 1
@@ -147,6 +147,55 @@ class _Total extends StatelessWidget {
       ),
     );
   }
+
+  /// The sum of [loaded], all in the same currency.
+  List<Widget> _of(
+    List<DayStats> loaded,
+    TextTheme text, {
+    bool withCode = false,
+  }) {
+    int sum(int Function(DayStats) of) =>
+        loaded.fold(0, (total, stats) => total + of(stats));
+    String money(int cents) =>
+        loaded.first.currency.format(cents, withCode: withCode);
+    final open = sum((stats) => stats.now?.tables ?? 0);
+    return [
+      _Amount(
+        loaded.isEmpty ? '—' : money(sum((s) => s.salesCents)),
+        style: text.headlineLarge,
+      ),
+      Text(
+        [
+          _tables(sum((s) => s.tables), 'cobrada'),
+          if (loaded.any((stats) => stats.now != null))
+            '${_tables(open, 'abierta')} ahora, con '
+                '${money(sum((s) => s.now?.salesCents ?? 0))}',
+        ].join(' · '),
+        style: text.bodyLarge,
+      ),
+    ];
+  }
+}
+
+/// A figure in one line: some currencies need many digits, and one cut in two could
+/// be read as another.
+class _Amount extends StatelessWidget {
+  const _Amount(
+    this.text, {
+    required this.style,
+    this.alignment = Alignment.centerLeft,
+  });
+
+  final String text;
+  final Alignment alignment;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: alignment,
+    child: Text(text, style: style),
+  );
 }
 
 /// What needs somebody at the venue now. Nothing, most of the time.
@@ -176,6 +225,7 @@ class _VenueCard extends StatelessWidget {
     super.key,
     required this.merchant,
     required this.stats,
+    required this.withCode,
     required this.failed,
     required this.selected,
     required this.onTap,
@@ -183,6 +233,9 @@ class _VenueCard extends StatelessWidget {
 
   final Merchant merchant;
   final DayStats? stats;
+
+  /// Whether to say which currency it is, besides its symbol.
+  final bool withCode;
   final bool failed;
   final bool selected;
   final VoidCallback onTap;
@@ -219,15 +272,18 @@ class _VenueCard extends StatelessWidget {
                         style: text.bodyLarge,
                       )
                     else ...[
-                      Text(
-                        formatEuros(stats.salesCents),
+                      _Amount(
+                        stats.currency.format(
+                          stats.salesCents,
+                          withCode: withCode,
+                        ),
                         style: text.headlineSmall,
                       ),
                       Text(
                         [
                           _tables(stats.tables),
                           if (stats.averageCents case final average?)
-                            '${formatEuros(average)} por mesa',
+                            '${stats.currency.format(average, withCode: withCode)} por mesa',
                         ].join(' · '),
                         style: text.bodyMedium,
                       ),
@@ -255,6 +311,7 @@ class _Detail extends StatelessWidget {
     required this.merchant,
     required this.day,
     required this.named,
+    required this.withCode,
   });
 
   final ManagerController manager;
@@ -263,6 +320,9 @@ class _Detail extends StatelessWidget {
 
   /// Whether to say which venue it is.
   final bool named;
+
+  /// As in [_VenueCard].
+  final bool withCode;
 
   @override
   Widget build(BuildContext context) {
@@ -282,6 +342,14 @@ class _Detail extends StatelessWidget {
       );
     }
     final warnings = _warnings(stats);
+    String money(int cents) => stats.currency.format(cents, withCode: withCode);
+    // Up to `1.234,56 €` two fit side by side on a phone. Longer ones get wider cards
+    // instead of ending up smaller than their label.
+    final longest = max(
+      money(stats.salesCents).length,
+      money(stats.averageCents ?? 0).length,
+    );
+    final figureWidth = longest <= 10 ? 160.0 : min(28 + longest * 12.5, 280.0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -304,7 +372,7 @@ class _Detail extends StatelessWidget {
                 const SizedBox(height: 6),
                 NameAndPrice(
                   name: '${_tables(now.tables, 'abierta')}, sin cobrar',
-                  price: formatEuros(now.salesCents),
+                  price: money(now.salesCents),
                 ),
                 if (now.unconfirmed > 0)
                   Text('${_tables(now.unconfirmed)} por confirmar'),
@@ -321,11 +389,11 @@ class _Detail extends StatelessWidget {
           const SizedBox(height: 12),
         ],
         CardGrid(
-          cardWidth: 160,
+          cardWidth: figureWidth,
           children: [
             _Figure(
               label: 'Cobrado',
-              value: formatEuros(stats.salesCents),
+              value: money(stats.salesCents),
               below: _Comparison(stats: stats, day: day),
             ),
             _Figure(
@@ -340,7 +408,7 @@ class _Detail extends StatelessWidget {
               label: 'Media por mesa',
               value: switch (stats.averageCents) {
                 null => '—',
-                final average => formatEuros(average),
+                final average => money(average),
               },
             ),
             _Figure(
@@ -373,7 +441,7 @@ class _Detail extends StatelessWidget {
           const SizedBox(height: 24),
           const Heading('Ventas por hora'),
           const SizedBox(height: 10),
-          ManagerCard(child: _Hours(stats.hours)),
+          ManagerCard(child: _Hours(stats.hours, money)),
         ],
         if (stats.topProducts.isNotEmpty) ...[
           const SizedBox(height: 24),
@@ -386,7 +454,7 @@ class _Detail extends StatelessWidget {
                   padding: const EdgeInsets.all(14),
                   child: NameAndPrice(
                     name: '${product.quantity} × ${product.name}',
-                    price: formatEuros(product.salesCents),
+                    price: money(product.salesCents),
                   ),
                 ),
             ],
@@ -419,7 +487,7 @@ class _Figure extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(label, style: text.bodyMedium),
-            Text(value, style: text.headlineSmall),
+            _Amount(value, style: text.headlineSmall),
             if (note case final note?) Text(note, style: text.bodySmall),
             ?below,
           ],
@@ -433,6 +501,10 @@ class _Figure extends StatelessWidget {
 class _Comparison extends StatelessWidget {
   const _Comparison({required this.stats, required this.day});
 
+  /// Beyond this, in %, it says nothing useful: most likely the venue has changed its
+  /// currency in between, and the two amounts are not in the same one.
+  static const _most = 999;
+
   final DayStats stats;
   final DateTime day;
 
@@ -445,6 +517,7 @@ class _Comparison extends StatelessWidget {
         '${stats.now == null ? '' : ' a esta hora'}';
     if (before == 0) return Text('Sin ventas $when', style: style);
     final change = ((stats.salesCents - before) * 100 / before).round();
+    if (change > _most) return const SizedBox.shrink();
     if (change == 0) return Text('Igual que $when', style: style);
     return Tag(
       icon: change > 0 ? Icons.arrow_upward : Icons.arrow_downward,
@@ -457,9 +530,10 @@ class _Comparison extends StatelessWidget {
 
 /// A bar for each hour, from the first with sales to the last.
 class _Hours extends StatelessWidget {
-  const _Hours(this.hours);
+  const _Hours(this.hours, this.money);
 
   final Map<int, int> hours;
+  final String Function(int cents) money;
 
   @override
   Widget build(BuildContext context) {
@@ -469,58 +543,72 @@ class _Hours extends StatelessWidget {
     );
     final scale = MediaQuery.textScalerOf(context).scale(1);
     final most = hours.values.reduce(max);
-    return Column(
-      children: [
-        for (
-          var hour = hours.keys.reduce(min);
-          hour <= hours.keys.reduce(max);
-          hour++
-        )
-          MergeSemantics(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 34 * scale,
-                    child: Text(
-                      '$hour h',
-                      semanticsLabel: 'A las $hour',
-                      style: figures,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: FractionallySizedBox(
-                        widthFactor: most == 0 ? 0 : (hours[hour] ?? 0) / most,
-                        child: Container(
-                          height: 16,
-                          decoration: const BoxDecoration(
-                            color: AppColors.ink,
-                            borderRadius: BorderRadius.horizontal(
-                              right: Radius.circular(4),
+    // `1.234,56 €` and shorter fit in 84.
+    final longest = hours.values
+        .map((cents) => money(cents).length)
+        .reduce(max);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // With longer ones, something is always left for the bars.
+        final width = longest <= 10
+            ? 84 * scale
+            : min(longest * 9 * scale, constraints.maxWidth - 34 * scale - 42);
+        return Column(
+          children: [
+            for (
+              var hour = hours.keys.reduce(min);
+              hour <= hours.keys.reduce(max);
+              hour++
+            )
+              MergeSemantics(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 34 * scale,
+                        child: Text(
+                          '$hour h',
+                          semanticsLabel: 'A las $hour',
+                          style: figures,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: FractionallySizedBox(
+                            widthFactor: most == 0
+                                ? 0
+                                : (hours[hour] ?? 0) / most,
+                            child: Container(
+                              height: 16,
+                              decoration: const BoxDecoration(
+                                color: AppColors.ink,
+                                borderRadius: BorderRadius.horizontal(
+                                  right: Radius.circular(4),
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
+                      const SizedBox(width: 10),
+                      SizedBox(
+                        width: width,
+                        child: _Amount(
+                          money(hours[hour] ?? 0),
+                          alignment: Alignment.centerRight,
+                          style: figures,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 10),
-                  SizedBox(
-                    width: 84 * scale,
-                    child: Text(
-                      formatEuros(hours[hour] ?? 0),
-                      textAlign: TextAlign.right,
-                      style: figures,
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
-          ),
-      ],
+          ],
+        );
+      },
     );
   }
 }

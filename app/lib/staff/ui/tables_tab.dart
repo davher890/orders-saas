@@ -56,6 +56,7 @@ class TablesTab extends StatelessWidget {
                         final session => _BusyTable(
                           label: table.label,
                           session: session,
+                          currency: list.currency,
                           controller: controller,
                         ),
                       },
@@ -108,11 +109,13 @@ class _BusyTable extends StatelessWidget {
   const _BusyTable({
     required this.label,
     required this.session,
+    required this.currency,
     required this.controller,
   });
 
   final String label;
   final TableSession session;
+  final Currency currency;
   final StaffController controller;
 
   /// `1 pendiente · 2 listos`
@@ -190,7 +193,7 @@ class _BusyTable extends StatelessWidget {
                     const SizedBox(height: 2),
                     NameAndPrice(
                       name: 'Total',
-                      price: formatEuros(session.totalCents),
+                      price: currency.format(session.totalCents),
                     ),
                     if (session.lastOrderAt case final lastOrderAt?)
                       Text(

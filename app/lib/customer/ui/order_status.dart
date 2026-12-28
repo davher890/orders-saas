@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../customer_controller.dart';
-import '../format.dart';
 import 'widgets.dart';
 import '../../shared/language.dart';
 
@@ -183,9 +182,9 @@ class OrderStatus extends StatelessWidget {
         tr('El total ha cambiado', 'The total has changed'),
         tr(
           'No se ha enviado el pedido. Ahora el total es '
-              '${formatEuros(controller.cartTotalCents)}. Si te parece bien, '
+              '${controller.cartCurrency.format(controller.cartTotalCents)}. Si te parece bien, '
               'envíalo de nuevo.',
-          'The order was not sent. The total is now ${formatEuros(controller.cartTotalCents)}. If that is fine, send it again.',
+          'The order was not sent. The total is now ${controller.cartCurrency.format(controller.cartTotalCents)}. If that is fine, send it again.',
         ),
       ),
     Refusal.menuChanged => (

@@ -4,6 +4,7 @@ Contrato entre `api/` y `app/`. Si cambia, se actualiza aquí en el mismo cambio
 
 ## Reglas comunes
 - JSON en `snake_case`. Importes en céntimos enteros. Fechas en ISO 8601 con zona horaria.
+- `currency` es la divisa del local: `EUR`, `USD`, `MXN`, `COP`, `CLP`, `ARS` o `PEN`. Los importes van en centésimas en **todas**, también en `CLP` y `COP`, que se usan sin decimales: 1000 pesos son `100000`. Si falta, porque la respuesta es de una versión anterior de la API, es `EUR`.
 - El móvil genera una clave por cada `qr_token`: 32 bytes aleatorios en base64url sin relleno (43 caracteres). La guarda antes del primer envío y la manda en `Authorization: Bearer <clave>`, nunca en la URL. La API solo guarda su SHA-256.
 - Tras un `410`, el móvil descarta la clave y genera otra.
 - Los errores tienen la forma `{ "error": "<código>" }`, con datos adicionales si se indica.
@@ -14,7 +15,7 @@ Sin clave. `Cache-Control: public, max-age=30`.
 
 ```json
 {
-  "merchant": { "name": "Bar La Gaviota Inventada" },
+  "merchant": { "name": "Bar La Gaviota Inventada", "currency": "EUR" },
   "table": { "label": "Terraza 1" },
   "accepting_orders": true,
   "orders_paused_until": null,
@@ -58,6 +59,7 @@ Con clave. Crea la sesión pendiente o se une a la activa.
 {
   "client_request_id": "uuid",
   "expected_total_cents": 500,
+  "currency": "EUR",
   "items": [
     { "product_id": "uuid", "quantity": 2, "option_ids": ["uuid"], "notes": "Sin hielo" }
   ]
@@ -67,6 +69,7 @@ Con clave. Crea la sesión pendiente o se une a la activa.
 - De 1 a 30 líneas, cantidad de 1 a 20, y notas de hasta 200 caracteres. `option_ids` y `notes` son opcionales.
 - Las notas se recortan, y el límite cuenta caracteres Unicode. No se admiten campos desconocidos, opciones repetidas ni cuerpos de más de 64 KB.
 - `expected_total_cents` es el total de este pedido, no el de la mesa.
+- `currency` es opcional: la de la carta que ha visto el cliente. Si ya no es la del local, `409 menu_changed`. Sin ella, el pedido se acepta como antes.
 - El orden de `items` se conserva.
 - Respuesta: `201` si se crea y `200` si es un reintento, con `{ "order_id": "uuid", "view": SessionView }`. Un reintento devuelve el pedido original aunque la sesión ya esté cerrada.
 
@@ -92,7 +95,7 @@ Con clave. Cuerpo: `{ "payment_method": "card" | "cash" }`. Avisa al personal de
 {
   "session": {
     "id": "uuid", "status": "pending", "payment_method": null, "created_at": "2026-12-23T20:30:00Z",
-    "merchant_name": "Bar La Gaviota Inventada", "table_label": "Terraza 1"
+    "merchant_name": "Bar La Gaviota Inventada", "currency": "EUR", "table_label": "Terraza 1"
   },
   "items": [{
     "id": "uuid", "order_id": "uuid", "product_id": "uuid", "name": { "es": "Café", "en": "Coffee" },
@@ -132,6 +135,7 @@ Con clave. Cuerpo: `{ "payment_method": "card" | "cash" }`. Avisa al personal de
 Sobre `menu_changed`:
 - No se guarda nada, así que se puede reenviar con el mismo `client_request_id` cuando el cliente confirme.
 - Si solo cambia el total y el pedido tiene varios productos distintos, `changes` está vacío: la API no puede saber cuál cambió.
+- Si ha cambiado la divisa, `changes` también está vacío y `current_total_cents` es el total en la nueva, aunque el número sea el mismo. Si además hay algo que no se puede pedir, se responde solo con eso, como siempre.
 - La carta puede estar guardada 30 segundos en el navegador. Para recargarla de verdad se añade un parámetro cualquiera a la URL.
 
 Un `qr_token` que no es un UUID devuelve `400`, no `404`. El cliente ve lo mismo en ambos casos: QR no válido.

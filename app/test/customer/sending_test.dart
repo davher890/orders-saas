@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:orders_app/customer/customer_controller.dart';
 import 'package:orders_app/customer/saved_state.dart';
+import 'package:orders_app/shared/currency.dart';
 
 import 'support.dart';
 
@@ -64,6 +65,7 @@ void main() {
           r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
         ),
       ),
+      'currency': 'EUR',
       'expected_total_cents': 400,
       'items': [
         {
@@ -456,6 +458,90 @@ void main() {
     expect(after.cart.map((entry) => entry.line.quantity), [3, 1]);
     expect(after.cartTotalCents, 4 * 650);
     after.dispose();
+  });
+
+  group('another currency', () {
+    testWidgets('a cart from before there were several is in euros', (
+      tester,
+    ) async {
+      (await openWithCart(tester)).dispose();
+      final old = server.store.saved;
+      ((old['cart'] as List).single as Map).remove('currency');
+      server.store.values[storageKey] = jsonEncode(old);
+
+      var controller = await open(tester);
+      expect(controller.cart.single.change, isNull);
+      expect(controller.cartCurrency, Currency.eur);
+      controller.dispose();
+
+      server.menu = () => json(menuJson(currency: 'MXN'));
+      controller = await open(tester);
+      // The same number, but not the same price.
+      expect(controller.cart.single.change, LineChange.priceChanged);
+      expect(controller.cart.single.line.currency, Currency.eur);
+      expect(controller.cart.single.currency, Currency.mxn);
+      await controller.sendOrder();
+      final sent = jsonDecode(server.orders.single) as Map;
+      expect(sent['currency'], 'MXN');
+      expect(sent['expected_total_cents'], 400);
+      controller.dispose();
+    });
+
+    testWidgets('what cannot be ordered any more is not added up', (
+      tester,
+    ) async {
+      var controller = await openWithCart(tester);
+      await add(controller, 'tortilla');
+      controller.dispose();
+      server.menu = () =>
+          json(menuJson(currency: 'MXN', tortillaAvailable: false));
+      controller = await open(tester);
+      expect(controller.cartTotalCents, 400);
+      expect(controller.canSend, isFalse);
+      controller.dispose();
+    });
+
+    testWidgets('409: nothing is shown in the new one until its menu arrives', (
+      tester,
+    ) async {
+      final controller = await openWithCart(tester);
+      server.orderReplies.add(
+        () => apiError(409, 'menu_changed', {
+          'changes': <Object>[],
+          'current_total_cents': 400,
+        }),
+      );
+      final menu = Completer<http.Response>();
+      server.menu = () => menu.future;
+      await controller.sendOrder();
+      expect(controller.refusal, Refusal.menuChanged);
+      expect(controller.menuOutdated, isTrue);
+      expect(controller.cartCurrency, Currency.eur);
+      expect(controller.canSend, isFalse);
+      menu.complete(json(menuJson(currency: 'MXN')));
+      await tester.pump();
+      expect(controller.cartCurrency, Currency.mxn);
+      expect(controller.cart.single.change, LineChange.priceChanged);
+      await controller.sendOrder();
+      expect(server.requestIds.toSet(), hasLength(2));
+      expect((jsonDecode(server.orders.last) as Map)['currency'], 'MXN');
+      controller.dispose();
+    });
+
+    testWidgets('a table in another one brings its menu', (tester) async {
+      final controller = await open(tester);
+      server
+        ..join = (() => json(viewJson(currency: 'COP')))
+        ..session = (() => json(viewJson(currency: 'COP')))
+        ..menu = () => json(menuJson(currency: 'COP'));
+      final before = server.menuRequests.length;
+      await controller.joinTable();
+      await tester.pump();
+      expect(controller.view!.currency, Currency.cop);
+      expect(controller.menu!.currency, Currency.cop);
+      expect(server.menuRequests, hasLength(before + 1));
+      controller.dispose();
+    });
   });
 
   test('damaged saved data is ignored', () async {

@@ -154,7 +154,7 @@ La aplicación **no cobra ni hace tickets**. Se cobra como siempre, y el ticket 
 ### Si quieren pagar por separado
 Abre la mesa y pulsa **Dividir la cuenta**. La aplicación calcula lo que paga cada uno; se cobra como siempre.
 
-- **Por personas:** elige entre cuántos se reparte. Si no sale exacto, te dice quién paga un céntimo más.
+- **Por personas:** elige entre cuántos se reparte. Si no sale exacto, te dice quién paga un céntimo más, o un peso más si vuestra divisa va sin decimales.
 - **Por artículos:** marca lo que paga una persona y, cuando cobres, pulsa **Ha pagado**. Lo suyo desaparece de la lista y ves lo que falta. Si te equivocas, **Deshacer el último**.
 - **Las dos cosas:** cobra primero a quien paga solo lo suyo y reparte después lo que falta entre los demás.
 
@@ -168,6 +168,15 @@ En **Gestión**, abre **Reseñas en Google** y pega el enlace para dejar reseña
 Desde entonces, cuando cierres una mesa, sus clientes verán en **Mesa** el botón **Dejar una reseña**. Quien rechaces sin confirmar no lo ve. Para dejar de pedirlas, borra el enlace.
 
 No ofrezcas nada a cambio de una reseña: Google no lo permite y puede retirarlas.
+
+### Divisa
+Los precios están en euros. Para usar otra, un encargado abre **Divisa** en **Gestión**. Puede elegir euro, dólar estadounidense, peso mexicano, colombiano, chileno o argentino, o sol peruano.
+
+- Antes hay que cerrar todas las mesas, también las que están por confirmar.
+- **Los precios no se convierten:** 3,50 € pasa a ser $3.50. Revisa toda la carta antes de volver a recibir pedidos y, mientras, usa **Pausar pedidos**.
+- Si no es el euro, los clientes ven al principio de la carta en qué divisa están los precios.
+- El historial y las estadísticas de días pasados también se ven en la nueva divisa, sin convertir.
+- En pesos chilenos y colombianos los precios van sin decimales. Si alguno los tenía, se siguen viendo hasta que lo corrijas.
 
 ## 6. La carta
 
@@ -226,7 +235,7 @@ Si un grupo se cambia de sitio, abre su mesa y pulsa **Cambiar de mesa**: su ped
 ## 8. Pedidos anteriores y estadísticas
 
 - **Pedidos:** lo que está en curso y el historial por días, con la hora y quién confirmó y cerró cada mesa.
-- **Estadísticas:** lo cobrado, la media por mesa, lo más pedido, las ventas por hora y cuánto esperan los clientes. Si llevas varios locales, los ves todos juntos.
+- **Estadísticas:** lo cobrado, la media por mesa, lo más pedido, las ventas por hora y cuánto esperan los clientes. Si llevas varios locales, los ves todos juntos, con un total por cada divisa.
 
 Cada mesa cuenta en el día en que se **cerró**. Los totales son orientativos, porque solo incluyen lo pedido con el QR y no los descuentos que hagas al cobrar.
 

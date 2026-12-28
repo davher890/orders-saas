@@ -1,4 +1,5 @@
 import '../shared/allergens.dart';
+import '../shared/currency.dart';
 import '../shared/language.dart';
 
 export '../shared/allergens.dart';
@@ -7,6 +8,25 @@ export '../shared/format.dart';
 String unitsText(int units) => units == 1
     ? tr('1 unidad', '1 item')
     : tr('$units unidades', '$units items');
+
+/// Which currency the prices of the menu are in: `$` alone could be several. Null for
+/// the euro, which its symbol already tells.
+String? currencyNote(Currency currency) {
+  final name = switch (currency) {
+    Currency.eur => null,
+    Currency.usd => tr('dólares estadounidenses', 'US dollars'),
+    Currency.mxn => tr('pesos mexicanos', 'Mexican pesos'),
+    Currency.cop => tr('pesos colombianos', 'Colombian pesos'),
+    Currency.clp => tr('pesos chilenos', 'Chilean pesos'),
+    Currency.ars => tr('pesos argentinos', 'Argentine pesos'),
+    Currency.pen => tr('soles peruanos', 'Peruvian soles'),
+  };
+  if (name == null) return null;
+  return tr(
+    'Precios en $name (${currency.code})',
+    'Prices in $name (${currency.code})',
+  );
+}
 
 /// What to say about the allergens of a product, in one or two lines.
 ///

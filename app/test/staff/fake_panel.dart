@@ -9,6 +9,9 @@ typedef Row = Map<String, Object?>;
 /// The part of the API that manages a venue. It keeps what it is told.
 class FakePanel {
   String? reviewUrl;
+
+  /// Null as an API from before there were several.
+  String? currency;
   List<Row> tables = [];
   List<Row> sections = [];
   List<Row> staff = [
@@ -49,9 +52,19 @@ class FakePanel {
     final done = http.Response('', 204);
     switch ((method, parts)) {
       case ('GET', ['merchant']):
-        return json({'name': 'Bar', 'google_review_url': reviewUrl});
+        return json({
+          'name': 'Bar',
+          'google_review_url': reviewUrl,
+          'currency': ?currency,
+        });
       case ('PUT', ['merchant', 'review-url']):
         reviewUrl = body['google_review_url'] as String?;
+        return json(body);
+      case ('PUT', ['merchant', 'currency']):
+        if (tables.any((table) => table['session_status'] != null)) {
+          return apiError(409, 'tables_open');
+        }
+        currency = body['currency'] as String?;
         return json(body);
       case ('PUT', ['merchant']):
         return json({'id': 'm1', 'name': body['name']});
@@ -77,7 +90,7 @@ class FakePanel {
         return _table(id, {'is_active': action == 'restore'});
 
       case ('GET', ['menu']):
-        return json({'sections': sections});
+        return json({'currency': ?currency, 'sections': sections});
       case ('PUT', ['sections', 'order']):
         _reorder(sections, body['ids']! as List);
         return done;
@@ -183,10 +196,15 @@ class FakePanel {
         return json(stats[request.headers['X-Merchant-Id']] ?? statsJson());
 
       case ('GET', ['orders', 'active']):
-        return json({'server_time': at(0), 'sessions': active});
+        return json({
+          'server_time': at(0),
+          'currency': ?currency,
+          'sessions': active,
+        });
       case ('GET', ['orders', 'history']):
         final page = history[request.url.queryParameters['cursor']];
         return json({
+          'currency': ?currency,
           'sessions': page?.sessions ?? <Row>[],
           'next_cursor': page?.next,
         });
@@ -199,6 +217,9 @@ class FakePanel {
 
   /// As the API does it, including that creating it twice changes nothing.
   http.Response _saveProduct(String id, Row body) {
+    if ((body['currency'] ?? 'EUR') != (currency ?? 'EUR')) {
+      return apiError(409, 'currency_changed');
+    }
     final known = products.where((p) => p['id'] == id).firstOrNull;
     if (known == null && body['version'] != null) {
       return apiError(404, 'product_not_found');
@@ -226,7 +247,7 @@ class FakePanel {
             ],
           },
       ],
-    }..remove('section_id');
+    }..removeWhere((key, _) => key == 'section_id' || key == 'currency');
     for (final section in sections) {
       final products = section['products']! as List<Row>;
       final index = products.indexWhere((p) => p['id'] == id);
@@ -375,7 +396,14 @@ Row orderSessionJson(
   };
 }
 
-Row statsJson({int sales = 0, int tables = 0, Row? now, int weekAgo = 0}) => {
+Row statsJson({
+  int sales = 0,
+  int tables = 0,
+  Row? now,
+  int weekAgo = 0,
+  String? currency,
+}) => {
+  'currency': ?currency,
   'tables': tables,
   'rejected_tables': tables == 0 ? 0 : 1,
   'sales_cents': sales,

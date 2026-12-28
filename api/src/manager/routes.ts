@@ -16,7 +16,7 @@ import {
   sortProducts,
   sortSections,
 } from './menu'
-import { readMerchant, renameMerchant, saveReviewUrl } from './merchant'
+import { changeCurrency, readMerchant, renameMerchant, saveReviewUrl } from './merchant'
 import { readActiveOrders, readOrderHistory } from './orders'
 import { deletePhoto, savePhoto } from './photos'
 import { addStaff, changeStaff, readStaffList } from './staff'
@@ -32,6 +32,7 @@ import {
 } from './tables'
 import {
   parseAvailability,
+  parseCurrency,
   parseHistory,
   parseLabels,
   parseMerchantName,
@@ -71,6 +72,10 @@ add('PUT', '/merchant', {
 add('PUT', '/merchant/review-url', {
   input: parseReviewUrl,
   run: ({ db, staff, input: url }) => saveReviewUrl(db, staff, url),
+})
+add('PUT', '/merchant/currency', {
+  input: parseCurrency,
+  run: ({ db, staff, input: currency }) => changeCurrency(db, staff, currency),
 })
 
 add('GET', '/invitations', { run: ({ db, staff }) => readInvitations(db, staff) })

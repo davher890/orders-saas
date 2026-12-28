@@ -79,7 +79,9 @@ class CartTab extends StatelessWidget {
                             'Total de este pedido',
                             'Total of this order',
                           ),
-                          price: formatEuros(controller.cartTotalCents),
+                          price: controller.cartCurrency.format(
+                            controller.cartTotalCents,
+                          ),
                           style: text.titleLarge,
                         ),
                       ),
@@ -156,7 +158,7 @@ class CartTab extends StatelessWidget {
     }
     return BottomAction(
       label: tr('Enviar pedido', 'Send order'),
-      amount: formatEuros(controller.cartTotalCents),
+      amount: controller.cartCurrency.format(controller.cartTotalCents),
       hint: entries.any((entry) => entry.blocksSending)
           ? tr(
               'Quita lo que ya no se puede pedir para enviar el resto.',
@@ -201,6 +203,17 @@ class _CartRow extends StatelessWidget {
   final CustomerController controller;
   final bool locked;
 
+  /// Of one unit. With the code if the venue has changed its currency: both may be
+  /// written with the same symbol.
+  ({String before, String now}) get _prices {
+    final CartEntry(:line, :currency) = entry;
+    final withCode = currency != line.currency;
+    return (
+      before: line.currency.format(line.unitPriceCents, withCode: withCode),
+      now: currency.format(entry.unitPriceCents, withCode: withCode),
+    );
+  }
+
   String? get _change => switch (entry.change) {
     null => null,
     LineChange.unavailable => tr(
@@ -216,12 +229,12 @@ class _CartRow extends StatelessWidget {
       'Its options have changed. Please check it.',
     ),
     LineChange.priceChanged
-        when entry.unitPriceCents != entry.line.unitPriceCents =>
+        when entry.unitPriceCents != entry.line.unitPriceCents ||
+            entry.currency != entry.line.currency =>
       tr(
-        'Ha cambiado el precio: antes '
-            '${formatEuros(entry.line.unitPriceCents)}, ahora '
-            '${formatEuros(entry.unitPriceCents)} por unidad.',
-        'The price has changed: it was ${formatEuros(entry.line.unitPriceCents)} and is now ${formatEuros(entry.unitPriceCents)} each.',
+        'Ha cambiado el precio: antes ${_prices.before}, ahora '
+            '${_prices.now} por unidad.',
+        'The price has changed: it was ${_prices.before} and is now ${_prices.now} each.',
       ),
     LineChange.priceChanged => tr(
       'Ha cambiado el precio.',
@@ -241,7 +254,10 @@ class _CartRow extends StatelessWidget {
         children: [
           NameAndPrice(
             name: locked ? '${line.quantity} × ${entry.name}' : entry.name,
-            price: formatEuros(entry.totalCents),
+            // It has no price in the currency of now.
+            price: entry.currency == controller.cartCurrency
+                ? entry.currency.format(entry.totalCents)
+                : '',
           ),
           if (entry.optionNames.isNotEmpty)
             Text(entry.optionNames.join(', '), style: text.bodyMedium),

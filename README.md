@@ -24,6 +24,7 @@ En desarrollo, en la fase 1 del [diseño](docs/diseno.md). Desplegado para prueb
   - Personal: enlaces de invitación, que sirven una vez y caducan a los 7 días, puestos y bajas.
   - Pedidos en curso, e historial con quién confirmó y quién cerró cada mesa.
   - Enlace para reseñas en Google, que se ofrece al cliente al cerrar su mesa.
+  - Divisa del local: euro, dólar estadounidense, peso mexicano, colombiano, chileno o argentino, o sol peruano. Se cambia con todas las mesas cerradas y no convierte los precios.
   - Estadísticas por día: ventas, mesas, media por mesa, esperas, horas y lo más pedido. Quien lleva varios locales los ve juntos.
 
 **Todavía no**

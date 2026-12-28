@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../shared/format.dart';
 import '../../shared/widgets.dart';
 import '../models.dart';
 import '../staff_controller.dart';
@@ -63,7 +62,7 @@ class _BillSummary extends StatelessWidget {
                         children: [
                           NameAndPrice(
                             name: '${line.quantity} × ${line.name}',
-                            price: formatEuros(line.totalCents),
+                            price: table.currency.format(line.totalCents),
                           ),
                           if (line.options.isNotEmpty)
                             Text(
@@ -72,7 +71,7 @@ class _BillSummary extends StatelessWidget {
                             ),
                           if (line.quantity > 1)
                             Text(
-                              '${formatEuros(line.unitPriceCents)} por unidad',
+                              '${table.currency.format(line.unitPriceCents)} por unidad',
                               style: text.bodyMedium,
                             ),
                         ],
@@ -84,7 +83,7 @@ class _BillSummary extends StatelessWidget {
             const SizedBox(height: 14),
             NameAndPrice(
               name: 'Total',
-              price: formatEuros(table.totalCents),
+              price: table.currency.format(table.totalCents),
               style: text.headlineSmall,
             ),
           ],

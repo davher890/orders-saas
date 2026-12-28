@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../../shared/api_client.dart';
+import '../../shared/currency.dart';
 import '../merchant_access.dart';
 import '../models.dart';
 import 'day_stats.dart';
@@ -24,6 +25,9 @@ class ManagerApi {
 
   Future<void> saveReviewUrl(String? url) =>
       _access.put('$_root/merchant/review-url', {'google_review_url': url});
+
+  Future<void> saveCurrency(Currency currency) =>
+      _access.put('$_root/merchant/currency', {'currency': currency.code});
 
   // --------------------------------------------------------------------- Tables
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/api_client.dart';
@@ -16,6 +18,7 @@ class SendDialog extends StatefulWidget {
     required this.busy,
     required this.onSubmit,
     required this.builder,
+    this.onBack,
     this.danger = false,
     this.wide = false,
   });
@@ -34,6 +37,10 @@ class SendDialog extends StatefulWidget {
   final Future<bool> Function() onSubmit;
   final Widget Function(BuildContext context, VoidCallback submit) builder;
 
+  /// In a dialog with steps, returns to the one before. «Volver», Escape, the back
+  /// button of the phone and a tap outside do this instead of closing it.
+  final VoidCallback? onBack;
+
   @override
   State<SendDialog> createState() => _SendDialogState();
 }
@@ -41,6 +48,30 @@ class SendDialog extends StatefulWidget {
 class _SendDialogState extends State<SendDialog> {
   bool _sending = false;
   Exception? _problem;
+  final _problemKey = GlobalKey();
+
+  /// Runs just after going back a step: the second tap of a double one on «Volver»
+  /// must not close the dialog too.
+  Timer? _justBack;
+
+  @override
+  void dispose() {
+    _justBack?.cancel();
+    super.dispose();
+  }
+
+  void _back() {
+    if (_sending) return;
+    if (widget.onBack case final onBack?) {
+      _justBack?.cancel();
+      _justBack = Timer(SteadyTaps.pause, () {});
+      // What went wrong was about the step that is left.
+      setState(() => _problem = null);
+      return onBack();
+    }
+    if (_justBack?.isActive ?? false) return;
+    Navigator.pop(context, false);
+  }
 
   Future<void> _submit() async {
     if (_sending) return;
@@ -56,12 +87,30 @@ class _SendDialogState extends State<SendDialog> {
     }
     if (!mounted) return;
     setState(() => _sending = false);
-    if (done) Navigator.pop(context, true);
+    if (done) return Navigator.pop(context, true);
+    if (_problem != null) _showProblem();
   }
+
+  /// In a long dialog it is below what fits, and it would seem that nothing happened.
+  void _showProblem() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (_problemKey.currentContext case final problem?) {
+      Scrollable.ensureVisible(
+        problem,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        duration: MediaQuery.disableAnimationsOf(problem)
+            ? Duration.zero
+            : const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+      );
+    }
+  });
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: !_sending,
+    canPop: !_sending && widget.onBack == null,
+    onPopInvokedWithResult: (popped, _) {
+      if (!popped) _back();
+    },
     child: AlertDialog(
       scrollable: true,
       actionsOverflowButtonSpacing: 8,
@@ -75,14 +124,14 @@ class _SendDialogState extends State<SendDialog> {
             widget.builder(context, _submit),
             if (_problem case final problem?) ...[
               const SizedBox(height: 16),
-              ManagerProblem(problem),
+              ManagerProblem(problem, key: _problemKey),
             ],
           ],
         ),
       ),
       actions: [
         OutlinedButton(
-          onPressed: _sending ? null : () => Navigator.pop(context, false),
+          onPressed: _sending ? null : _back,
           child: const Text('Volver'),
         ),
         FilledButton(

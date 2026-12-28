@@ -1,5 +1,6 @@
 import { relations } from 'drizzle-orm'
 import { boolean, integer, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { CURRENCIES } from '../currency'
 
 // Typed view of the tables the customer API uses. The source of truth is
 // supabase/migrations: never generate migrations from this file.
@@ -14,6 +15,7 @@ export const merchants = ordersSchema.table('merchants', {
   id: id(),
   name: text('name').notNull(),
   googleReviewUrl: text('google_review_url'),
+  currency: text('currency', { enum: CURRENCIES }).notNull(),
 })
 
 export const staffMembers = ordersSchema.table('staff_members', {

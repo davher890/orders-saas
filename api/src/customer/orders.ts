@@ -1,8 +1,10 @@
 import { and, eq, ne } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
+import type { Currency } from '../currency'
 import { inTransaction, type Db } from '../db/client'
 import {
   diningTables,
+  merchants,
   orderItemOptions,
   orderItems,
   orders,
@@ -24,7 +26,8 @@ type Table = { id: string; merchantId: string }
  * The order of the statements matters. The table lock makes first orders, retries and joins
  * of one table run one at a time; the session lock makes closing it wait for this order, or
  * this order see it closed. They must stay separate statements: under READ COMMITTED each
- * one needs a fresh snapshot after the previous lock. Lock order is table, then session.
+ * one needs a fresh snapshot after the previous lock. Lock order is table, then session, then
+ * the merchant, only for its currency: see staff/locks.ts.
  */
 export function createOrder(
   db: Db,
@@ -50,7 +53,8 @@ export function createOrder(
     if (!(await readOrdering(tx, table.merchantId)).accepting) {
       throw new ApiError(423, 'not_accepting_orders')
     }
-    const items = await checkCart(tx, table, request)
+    const currency = await lockCurrency(tx, table)
+    const items = await checkCart(tx, table, request, currency)
 
     const sessionId = activeSessionId ?? (await openSession(tx, table))
     const guestId = known?.guestId ?? (await addGuest(tx, table, sessionId, tokenHash))
@@ -171,13 +175,30 @@ function assertOpen(guest: KnownGuest): void {
   }
 }
 
-async function checkCart(tx: Db, table: Table, request: OrderRequest) {
+/**
+ * The currency cannot change until this order is saved, and whoever wants to change it will then
+ * see the session. The other changes of the panel do not wait for this, nor this for them.
+ */
+async function lockCurrency(tx: Db, table: Table): Promise<Currency> {
+  const [merchant] = await tx
+    .select({ currency: merchants.currency })
+    .from(merchants)
+    .where(eq(merchants.id, table.merchantId))
+    .for('key share')
+  return merchant!.currency
+}
+
+async function checkCart(tx: Db, table: Table, request: OrderRequest, currency: Currency) {
   const productIds = [...new Set(request.items.map((item) => item.product_id))]
   const products = await findProducts(tx, table.merchantId, productIds)
   const { items, totalCents, changes } = priceCart(request.items, products)
 
   if (changes.length > 0) {
     throw new ApiError(409, 'menu_changed', { changes, current_total_cents: null })
+  }
+  if (request.currency && request.currency !== currency) {
+    // The same numbers may be worth something else, even if the total is the expected one.
+    throw new ApiError(409, 'menu_changed', { changes: [], current_total_cents: totalCents })
   }
   if (totalCents !== request.expected_total_cents) {
     // Only the total is known to differ. With several products there is no way to tell which.

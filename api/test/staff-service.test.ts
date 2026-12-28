@@ -153,6 +153,7 @@ describe('tasks', () => {
       200,
       {
         server_time: ISO,
+        currency: 'EUR',
         orders_paused_until: null,
         tasks: [
           {
@@ -194,7 +195,7 @@ describe('tasks', () => {
 
   it('has the time even when there is nothing to do', async () => {
     const res = await as('waiter', 'GET', '/tasks')
-    expect(res.body).toEqual({ server_time: ISO, orders_paused_until: null, tasks: [] })
+    expect(res.body).toEqual({ server_time: ISO, currency: 'EUR', orders_paused_until: null, tasks: [] })
     expect(Math.abs(Date.parse(res.body.server_time) - Date.now())).toBeLessThan(5000)
   })
 
@@ -275,7 +276,7 @@ describe('tasks', () => {
     await onShift('waiter2')
     const [task] = await tasks()
     const mine = { id: staffId('waiter'), name: 'Camarera de prueba', me: true }
-    const claimed = { ...task, status: 'claimed', claimed_by: mine }
+    const claimed = { ...task, status: 'claimed', claimed_by: mine, currency: 'EUR' }
     expect(task.items.map((item: any) => item.id)).toEqual(itemIds)
     expect(answer(await act('waiter', 'claim', task.id))).toEqual([200, claimed])
     expect(answer(await act('waiter', 'claim', task.id))).toEqual([200, claimed])
@@ -453,6 +454,7 @@ describe('tables', () => {
       200,
       {
         server_time: ISO,
+        currency: 'EUR',
         session: {
           id: sessionId,
           status: 'open',

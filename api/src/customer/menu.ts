@@ -16,6 +16,7 @@ export async function readMenu(db: Db, qrToken: string) {
       merchantId: diningTables.merchantId,
       label: diningTables.label,
       merchantName: merchants.name,
+      currency: merchants.currency,
     })
     .from(diningTables)
     .innerJoin(merchants, eq(merchants.id, diningTables.merchantId))
@@ -36,7 +37,7 @@ export async function readMenu(db: Db, qrToken: string) {
   })
 
   return {
-    merchant: { name: table.merchantName },
+    merchant: { name: table.merchantName, currency: table.currency },
     table: { label: table.label },
     accepting_orders: ordering.accepting,
     orders_paused_until: ordering.pausedUntil,

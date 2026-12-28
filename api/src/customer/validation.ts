@@ -1,5 +1,6 @@
 import type { Context } from 'hono'
 import { z } from 'zod'
+import { currency } from '../currency'
 import { ApiError } from '../errors'
 import { sha256 } from '../hash'
 import { id, parse, parseBody, text } from '../validation'
@@ -7,6 +8,8 @@ import { id, parse, parseBody, text } from '../validation'
 const orderRequest = z.strictObject({
   client_request_id: id,
   expected_total_cents: z.int().min(0),
+  /** The one of the menu they have seen. Phones with an old version do not send it. */
+  currency: currency.optional(),
   items: z
     .array(
       z.strictObject({

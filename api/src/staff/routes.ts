@@ -39,6 +39,7 @@ addStaffRoute(staffRoutes, 'GET', '/staff/me', {
     name: staff.name,
     role: staff.role,
     merchant_name: staff.merchantName,
+    currency: staff.currency,
     on_shift_since: staff.onShiftSince,
   }),
 })

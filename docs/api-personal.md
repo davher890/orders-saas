@@ -25,9 +25,12 @@ Entrar, renovar la clave, salir, crear cuenta y elegir local están en [api-pane
 ```json
 {
   "id": "uuid", "name": "Camarera de prueba", "role": "waiter",
-  "merchant_name": "Bar La Gaviota Inventada", "on_shift_since": "2026-12-23T20:30:00Z"
+  "merchant_name": "Bar La Gaviota Inventada", "currency": "EUR",
+  "on_shift_since": "2026-12-23T20:30:00Z"
 }
 ```
+
+`currency` es la [divisa del local](api.md#reglas-comunes). La llevan todas las respuestas con importes.
 
 ## `PUT /v1/staff/shift`
 `{ "on_shift": true }`. Solo `waiter` y `manager`. Responde `200` con `{ "on_shift_since": string | null, "released_tasks": 0 }`.
@@ -50,6 +53,7 @@ Solo `waiter` y `manager`. Verlos no exige estar en turno; aceptarlos, sí.
 ```json
 {
   "server_time": "2026-12-23T20:31:00Z",
+  "currency": "EUR",
   "orders_paused_until": null,
   "tasks": [{
     "id": "uuid", "kind": "deliver", "station": "bar", "status": "open",
@@ -69,7 +73,7 @@ Solo `waiter` y `manager`. Verlos no exige estar en turno; aceptarlos, sí.
 - Del más antiguo al más reciente. La antigüedad se calcula con `server_time`, no con el reloj del móvil.
 
 ### `POST /v1/staff/tasks/{id}/claim`
-`200` con el aviso y sus artículos en ese momento. Repetirlo quien ya lo tiene también da `200`.
+`200` con el aviso y sus artículos en ese momento, y `currency`. Repetirlo quien ya lo tiene también da `200`.
 Errores: `409 already_claimed` con `claimed_by: { "id", "name" }`, `409 task_finished`, `409 not_on_shift`, `404 task_not_found`. El turno se comprueba primero.
 
 ### `POST /v1/staff/tasks/{id}/release`
@@ -126,6 +130,7 @@ Solo `waiter` y `manager`.
 ```json
 {
   "server_time": "…",
+  "currency": "EUR",
   "tables": [{
     "id": "uuid", "label": "Terraza 1",
     "session": {
@@ -146,6 +151,7 @@ Solo `waiter` y `manager`.
 ```json
 {
   "server_time": "…",
+  "currency": "EUR",
   "session": { "id": "uuid", "status": "open", "payment_method": null, "table_label": "Terraza 1", "created_at": "…", "opened_at": "…", "closed_at": null },
   "items": [{
     "id": "uuid", "order_id": "uuid", "ordered_at": "…",

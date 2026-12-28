@@ -257,7 +257,7 @@ class _TaskCard extends StatelessWidget {
           if (task.kind == TaskKind.bill)
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
-              child: _Bill(task),
+              child: _Bill(task, controller.tasks.data!.currency),
             ),
           if (_hint(task) case final hint?)
             Padding(
@@ -276,14 +276,15 @@ class _TaskCard extends StatelessWidget {
 
 /// What to charge, and how.
 class _Bill extends StatelessWidget {
-  const _Bill(this.task);
+  const _Bill(this.task, this.currency);
 
   final StaffTask task;
+  final Currency currency;
 
   @override
   Widget build(BuildContext context) => NameAndPrice(
     name: task.paymentMethod?.label ?? 'Total',
-    price: formatEuros(task.totalCents ?? 0),
+    price: currency.format(task.totalCents ?? 0),
   );
 }
 
@@ -347,7 +348,7 @@ class _OtherTask extends StatelessWidget {
             if (task.kind == TaskKind.bill)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: _Bill(task),
+                child: _Bill(task, controller.tasks.data!.currency),
               ),
             if (_hint(task) case final hint?)
               Padding(padding: const EdgeInsets.only(bottom: 10), child: hint),

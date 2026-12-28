@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../shared/currency.dart';
 import '../shared/ids.dart';
 import '../shared/key_value_store.dart';
 import '../shared/language.dart';
@@ -19,6 +20,7 @@ class CartLine {
     required this.name,
     required this.optionNames,
     required this.unitPriceCents,
+    required this.currency,
   });
 
   factory CartLine.fromJson(Map<String, dynamic> json) => CartLine(
@@ -30,6 +32,7 @@ class CartLine {
     name: json['name'] as String,
     optionNames: (json['option_names'] as List).cast<String>(),
     unitPriceCents: json['unit_price_cents'] as int,
+    currency: Currency.fromJson(json['currency']),
   );
 
   final String id;
@@ -41,16 +44,21 @@ class CartLine {
   final List<String> optionNames;
   final int unitPriceCents;
 
-  CartLine copyWith({int? quantity, int? unitPriceCents}) => CartLine(
-    id: id,
-    productId: productId,
-    optionIds: optionIds,
-    quantity: quantity ?? this.quantity,
-    notes: notes,
-    name: name,
-    optionNames: optionNames,
-    unitPriceCents: unitPriceCents ?? this.unitPriceCents,
-  );
+  /// The one of [unitPriceCents]. The venue may have another one now.
+  final Currency currency;
+
+  CartLine copyWith({int? quantity, int? unitPriceCents, Currency? currency}) =>
+      CartLine(
+        id: id,
+        productId: productId,
+        optionIds: optionIds,
+        quantity: quantity ?? this.quantity,
+        notes: notes,
+        name: name,
+        optionNames: optionNames,
+        unitPriceCents: unitPriceCents ?? this.unitPriceCents,
+        currency: currency ?? this.currency,
+      );
 
   bool isSameAs(CartLine other) =>
       productId == other.productId &&
@@ -67,6 +75,7 @@ class CartLine {
     'name': name,
     'option_names': optionNames,
     'unit_price_cents': unitPriceCents,
+    'currency': currency.code,
   };
 }
 

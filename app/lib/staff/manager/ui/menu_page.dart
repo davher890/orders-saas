@@ -499,7 +499,7 @@ class _ProductRow extends StatelessWidget {
       children: [
         NameAndPrice(
           name: product.name,
-          price: formatEuros(product.priceCents),
+          price: manager.menu.data!.currency.format(product.priceCents),
         ),
         if (product.description case final description?)
           Text(description, style: text.bodyMedium),

@@ -1,3 +1,4 @@
+import '../../shared/currency.dart';
 import '../../shared/item_status.dart';
 import '../models.dart';
 
@@ -207,8 +208,11 @@ class MenuSection {
 
 class ManagedMenu {
   ManagedMenu.fromJson(Json json)
-    : sections = _list(json['sections'], MenuSection.fromJson);
+    : currency = Currency.fromJson(json['currency']),
+      sections = _list(json['sections'], MenuSection.fromJson);
 
+  /// Of all its prices.
+  final Currency currency;
   final List<MenuSection> sections;
 
   List<MenuSection> get active => [
@@ -396,18 +400,22 @@ class OrderSession {
 class ActiveOrders implements Snapshot {
   ActiveOrders.fromJson(Json json)
     : serverTime = _date(json['server_time']),
+      currency = Currency.fromJson(json['currency']),
       sessions = _list(json['sessions'], OrderSession.fromJson);
 
   @override
   final DateTime serverTime;
+  final Currency currency;
   final List<OrderSession> sessions;
 }
 
 class HistoryPage {
   HistoryPage.fromJson(Json json)
-    : sessions = _list(json['sessions'], OrderSession.fromJson),
+    : currency = Currency.fromJson(json['currency']),
+      sessions = _list(json['sessions'], OrderSession.fromJson),
       nextCursor = json['next_cursor'] as String?;
 
+  final Currency currency;
   final List<OrderSession> sessions;
 
   /// Null on the last page.
@@ -417,8 +425,10 @@ class HistoryPage {
 /// What a manager can set up of the venue itself.
 class Venue {
   Venue.fromJson(Map<String, dynamic> json)
-    : reviewUrl = json['google_review_url'] as String?;
+    : reviewUrl = json['google_review_url'] as String?,
+      currency = Currency.fromJson(json['currency']);
 
   /// Where customers review it on Google. Null if they are not asked to.
   final String? reviewUrl;
+  final Currency currency;
 }

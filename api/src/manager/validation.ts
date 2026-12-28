@@ -1,6 +1,7 @@
 import type { Context } from 'hono'
 import { z } from 'zod'
 import { accountName, merchantName } from '../account/validation'
+import { currency, HIGHEST_PRICE_CENTS } from '../currency'
 import { id, parse, parseBody, parseId, text } from '../validation'
 
 const areUnique = (values: unknown[]) => new Set(values).size === values.length
@@ -17,6 +18,7 @@ const isOfGoogle = (value: string) => {
 const reviewUrlRequest = z.strictObject({
   google_review_url: text(1, 500).refine(isOfGoogle).nullable(),
 })
+const currencyRequest = z.strictObject({ currency })
 const invitationRequest = z.strictObject({ role })
 /** A manager needs an account. */
 const newStaffRequest = z.strictObject({ id, name: accountName, role: role.exclude(['manager']) })
@@ -34,7 +36,8 @@ const tableRequest = z.strictObject({ label })
 const renewRequest = z.strictObject({ current_qr_token: id })
 
 const menuName = text(1, 80)
-const cents = z.int().min(0).max(100_000)
+/** The limits of the currency are checked when saving, once it is known: see manager/menu.ts. */
+const cents = z.int().min(0).max(HIGHEST_PRICE_CENTS)
 const allergens = z
   .array(
     z.enum([
@@ -79,6 +82,8 @@ const productRequest = z.strictObject({
     .transform((description) => description || null),
   category: z.enum(['food', 'drink', 'other']),
   station: z.enum(['kitchen', 'bar']),
+  /** The one its prices were typed in. Apps from before there were several do not send it. */
+  currency: currency.optional(),
   price_cents: cents,
   allergens,
   option_groups: z
@@ -145,6 +150,7 @@ export type HistoryQuery = ReturnType<typeof parseHistory>
 
 export const parseReviewUrl = async (c: Context) =>
   (await parseBody(c, reviewUrlRequest)).google_review_url
+export const parseCurrency = async (c: Context) => (await parseBody(c, currencyRequest)).currency
 export const parseMerchantName = async (c: Context) => (await parseBody(c, merchantRequest)).name
 export const parseRole = async (c: Context) => (await parseBody(c, invitationRequest)).role
 export const parseLabels = async (c: Context) => (await parseBody(c, tablesRequest)).labels
