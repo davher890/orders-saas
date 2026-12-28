@@ -87,6 +87,6 @@ Si no te convence, lo dejas al acabar la prueba y no pagas nada.
 
 ## ¿Hablamos?
 
-Si quieres verla antes de probarla, te hago una demostración por videollamada. Escríbeme o llámame y dime qué día y a qué hora te viene bien.
+Si quieres verla antes de probarla, te hago una demostración por videollamada. Escríbeme y dime qué día y a qué hora te viene bien.
 
-**David Hernando** · **600 237 151** · **davher890@gmail.com**
+**David Hernando** · **davher890@gmail.com**
