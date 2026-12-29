@@ -3,6 +3,7 @@ import { cors } from 'hono/cors'
 import { accountRoutes } from './account/routes'
 import { customerRoutes } from './customer/routes'
 import { logError } from './db/client'
+import { emailRoutes, unsubscribePage } from './emails/routes'
 import { ApiError } from './errors'
 import { managerRoutes } from './manager/routes'
 import { staffRoutes } from './staff/routes'
@@ -29,6 +30,8 @@ app.route('/v1', customerRoutes)
 app.route('/v1', accountRoutes)
 app.route('/v1', staffRoutes)
 app.route('/v1', managerRoutes)
+app.route('/v1', emailRoutes)
+app.route('/unsubscribe', unsubscribePage)
 
 app.notFound((c) => c.json({ error: 'not_found' }, 404))
 

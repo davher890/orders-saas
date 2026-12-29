@@ -32,7 +32,7 @@
   // these are passed to the Worker: any other key in .dev.vars stays out of it. In development,
   // one that is missing only gives a warning.
   "secrets": {
-    "required": ["SUPABASE_URL", "SUPABASE_ANON_KEY", "VAPID_PRIVATE_KEY"]
+    "required": ["SUPABASE_URL", "SUPABASE_ANON_KEY", "VAPID_PRIVATE_KEY", "EMAIL_LINKS_KEY"]
   },
   "vars": {
     // Comma-separated origins allowed to call the API from a browser. Here, the web of the README.
@@ -55,7 +55,7 @@
       "assets": {
         "directory": "../app/build/web",
         "not_found_handling": "single-page-application",
-        "run_worker_first": ["/v1/*", "/health"]
+        "run_worker_first": ["/v1/*", "/health", "/unsubscribe/*"]
       },
       // Only what the API marks as public is kept: see src/index.ts.
       "cache": { "enabled": true },
@@ -71,6 +71,7 @@
       "durable_objects": { "bindings": [{ "name": "ALERTS", "class_name": "MerchantAlerts" }] },
       "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MerchantAlerts"] }],
       "triggers": { "crons": ["* * * * *"] },
+      // EMAIL_LINKS_KEY is not here, so that this can be published before it exists.
       "secrets": { "required": ["SUPABASE_URL", "SUPABASE_ANON_KEY"] },
       "vars": {
         // The web is at the same address, so no other origin is allowed.

@@ -55,8 +55,8 @@ async function withDevDatabase(work) {
   return url.port
 }
 
-/** Without them everything works, except the alerts. */
-function readPushKeys() {
+/** Without them everything works, except the alerts and the unsubscribe links. */
+function readOptionalKeys() {
   let saved = {}
   try {
     saved = parseEnv(readFileSync(join(API, '.dev.vars'), 'utf8'))
@@ -66,6 +66,7 @@ function readPushKeys() {
   return {
     VAPID_PUBLIC_KEY: saved.VAPID_PUBLIC_KEY ?? '',
     VAPID_PRIVATE_KEY: saved.VAPID_PRIVATE_KEY ?? '',
+    EMAIL_LINKS_KEY: saved.EMAIL_LINKS_KEY ?? '',
   }
 }
 
@@ -108,7 +109,7 @@ const wrangler = spawn(
       ...process.env,
       ...bindings,
       // Not with --var: the arguments of a process can be seen by the others.
-      ...readPushKeys(),
+      ...readOptionalKeys(),
       // The same database as the accounts, also when it is on another port.
       CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: `postgresql://postgres:unused@127.0.0.1:${port}/orders_dev`,
     },

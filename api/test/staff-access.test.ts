@@ -173,6 +173,8 @@ const CUSTOMER_ROUTES = [
   'GET /session',
   'POST /session/bill',
 ]
+/** With the key of whoever prepares the mailings: see emails.test.ts. */
+const EMAIL_ROUTES = ['POST /internal/email-links', 'GET /internal/email-unsubscribes']
 const named = ROUTES.map((each) => [`${each.method} ${each.path}`, each] as const)
 const send = (
   { method, url, body }: Route,
@@ -191,6 +193,7 @@ describe('every route', () => {
       ...ACCOUNT_ROUTES.map(([method, path]) => `${method} ${path}`),
       ...PUBLIC_ROUTES,
       ...CUSTOMER_ROUTES,
+      ...EMAIL_ROUTES,
     ]
     expect([...new Set(registered)].sort()).toEqual(listed.sort())
   })
