@@ -8,6 +8,7 @@ En desarrollo, en la fase 1 del [diseño](docs/diseno.md). Desplegado para prueb
 
 **Funciona, en local**
 - Portada pública en `/`: qué hace la app, precio y contacto.
+- Enlace para dejar de recibir correos comerciales, en `/unsubscribe/…`.
 - Carta de la mesa con fotos, opciones, alérgenos y agotados, en español o en inglés.
 - Cuenta (lo elegido antes de enviarlo) y envío del pedido. Con mala cobertura se reintenta solo, sin duplicarlo.
 - Pedido común de la mesa, con el estado de cada artículo, desde varios móviles.
@@ -49,7 +50,7 @@ En desarrollo, en la fase 1 del [diseño](docs/diseno.md). Desplegado para prueb
 | [`app/`](app/README.md) | Flutter: web del cliente y app del personal. La portada, en HTML, está en `app/web/landing.html` |
 | `supabase/` | Migraciones y datos de ejemplo |
 | `scripts/` | Base de datos local, cuentas simuladas y usuarios de prueba |
-| `docs/` | [Diseño](docs/diseno.md) y contrato de la API: [cliente](docs/api.md), [cuentas y panel](docs/api-panel.md) y [personal](docs/api-personal.md). [Manual](docs/manual.md) para enseñar a los bares. [Oferta](docs/oferta/oferta.md) comercial, también en [PDF](docs/oferta/oferta.pdf) |
+| `docs/` | [Diseño](docs/diseno.md) y contrato de la API: [cliente](docs/api.md), [cuentas y panel](docs/api-panel.md), [personal](docs/api-personal.md) y [baja de correos](docs/api-correos.md). [Manual](docs/manual.md) para enseñar a los bares. [Oferta](docs/oferta/oferta.md) comercial, también en [PDF](docs/oferta/oferta.pdf) |
 
 ## Requisitos
 
@@ -183,7 +184,7 @@ flutter test
 
 ## Desplegar en Cloudflare
 
-Un solo Worker, `orders-api`, publica la web y la API en la misma dirección: `/v1/...` es la API, `/` es la portada y el resto, la app. Es el entorno `production` de [`api/wrangler.jsonc`](api/wrangler.jsonc).
+Un solo Worker, `orders-api`, publica la web y la API en la misma dirección: `/v1/...` es la API, `/unsubscribe/...` es la página de baja de correos, `/` es la portada y el resto, la app. Es el entorno `production` de [`api/wrangler.jsonc`](api/wrangler.jsonc).
 
 **Una sola vez, antes del primer despliegue**
 

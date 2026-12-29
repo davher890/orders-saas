@@ -140,6 +140,9 @@ export async function callApi(
     return { status: res.status, headers: res.headers, body }
   }
   const text = await res.text()
+  if (res.headers.get('Content-Type')?.startsWith('text/html')) {
+    return { status: res.status, headers: res.headers, body: text as any }
+  }
   return {
     status: res.status,
     headers: res.headers,

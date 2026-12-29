@@ -1,6 +1,6 @@
 # API
 
-Contrato de las rutas: [cliente](../docs/api.md), [cuentas y panel](../docs/api-panel.md) y [personal](../docs/api-personal.md). Para ponerla en marcha, ver el [README principal](../README.md#ponerlo-en-marcha).
+Contrato de las rutas: [cliente](../docs/api.md), [cuentas y panel](../docs/api-panel.md), [personal](../docs/api-personal.md) y [baja de correos](../docs/api-correos.md). Para ponerla en marcha, ver el [README principal](../README.md#ponerlo-en-marcha).
 
 ## Qué orden usar
 | Orden | Cuentas y base de datos |
@@ -34,7 +34,7 @@ SUPABASE_URL=https://<proyecto>.supabase.co
 SUPABASE_ANON_KEY=<clave publicable>
 SUPABASE_SERVICE_ROLE_KEY=<clave secreta>
 ```
-Al desplegar, las dos primeras se guardan como secretos: `npx wrangler secret put <NOMBRE> --env production`. El Worker solo recibe esas dos y las claves de los avisos, aunque el archivo tenga más: la clave secreta es solo para `scripts/dev-auth-users.mjs`, que crea los usuarios de prueba. Sin las dos primeras, la API arranca y el acceso del personal responde `500`.
+Al desplegar, las dos primeras se guardan como secretos: `npx wrangler secret put <NOMBRE> --env production`. El Worker solo recibe esas dos, las claves de los avisos y la de los correos, aunque el archivo tenga más: la clave secreta es solo para `scripts/dev-auth-users.mjs`, que crea los usuarios de prueba. Sin las dos primeras, la API arranca y el acceso del personal responde `500`.
 
 Una ruta nueva se añade siempre con una de estas dos funciones de `src/auth/access.ts`. Una prueba falla si alguna no está en su lista:
 - `addStaffRoute`, para `/v1/staff/...` y `/v1/manager/...`: comprueba la clave, que la persona trabaja en el local de `X-Merchant-Id`, y su rol.
@@ -59,6 +59,17 @@ La segunda se ejecuta una vez, con la sesión de Cloudflare iniciada, y después
 Antes de publicar este código, que es lo que ocurre al fusionarlo en `main`, aplica su migración (`20261228140000_add_push_alerts.sql`): sin ella fallan «Listo» y devolver un aviso. Lo mismo con la del idioma de los avisos (`20261229100000_add_device_language.sql`): sin ella no se envía ninguno ni se pueden activar.
 
 En local, los avisos funcionan con `npm run dev:local`, pero el cron no salta solo: `curl http://localhost:8787/cdn-cgi/local/scheduled`.
+
+## Baja de correos
+Los correos comerciales no los envía la API: solo crea los enlaces de baja y guarda quién la ha pedido. El código está en `src/emails/`, y cómo usarlo al preparar un envío, en [api-correos.md](../docs/api-correos.md).
+
+Las dos rutas internas necesitan la clave `EMAIL_LINKS_KEY`. Se crea una vez, en `api/`, con la sesión de Cloudflare iniciada. Se guarda en `.dev.vars`, para quien prepare los envíos desde este ordenador, y como secreto en Cloudflare:
+```bash
+KEY=$(openssl rand -hex 32) && printf '\nEMAIL_LINKS_KEY=%s\n' "$KEY" >> .dev.vars && printf %s "$KEY" | npx wrangler secret put EMAIL_LINKS_KEY --env production
+```
+Sin ella, esas rutas responden `503` y lo demás funciona igual, también los enlaces ya enviados.
+
+Antes de publicar este código, aplica su migración (`20261229120000_add_email_links.sql`): sin ella fallan estas rutas y la página de baja, y nada más.
 
 ## Pruebas
 `npm test` necesita la base de datos local en marcha. Cada archivo de pruebas crea su propia base de datos `orders_test_*` y la borra al terminar. Nunca usan `orders_dev` ni llaman a Supabase: `test/supabase-stub.ts` lo sustituye. Tampoco envían notificaciones de verdad: `test/push-support.ts` hace de servicio de los navegadores y descifra lo que recibe.
