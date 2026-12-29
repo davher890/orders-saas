@@ -13,6 +13,7 @@ El objetivo es validar la idea en locales con terraza: primero en uno y, cuando 
 - App del camarero instalada en Android o iPhone: avisos, mesas y cobro.
 - Pantalla web para cocina y barra.
 - Panel web del local: carta, mesas, QR, personal y pedidos.
+- App del personal y panel en español e inglés. El idioma se elige en cada dispositivo, empieza en español y es también el de sus avisos. Lo que escribe el local no se traduce ahí.
 - Varios locales con datos aislados.
 
 **Fuera**

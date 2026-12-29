@@ -292,6 +292,14 @@ En **Personal**, pulsa **Invitar**, elige el puesto y envíale el enlace. Crear�
 
 **Quieres que sea encargado.** Necesita correo. Envíale una invitación con ese puesto y, cuando haya entrado, desactiva su acceso anterior.
 
+### La aplicación del personal en inglés
+
+Empieza siempre en español. Para verla en inglés, pulsa **English**, arriba en la pantalla para entrar o, una vez dentro, en **Tu cuenta**. Para volver, pulsa **Español** en el mismo sitio.
+
+- Se recuerda en ese móvil o tablet, aunque cierres sesión o cambies de bar. Cada persona elige el suyo, y no cambia lo que ven los clientes.
+- La carta, los nombres de las mesas y las notas se ven tal como las escribisteis, en español.
+- Los avisos con el móvil bloqueado llegan en el idioma elegido. Si lo cambias sin conexión, el cambio les llega cuando vuelva.
+
 ## 10. Para tener cuidado
 
 - El acceso con QR no caduca. **Desactiva a quien deje de trabajar contigo**: nadie lo hará por ti.
