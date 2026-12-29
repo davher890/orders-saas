@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/ids.dart';
+import '../../../shared/language.dart';
 import '../../../shared/photo.dart';
 import '../../../shared/theme.dart';
 import '../../../shared/widgets.dart';
@@ -58,7 +59,10 @@ class _PhotoDialogState extends State<_PhotoDialog> {
       _reading = false;
       if (image == null) return;
       if (image.isEmpty) {
-        _problem = 'No se ha podido abrir esa imagen. Prueba con otra.';
+        _problem = tr(
+          'No se ha podido abrir esa imagen. Prueba con otra.',
+          'That image could not be opened. Try another one.',
+        );
       } else {
         _chosen = (id: newUuid(), image: image);
       }
@@ -82,9 +86,12 @@ class _PhotoDialogState extends State<_PhotoDialog> {
     final saved = _saved;
     final hasPhoto = chosen != null || saved != null;
     return SendDialog(
-      title: 'Foto de ${widget.product.name}',
-      yes: 'Guardar',
-      busy: 'Guardando…',
+      title: tr(
+        'Foto de ${widget.product.name}',
+        'Photo of ${widget.product.name}',
+      ),
+      yes: tr('Guardar', 'Save'),
+      busy: tr('Guardando…', 'Saving…'),
       onSubmit: _send,
       builder: (context, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -96,14 +103,17 @@ class _PhotoDialogState extends State<_PhotoDialog> {
                 chosen.image,
                 height: _height,
                 fit: BoxFit.cover,
-                semanticLabel: 'Foto elegida',
+                semanticLabel: tr('Foto elegida', 'Chosen photo'),
               ),
             )
           else if (saved != null)
             ProductPhoto(saved, width: double.infinity, height: _height)
           else
-            const Text(
-              'Este producto no tiene foto. Los clientes la verán en la carta.',
+            Text(
+              tr(
+                'Este producto no tiene foto. Los clientes la verán en la carta.',
+                'This product has no photo. Customers will see it on the menu.',
+              ),
             ),
           const SizedBox(height: 12),
           Wrap(
@@ -115,10 +125,10 @@ class _PhotoDialogState extends State<_PhotoDialog> {
                 icon: const Icon(Icons.add_a_photo_outlined),
                 label: Text(
                   _reading
-                      ? 'Preparando…'
+                      ? tr('Preparando…', 'Preparing…')
                       : hasPhoto
-                      ? 'Elegir otra'
-                      : 'Elegir foto',
+                      ? tr('Elegir otra', 'Choose another')
+                      : tr('Elegir foto', 'Choose photo'),
                 ),
               ),
               if (hasPhoto && !_reading)
@@ -128,7 +138,7 @@ class _PhotoDialogState extends State<_PhotoDialog> {
                     _saved = null;
                   }),
                   icon: const Icon(Icons.delete_outline),
-                  label: const Text('Quitar foto'),
+                  label: Text(tr('Quitar foto', 'Remove photo')),
                 ),
             ],
           ),
@@ -142,7 +152,10 @@ class _PhotoDialogState extends State<_PhotoDialog> {
           ],
           const SizedBox(height: 12),
           Text(
-            'Usa una foto tuya, hecha en horizontal y con buena luz.',
+            tr(
+              'Usa una foto tuya, hecha en horizontal y con buena luz.',
+              'Use a photo of your own, in landscape and with good light.',
+            ),
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],

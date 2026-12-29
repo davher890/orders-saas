@@ -14,26 +14,28 @@ self.addEventListener('push', (event) => event.waitUntil(show(event.data)));
 async function show(data) {
   try {
     const { notification } = data.json();
-    const { title, body, tag, navigate } = notification;
+    const { title, body, tag, navigate, lang } = notification;
     if (typeof title !== 'string' || !title) throw new TypeError('No title');
     await self.registration.showNotification(title, options({
       body: typeof body === 'string' ? body : '',
       // The one of the same task is replaced, and sounds again.
       tag: typeof tag === 'string' && tag ? tag : 'alert',
       url: ownAddress(navigate),
+      lang: lang === 'en' ? 'en' : 'es',
     }));
   } catch (_) {
     await self.registration.showNotification('Tienes un aviso', options({
       body: 'Abre Pedidos para verlo.',
       tag: 'alert',
       url: ENTRANCE,
+      lang: 'es',
     }));
   }
 }
 
-function options({ body, tag, url }) {
+function options({ body, tag, url, lang }) {
   return {
-    body, tag, renotify: true, silent: false, lang: 'es', dir: 'ltr',
+    body, tag, renotify: true, silent: false, lang, dir: 'ltr',
     icon: '/icons/Icon-192.png',
     data: { url },
   };

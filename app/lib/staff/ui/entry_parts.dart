@@ -1,9 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/api_client.dart';
+import '../../shared/language.dart';
 import '../../shared/widgets.dart';
 
-typedef EntryNotice = ({Tone tone, IconData icon, String title, String body});
+typedef EntryNotice = ({
+  Tone tone,
+  IconData icon,
+  LocalText title,
+  LocalText body,
+});
 
 /// The narrow column of the screens before a venue.
 class EntryScaffold extends StatelessWidget {
@@ -32,6 +38,11 @@ class EntryScaffold extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: LanguageButton(),
+                  ),
+                  const SizedBox(height: 8),
                   Heading.page(title),
                   if (subtitle case final subtitle?) ...[
                     const SizedBox(height: 4),
@@ -45,8 +56,8 @@ class EntryScaffold extends StatelessWidget {
                     Notice(
                       tone: notice.tone,
                       icon: notice.icon,
-                      title: notice.title,
-                      body: notice.body,
+                      title: notice.title.shown,
+                      body: notice.body.shown,
                     ),
                     const SizedBox(height: 20),
                   ],
@@ -66,20 +77,29 @@ EntryNotice unavailableNotice(ApiUnavailable error) => switch (error) {
   ApiUnavailable(status: 429) => (
     tone: Tone.waiting,
     icon: Icons.timer_outlined,
-    title: 'Demasiados intentos',
-    body: 'Espera un minuto antes de volver a probar.',
+    title: LocalText('Demasiados intentos', 'Too many attempts'),
+    body: LocalText(
+      'Espera un minuto antes de volver a probar.',
+      'Wait a minute before trying again.',
+    ),
   ),
   ApiUnavailable(reached: false) => (
     tone: Tone.waiting,
     icon: Icons.wifi_off,
-    title: 'Sin conexión',
-    body: 'Comprueba el wifi o los datos y vuelve a intentarlo.',
+    title: LocalText('Sin conexión', 'No connection'),
+    body: LocalText(
+      'Comprueba el wifi o los datos y vuelve a intentarlo.',
+      'Check the wifi or the mobile data and try again.',
+    ),
   ),
   _ => (
     tone: Tone.waiting,
     icon: Icons.cloud_off,
-    title: 'El servidor no responde',
-    body: 'Inténtalo otra vez en un momento.',
+    title: LocalText('El servidor no responde', 'The server is not answering'),
+    body: LocalText(
+      'Inténtalo otra vez en un momento.',
+      'Try again in a moment.',
+    ),
   ),
 };
 
@@ -105,7 +125,7 @@ class EmailField extends StatelessWidget {
     enableSuggestions: false,
     onSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),
     decoration: InputDecoration(
-      labelText: 'Correo',
+      labelText: tr('Correo', 'Email'),
       errorText: error,
       errorMaxLines: 3,
       prefixIcon: const Icon(Icons.mail_outline),
@@ -153,7 +173,7 @@ class _PasswordFieldState extends State<PasswordField> {
     enableSuggestions: false,
     onSubmitted: (_) => widget.onSubmitted(),
     decoration: InputDecoration(
-      labelText: 'Contraseña',
+      labelText: tr('Contraseña', 'Password'),
       errorText: widget.error,
       errorMaxLines: 3,
       helperText: widget.help,
@@ -161,7 +181,9 @@ class _PasswordFieldState extends State<PasswordField> {
       prefixIcon: const Icon(Icons.lock_outline),
       suffixIcon: IconButton(
         onPressed: () => setState(() => _visible = !_visible),
-        tooltip: _visible ? 'Ocultar contraseña' : 'Mostrar contraseña',
+        tooltip: _visible
+            ? tr('Ocultar contraseña', 'Hide password')
+            : tr('Mostrar contraseña', 'Show password'),
         icon: Icon(
           _visible ? Icons.visibility_off_outlined : Icons.visibility_outlined,
         ),

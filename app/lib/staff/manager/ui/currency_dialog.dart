@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/currency.dart';
+import '../../../shared/language.dart';
 import '../../../shared/theme.dart';
 import '../../../shared/widgets.dart';
 import '../../ui/edit_dialog.dart';
@@ -79,13 +80,18 @@ class _CurrencyDialogState extends State<_CurrencyDialog> {
 
   @override
   Widget build(BuildContext context) => SendDialog(
-    title: _warned ? '¿Cambiar a ${currencyInText(_chosen)}?' : 'Divisa',
+    title: _warned
+        ? tr(
+            '¿Cambiar a ${currencyInText(_chosen)}?',
+            'Change to ${currencyInText(_chosen)}?',
+          )
+        : tr('Divisa', 'Currency'),
     yes: _warned
-        ? 'Cambiar la divisa'
+        ? tr('Cambiar la divisa', 'Change the currency')
         : _chosen == widget.current
-        ? 'Guardar'
-        : 'Continuar',
-    busy: _warned ? 'Cambiando…' : 'Guardando…',
+        ? tr('Guardar', 'Save')
+        : tr('Continuar', 'Continue'),
+    busy: _warned ? tr('Cambiando…', 'Changing…') : tr('Guardando…', 'Saving…'),
     onSubmit: _send,
     onBack: _warned ? () => _show(warning: false) : null,
     builder: (context, _) => KeyedSubtree(
@@ -95,10 +101,13 @@ class _CurrencyDialogState extends State<_CurrencyDialog> {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'Es la de la carta, las cuentas y las estadísticas de este '
-                  'local. Para cambiarla, todas las mesas tienen que estar '
-                  'cerradas.',
+                Text(
+                  tr(
+                    'Es la de la carta, las cuentas y las estadísticas de este '
+                        'local. Para cambiarla, todas las mesas tienen que estar '
+                        'cerradas.',
+                    'It is the one used for the menu, the bills and the statistics of this venue. To change it, all the tables must be closed.',
+                  ),
                 ),
                 const SizedBox(height: 16),
                 for (final currency in Currency.values)
@@ -201,23 +210,31 @@ class _Warning extends StatelessWidget {
         Notice(
           tone: Tone.waiting,
           icon: Icons.warning_amber,
-          title: 'Los precios no se convierten',
-          body:
-              'Se queda el mismo número: $before pasa a ser $after. Revisa '
-              'toda la carta antes de volver a recibir pedidos. Mientras, usa '
-              '«Pausar pedidos», el icono de pausa de arriba.',
+          title: tr('Los precios no se convierten', 'Prices are not converted'),
+          body: tr(
+            'Se queda el mismo número: $before pasa a ser $after. Revisa '
+                'toda la carta antes de volver a recibir pedidos. Mientras, usa '
+                '«Pausar pedidos», el icono de pausa de arriba.',
+            'The number stays the same: $before becomes $after. Check the whole menu before taking orders again. Meanwhile, use “Pause orders”, the pause icon at the top.',
+          ),
         ),
         const SizedBox(height: 14),
         if (to.wholeOnly && !from.wholeOnly) ...[
           Text(
-            'En ${to.code} los precios van sin decimales. Tendrás que corregir '
-            'los que los tengan.',
+            tr(
+              'En ${to.code} los precios van sin decimales. Tendrás que corregir '
+                  'los que los tengan.',
+              'Prices in ${to.code} have no decimals. You will have to correct those that do.',
+            ),
           ),
           const SizedBox(height: 10),
         ],
-        const Text(
-          'El historial y las estadísticas de los días pasados también se verán '
-          'en la nueva divisa, sin convertir.',
+        Text(
+          tr(
+            'El historial y las estadísticas de los días pasados también se verán '
+                'en la nueva divisa, sin convertir.',
+            'The history and the statistics of past days will also be shown in the new currency, without converting them.',
+          ),
         ),
       ],
     );

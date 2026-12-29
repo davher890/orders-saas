@@ -1,5 +1,6 @@
 import '../../shared/currency.dart';
 import '../../shared/item_status.dart';
+import '../../shared/language.dart';
 import '../models.dart';
 
 /// The shapes of docs/api-panel.md. A `fromJson` fails if the JSON is another.
@@ -47,12 +48,14 @@ class CreatedTables {
 // ------------------------------------------------------------------------- Menu
 
 enum ProductCategory {
-  food('Comida', Station.kitchen),
-  drink('Bebida', Station.bar),
-  other('Otra cosa', null);
+  food(LocalText('Comida', 'Food'), Station.kitchen),
+  drink(LocalText('Bebida', 'Drinks'), Station.bar),
+  other(LocalText('Otra cosa', 'Something else'), null);
 
-  const ProductCategory(this.label, this.usualStation);
-  final String label;
+  const ProductCategory(this.names, this.usualStation);
+  final LocalText names;
+
+  String get label => names.shown;
 
   /// Where it is normally prepared, if one can tell.
   final Station? usualStation;

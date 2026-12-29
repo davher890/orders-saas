@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/format.dart';
 import '../../shared/item_status.dart';
+import '../../shared/language.dart';
 import '../../shared/theme.dart';
 import '../../shared/widgets.dart';
 import '../bill_split.dart';
@@ -66,20 +67,29 @@ class TablePage extends StatelessWidget {
                       onPressed: controller.closeTableDetail,
                       style: linkButton,
                       icon: const Icon(Icons.arrow_back),
-                      label: const Text('Todas las mesas'),
+                      label: Text(tr('Todas las mesas', 'All the tables')),
                     ),
                   ),
                   if (gone)
-                    const Notice(
+                    Notice(
                       tone: Tone.info,
                       icon: Icons.search_off,
-                      title: 'Esta mesa ya no está activa',
-                      body: 'Vuelve a la lista para ver cómo está ahora.',
+                      title: tr(
+                        'Esta mesa ya no está activa',
+                        'This table is no longer active',
+                      ),
+                      body: tr(
+                        'Vuelve a la lista para ver cómo está ahora.',
+                        'Go back to the list to see how it is now.',
+                      ),
                     )
                   else if (table == null)
                     SizedBox(
                       height: 320,
-                      child: FeedPlaceholder(feed: feed, what: 'la mesa'),
+                      child: FeedPlaceholder(
+                        feed: feed,
+                        what: tr('la mesa', 'the table'),
+                      ),
                     )
                   else
                     ..._details(context, table),
@@ -132,36 +142,43 @@ class TablePage extends StatelessWidget {
       Heading.page(table.label),
       const SizedBox(height: 14),
       switch (table.status) {
-        TableStatus.pending => const Notice(
+        TableStatus.pending => Notice(
           tone: Tone.waiting,
           icon: Icons.hourglass_top,
-          title: 'Por confirmar',
-          body:
-              'Comprueba que hay alguien en la mesa y que el pedido es suyo. '
-              'Hasta que la confirmes, no se prepara nada.',
+          title: tr('Por confirmar', 'To be confirmed'),
+          body: tr(
+            'Comprueba que hay alguien en la mesa y que el pedido es suyo. '
+                'Hasta que la confirmes, no se prepara nada.',
+            'Check that there is someone at the table and that the order is theirs. Nothing is prepared until you confirm it.',
+          ),
         ),
-        TableStatus.closed => const Notice(
+        TableStatus.closed => Notice(
           tone: Tone.info,
           icon: Icons.lock_outline,
-          title: 'Mesa cerrada',
-          body: 'Su pedido ya no está activo.',
+          title: tr('Mesa cerrada', 'Table closed'),
+          body: tr(
+            'Su pedido ya no está activo.',
+            'Its order is no longer active.',
+          ),
         ),
         TableStatus.open when table.billRequested => Notice(
           tone: Tone.info,
           icon: Icons.receipt_long_outlined,
           title: [
-            'Cuenta pedida',
+            tr('Cuenta pedida', 'Bill requested'),
             ?table.paymentMethod?.label.toLowerCase(),
           ].join(' · '),
-          body:
-              'Cobra ${table.currency.format(table.totalCents)} y cierra la mesa. Si '
-              'piden algo más, volverá a estar abierta.',
+          body: tr(
+            'Cobra ${table.currency.format(table.totalCents)} y cierra la mesa. Si '
+                'piden algo más, volverá a estar abierta.',
+            'Charge ${table.currency.format(table.totalCents)} and close the table. If they order anything else, it will be open again.',
+          ),
         ),
-        TableStatus.open => const Align(
+        TableStatus.open => Align(
           alignment: Alignment.centerLeft,
           child: Tag(
             icon: Icons.groups_outlined,
-            label: 'Abierta',
+            label: tr('Abierta', 'Open'),
             color: AppColors.ink,
           ),
         ),
@@ -174,33 +191,38 @@ class TablePage extends StatelessWidget {
                   ? null
                   : () => _move(context, table),
               icon: const Icon(Icons.swap_horiz),
-              label: const Text('Cambiar de mesa'),
+              label: Text(tr('Cambiar de mesa', 'Move to another table')),
             ),
             if (table.status == TableStatus.open && table.billLines.isNotEmpty)
               TextButton.icon(
                 onPressed: () => showSplitBill(context, controller, table),
                 icon: const Icon(Icons.call_split),
-                label: const Text('Dividir la cuenta'),
+                label: Text(tr('Dividir la cuenta', 'Split the bill')),
               ),
           ],
         ),
       for (final order in table.orders) ...[
         const SizedBox(height: 20),
         Heading(
-          'Pedido de las ${formatTime(order.first.orderedAt)}',
+          tr(
+            'Pedido de las ${formatTime(order.first.orderedAt)}',
+            'Order from ${formatTime(order.first.orderedAt)}',
+          ),
           style: text.titleLarge,
         ),
         const SizedBox(height: 8),
         if (order.any(
           (item) => item.firstOrderOfNewPhone && item.isUnserved,
         )) ...[
-          const Notice(
+          Notice(
             tone: Tone.info,
             icon: Icons.smartphone,
             title: newPhoneTitle,
-            body:
-                'Suele ser alguien que ha llegado más tarde. Antes de servirlo, '
-                'pregunta en la mesa si es suyo.',
+            body: tr(
+              'Suele ser alguien que ha llegado más tarde. Antes de servirlo, '
+                  'pregunta en la mesa si es suyo.',
+              'It is usually someone who arrived later. Before serving it, ask at the table whether it is theirs.',
+            ),
           ),
           const SizedBox(height: 8),
         ],
@@ -221,7 +243,7 @@ class TablePage extends StatelessWidget {
       ],
       const SizedBox(height: 18),
       NameAndPrice(
-        name: 'Total de la mesa',
+        name: tr('Total de la mesa', 'Table total'),
         price: table.currency.format(table.totalCents),
         style: text.headlineSmall,
       ),
@@ -257,8 +279,8 @@ class _ItemRow extends StatelessWidget {
           child: TextButton(
             onPressed: busy ? null : onCancel,
             child: Text(
-              'Quitar',
-              semanticsLabel: 'Quitar ${item.name}',
+              tr('Quitar', 'Remove'),
+              semanticsLabel: tr('Quitar ${item.name}', 'Remove ${item.name}'),
               style: actionText,
             ),
           ),
@@ -345,11 +367,11 @@ class _Buttons extends StatelessWidget {
                     : () =>
                           controller.confirmTable(table.sessionId, table.label),
                 icon: const Icon(Icons.check),
-                label: const Text('Confirmar mesa'),
+                label: Text(tr('Confirmar mesa', 'Confirm table')),
               ),
               OutlinedButton(
                 onPressed: busy ? null : () => _reject(context),
-                child: const Text('Rechazar'),
+                child: Text(tr('Rechazar', 'Reject')),
               ),
             ]
           : [
@@ -357,19 +379,21 @@ class _Buttons extends StatelessWidget {
                 FilledButton.icon(
                   onPressed: busy ? null : () => _close(context),
                   icon: const Icon(Icons.check),
-                  label: const Text('Cobrada: cerrar mesa'),
+                  label: Text(tr('Cobrada: cerrar mesa', 'Paid: close table')),
                 )
               else
                 OutlinedButton.icon(
                   onPressed: busy ? null : () => _close(context),
                   icon: const Icon(Icons.lock_outline),
-                  label: const Text('Cerrar mesa'),
+                  label: Text(tr('Cerrar mesa', 'Close table')),
                 ),
               if (table.billLines.isNotEmpty)
                 OutlinedButton.icon(
                   onPressed: () => showBillSummary(context, controller, table),
                   icon: const Icon(Icons.receipt_long_outlined),
-                  label: const Text('Resumen para el TPV'),
+                  label: Text(
+                    tr('Resumen para el TPV', 'Summary for the till'),
+                  ),
                 ),
             ],
     );
@@ -414,7 +438,12 @@ class _CloseTableDialogState extends State<CloseTableDialog> {
           scrollable: true,
           actionsOverflowButtonSpacing: 8,
           title: Text(
-            unserved.isEmpty ? '¿Cerrar $label?' : 'Quedan cosas sin servir',
+            unserved.isEmpty
+                ? tr('¿Cerrar $label?', 'Close $label?')
+                : tr(
+                    'Quedan cosas sin servir',
+                    'Some items have not been served',
+                  ),
           ),
           content: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -423,28 +452,44 @@ class _CloseTableDialogState extends State<CloseTableDialog> {
                 Notice(
                   tone: Tone.waiting,
                   icon: Icons.call_split,
-                  title:
-                      'Falta por cobrar ${widget.table.currency.format(unpaid)}',
-                  body: 'Es lo que queda en «Dividir la cuenta».',
+                  title: tr(
+                    'Falta por cobrar ${widget.table.currency.format(unpaid)}',
+                    '${widget.table.currency.format(unpaid)} still to pay',
+                  ),
+                  body: tr(
+                    'Es lo que queda en «Dividir la cuenta».',
+                    'It is what is left in “Split the bill”.',
+                  ),
                 ),
                 const SizedBox(height: 14),
               ],
               if (unserved.isEmpty)
                 Text(
-                  'Total: ${widget.table.currency.format(widget.table.totalCents)}. Desde sus '
-                  'móviles ya no podrán ver ni añadir nada a este pedido.',
+                  tr(
+                    'Total: ${widget.table.currency.format(widget.table.totalCents)}. Desde sus '
+                        'móviles ya no podrán ver ni añadir nada a este pedido.',
+                    'Total: ${widget.table.currency.format(widget.table.totalCents)}. They will no longer be able to see this order or add to it from their phones.',
+                  ),
                 )
               else ...[
                 if (flow.listChanged) ...[
-                  const Notice(
+                  Notice(
                     tone: Tone.waiting,
                     icon: Icons.update,
-                    title: 'La lista ha cambiado',
-                    body: 'No se ha cerrado nada. Revísala otra vez.',
+                    title: tr('La lista ha cambiado', 'The list has changed'),
+                    body: tr(
+                      'No se ha cerrado nada. Revísala otra vez.',
+                      'Nothing was closed. Check it again.',
+                    ),
                   ),
                   const SizedBox(height: 14),
                 ],
-                Text('Si cierras $label, se cancelará:'),
+                Text(
+                  tr(
+                    'Si cierras $label, se cancelará:',
+                    'If you close $label, this will be cancelled:',
+                  ),
+                ),
                 for (final item in unserved) ...[
                   const SizedBox(height: 12),
                   Text(
@@ -465,7 +510,7 @@ class _CloseTableDialogState extends State<CloseTableDialog> {
               onPressed: flow.sending
                   ? null
                   : () => Navigator.pop(context, false),
-              child: const Text('Volver'),
+              child: Text(tr('Volver', 'Back')),
             ),
             // The second tap of a double tap would accept a list nobody has read.
             SteadyTaps(
@@ -478,12 +523,12 @@ class _CloseTableDialogState extends State<CloseTableDialog> {
                 style: unserved.isEmpty ? null : dangerButton,
                 child: Text(
                   flow.sending
-                      ? 'Cerrando…'
+                      ? tr('Cerrando…', 'Closing…')
                       : flow.problem != null
-                      ? 'Reintentar'
+                      ? tr('Reintentar', 'Try again')
                       : unserved.isEmpty
-                      ? 'Cerrar mesa'
-                      : 'Cancelarlo y cerrar',
+                      ? tr('Cerrar mesa', 'Close table')
+                      : tr('Cancelarlo y cerrar', 'Cancel it and close'),
                   textAlign: TextAlign.center,
                 ),
               ),

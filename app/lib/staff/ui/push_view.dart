@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../shared/language.dart';
 import '../../shared/theme.dart';
 import '../../shared/widgets.dart';
 import '../models.dart';
@@ -10,14 +11,19 @@ import '../push_alerts.dart';
 import '../staff_controller.dart';
 import 'parts.dart';
 
-const _title = 'Recibe los avisos con el móvil bloqueado';
+String get _title => tr(
+  'Recibe los avisos con el móvil bloqueado',
+  'Get alerts with the phone locked',
+);
 
 /// How they are on this phone, in a word.
 String pushStateLabel(PushState state) => switch (state) {
-  PushState.on => 'activados',
-  PushState.pending => 'sin comprobar',
-  PushState.blocked => 'bloqueados',
-  PushState.off || PushState.needsInstall || PushState.hidden => 'desactivados',
+  PushState.on => tr('activados', 'on'),
+  PushState.pending => tr('sin comprobar', 'not checked'),
+  PushState.blocked => tr('bloqueados', 'blocked'),
+  PushState.off ||
+  PushState.needsInstall ||
+  PushState.hidden => tr('desactivados', 'off'),
 };
 
 /// Offers the alerts among the tasks. It can be closed: they are also in the account.
@@ -44,15 +50,24 @@ class PushCard extends StatelessWidget {
     final (String title, String? body) = switch (state) {
       PushState.needsInstall => (
         _title,
-        'En iPhone, antes hay que añadir Pedidos a la pantalla de inicio.',
+        tr(
+          'En iPhone, antes hay que añadir Pedidos a la pantalla de inicio.',
+          'On an iPhone, you must first add Pedidos to the Home Screen.',
+        ),
       ),
       PushState.blocked => (
-        'Los avisos están bloqueados',
-        'Permítelos en este móvil para recibirlos con la pantalla apagada.',
+        tr('Los avisos están bloqueados', 'Alerts are blocked'),
+        tr(
+          'Permítelos en este móvil para recibirlos con la pantalla apagada.',
+          'Allow them on this phone to receive them with the screen off.',
+        ),
       ),
       _ when controller.role == StaffRole.manager => (
         _title,
-        'Fuera de turno, solo te llegan si nadie los acepta en 2 minutos.',
+        tr(
+          'Fuera de turno, solo te llegan si nadie los acepta en 2 minutos.',
+          'Off shift, you only get those nobody accepts within 2 minutes.',
+        ),
       ),
       _ => (_title, null),
     };
@@ -65,7 +80,7 @@ class PushCard extends StatelessWidget {
           : _push.enabling
           ? null
           : () => _enable(context),
-      child: Text(opensSteps ? 'Ver cómo' : _enableLabel(_push)),
+      child: Text(opensSteps ? tr('Ver cómo', 'See how') : _enableLabel(_push)),
     );
     final problem = _push.problem;
     return DecoratedBox(
@@ -126,7 +141,7 @@ class PushCard extends StatelessWidget {
                     ),
                   IconButton(
                     onPressed: _push.enabling ? null : _push.closeCard,
-                    tooltip: 'Ahora no',
+                    tooltip: tr('Ahora no', 'Not now'),
                     icon: const Icon(Icons.close),
                   ),
                 ],
@@ -150,10 +165,10 @@ class PushCard extends StatelessWidget {
 }
 
 String _enableLabel(PushAlerts push) => push.enabling
-    ? 'Activando…'
+    ? tr('Activando…', 'Turning on…')
     : push.problem == null
-    ? 'Activar avisos'
-    : 'Reintentar';
+    ? tr('Activar avisos', 'Turn on alerts')
+    : tr('Reintentar', 'Try again');
 
 class _Problem extends StatelessWidget {
   const _Problem(this.problem, {required this.isIPhone});
@@ -166,31 +181,46 @@ class _Problem extends StatelessWidget {
     final (icon, body) = switch (problem) {
       PushProblem.offline => (
         Icons.wifi_off,
-        'Sin conexión. Comprueba el wifi o los datos y vuelve a intentarlo.',
+        tr(
+          'Sin conexión. Comprueba el wifi o los datos y vuelve a intentarlo.',
+          'No connection. Check the wifi or the mobile data and try again.',
+        ),
       ),
       PushProblem.server => (
         Icons.cloud_off,
-        'El servidor no responde. Inténtalo otra vez en un momento.',
+        tr(
+          'El servidor no responde. Inténtalo otra vez en un momento.',
+          'The server is not answering. Try again in a moment.',
+        ),
       ),
       PushProblem.unsupported => (
         Icons.error_outline,
-        'Este navegador no sirve para recibir avisos. Prueba con Chrome.',
+        tr(
+          'Este navegador no sirve para recibir avisos. Prueba con Chrome.',
+          'This browser cannot receive alerts. Try Chrome.',
+        ),
       ),
       PushProblem.failed when isIPhone => (
         Icons.error_outline,
-        'El iPhone no lo ha permitido. Comprueba la conexión y vuelve a '
-            'intentarlo.',
+        tr(
+          'El iPhone no lo ha permitido. Comprueba la conexión y vuelve a '
+              'intentarlo.',
+          'The iPhone did not allow it. Check the connection and try again.',
+        ),
       ),
       PushProblem.failed => (
         Icons.error_outline,
-        'El navegador no lo ha permitido. Comprueba la conexión o prueba con '
-            'Chrome.',
+        tr(
+          'El navegador no lo ha permitido. Comprueba la conexión o prueba con '
+              'Chrome.',
+          'The browser did not allow it. Check the connection or try Chrome.',
+        ),
       ),
     };
     return Notice(
       tone: Tone.waiting,
       icon: icon,
-      title: 'No se han podido activar',
+      title: tr('No se han podido activar', 'They could not be turned on'),
       body: body,
     );
   }
@@ -215,9 +245,12 @@ class _PushDialog extends StatelessWidget {
   Future<void> _disable(BuildContext context) async {
     if (await askFirst(
       context,
-      title: '¿Desactivar los avisos?',
-      body: 'En este móvil solo sonarán con la aplicación abierta en la pantalla.',
-      yes: 'Desactivar',
+      title: tr('¿Desactivar los avisos?', 'Turn off the alerts?'),
+      body: tr(
+        'En este móvil solo sonarán con la aplicación abierta en la pantalla.',
+        'On this phone they will only sound with the app open on the screen.',
+      ),
+      yes: tr('Desactivar', 'Turn off'),
     )) {
       await _push.disable();
     }
@@ -233,8 +266,14 @@ class _PushDialog extends StatelessWidget {
         actionsOverflowButtonSpacing: 8,
         insetPadding: const EdgeInsets.all(16),
         title: Text(switch (state) {
-          PushState.blocked => 'Los avisos están bloqueados',
-          _ => 'Avisos con el móvil bloqueado',
+          PushState.blocked => tr(
+            'Los avisos están bloqueados',
+            'Alerts are blocked',
+          ),
+          _ => tr(
+            'Avisos con el móvil bloqueado',
+            'Alerts with the phone locked',
+          ),
         }),
         content: SizedBox(
           width: 420,
@@ -252,21 +291,29 @@ class _PushDialog extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text(state == PushState.on ? 'Hecho' : 'Volver'),
+            child: Text(
+              state == PushState.on
+                  ? tr('Hecho', 'Done')
+                  : tr('Volver', 'Back'),
+            ),
           ),
           if (state == PushState.off || state == PushState.pending)
             FilledButton(
               onPressed: _push.enabling ? null : _push.enable,
               child: Text(
                 state == PushState.pending && !_push.enabling
-                    ? 'Reintentar'
+                    ? tr('Reintentar', 'Try again')
                     : _enableLabel(_push),
               ),
             ),
           if (state == PushState.on)
             FilledButton(
               onPressed: _push.testing ? null : _push.test,
-              child: Text(_push.testing ? 'Enviando…' : 'Probar aviso'),
+              child: Text(
+                _push.testing
+                    ? tr('Enviando…', 'Sending…')
+                    : tr('Probar aviso', 'Test alert'),
+              ),
             ),
         ],
       );
@@ -274,52 +321,89 @@ class _PushDialog extends StatelessWidget {
   );
 
   List<Widget> _install() => [
-    const Text('Un iPhone solo los permite desde la pantalla de inicio:'),
+    Text(
+      tr(
+        'Un iPhone solo los permite desde la pantalla de inicio:',
+        'An iPhone only allows them from the Home Screen:',
+      ),
+    ),
     const SizedBox(height: 16),
     Steps([
       ...addToHomeSteps,
       if (controller.session.hasNoAccount)
-        'Pide otro enlace a tu encargado o encargada y cópialo sin abrirlo. En '
-            'Pedidos, pulsa «Tengo una invitación» y pégalo.'
+        tr(
+          'Pide otro enlace a tu encargado o encargada y cópialo sin abrirlo. En '
+              'Pedidos, pulsa «Tengo una invitación» y pégalo.',
+          'Ask your manager for another link and copy it without opening it. In Pedidos, tap “I have an invitation” and paste it.',
+        )
       else
-        'Entra otra vez con tu correo: ahí no se guarda la sesión de Safari.',
-      'Pulsa «Activar avisos».',
+        tr(
+          'Entra otra vez con tu correo: ahí no se guarda la sesión de Safari.',
+          'Sign in again with your email: the Safari session is not kept there.',
+        ),
+      tr('Pulsa «Activar avisos».', 'Tap “Turn on alerts”.'),
     ]),
     const SizedBox(height: 4),
-    const _Small('Hace falta iOS 16.4 o posterior.'),
+    _Small(
+      tr('Hace falta iOS 16.4 o posterior.', 'iOS 16.4 or later is needed.'),
+    ),
   ];
 
   List<Widget> _blocked() => [
     Text(
       _push.isIPhone
-          ? 'Tu iPhone no deja que Pedidos te avise. Para permitirlo:'
-          : 'El navegador no deja que Pedidos te avise. Para permitirlo:',
+          ? tr(
+              'Tu iPhone no deja que Pedidos te avise. Para permitirlo:',
+              'Your iPhone does not let Pedidos alert you. To allow it:',
+            )
+          : tr(
+              'El navegador no deja que Pedidos te avise. Para permitirlo:',
+              'The browser does not let Pedidos alert you. To allow it:',
+            ),
     ),
     const SizedBox(height: 16),
     Steps([
-      if (_push.isIPhone) ...const [
-        'Abre los Ajustes del iPhone y entra en «Notificaciones».',
-        'Busca Pedidos y activa «Permitir notificaciones».',
-      ] else ...const [
-        'En Chrome, pulsa el icono que hay a la izquierda de la dirección.',
-        'Entra en «Permisos» y permite «Notificaciones».',
+      if (_push.isIPhone) ...[
+        tr(
+          'Abre los Ajustes del iPhone y entra en «Notificaciones».',
+          'Open the iPhone Settings and go to “Notifications”.',
+        ),
+        tr(
+          'Busca Pedidos y activa «Permitir notificaciones».',
+          'Find Pedidos and turn on “Allow Notifications”.',
+        ),
+      ] else ...[
+        tr(
+          'En Chrome, pulsa el icono que hay a la izquierda de la dirección.',
+          'In Chrome, tap the icon to the left of the address.',
+        ),
+        tr(
+          'Entra en «Permisos» y permite «Notificaciones».',
+          'Go to “Permissions” and allow “Notifications”.',
+        ),
       ],
-      'Vuelve a esta pantalla.',
+      tr('Vuelve a esta pantalla.', 'Come back to this screen.'),
     ]),
-    if (!_push.isIPhone) ...const [
+    if (!_push.isIPhone) ...[
       SizedBox(height: 4),
       _Small(
-        '¿No lo ves? En los Ajustes de Android, entra en Aplicaciones, elige '
-        'Chrome (o Pedidos, si lo abres desde su icono) y permite las '
-        'notificaciones.',
+        tr(
+          '¿No lo ves? En los Ajustes de Android, entra en Aplicaciones, elige '
+              'Chrome (o Pedidos, si lo abres desde su icono) y permite las '
+              'notificaciones.',
+          'Cannot see it? In the Android Settings, go to Apps, choose Chrome (or Pedidos, if you open it from its icon) and allow notifications.',
+        ),
       ),
     ],
   ];
 
   List<Widget> _off() => [
-    const Text(
-      'Este móvil sonará cuando haya algo por aceptar, aunque esté bloqueado o '
-      'estés en otra aplicación.',
+    Text(
+      tr(
+        'Este móvil sonará cuando haya algo por aceptar, aunque esté bloqueado o '
+            'estés en otra aplicación.',
+        'This phone will sound when there is something to accept, even if it is locked or you are in another app.',
+      ),
     ),
     const SizedBox(height: 14),
     ..._limits(),
@@ -329,8 +413,11 @@ class _PushDialog extends StatelessWidget {
   List<Widget> _pending() => [
     Text(
       _push.syncing
-          ? 'Comprobando este móvil…'
-          : 'No hemos podido comprobar si este móvil recibe los avisos.',
+          ? tr('Comprobando este móvil…', 'Checking this phone…')
+          : tr(
+              'No hemos podido comprobar si este móvil recibe los avisos.',
+              'We could not check whether this phone receives the alerts.',
+            ),
     ),
     ..._problem(),
   ];
@@ -343,27 +430,33 @@ class _PushDialog extends StatelessWidget {
   ];
 
   List<Widget> _on(BuildContext context) => [
-    const Tag(
+    Tag(
       icon: Icons.check_circle_outline,
-      label: 'Activados en este móvil',
+      label: tr('Activados en este móvil', 'On for this phone'),
       color: AppColors.success,
     ),
     const SizedBox(height: 14),
     // In the same place, to be seen without scrolling.
     if (_push.testing)
-      const Notice(
+      Notice(
         tone: Tone.info,
         icon: Icons.lock_outline,
         busy: true,
-        title: 'Bloquea el móvil ahora',
-        body: 'El aviso sale a los 5 segundos.',
+        title: tr('Bloquea el móvil ahora', 'Lock the phone now'),
+        body: tr(
+          'El aviso sale a los 5 segundos.',
+          'The alert is sent after 5 seconds.',
+        ),
       )
     else if (_push.tested case final tested?)
       _TestResult(tested)
     else
-      const Text(
-        'Haz una prueba: pulsa «Probar aviso» y bloquea el móvil. El aviso sale '
-        'a los 5 segundos.',
+      Text(
+        tr(
+          'Haz una prueba: pulsa «Probar aviso» y bloquea el móvil. El aviso sale '
+              'a los 5 segundos.',
+          'Try it out: tap “Test alert” and lock the phone. The alert is sent after 5 seconds.',
+        ),
       ),
     const SizedBox(height: 14),
     ..._limits(),
@@ -373,7 +466,7 @@ class _PushDialog extends StatelessWidget {
       child: TextButton.icon(
         onPressed: () => _disable(context),
         icon: const Icon(Icons.notifications_off_outlined),
-        label: const Text('Desactivar en este móvil'),
+        label: Text(tr('Desactivar en este móvil', 'Turn off on this phone')),
       ),
     ),
   ];
@@ -381,14 +474,23 @@ class _PushDialog extends StatelessWidget {
   List<Widget> _limits() => [
     _Small(
       controller.role == StaffRole.manager
-          ? 'En turno te llegan todos. Fuera de turno, solo los que nadie acepte '
-                'en 2 minutos.'
-          : 'Solo te llegan mientras estás en turno.',
+          ? tr(
+              'En turno te llegan todos. Fuera de turno, solo los que nadie acepte '
+                  'en 2 minutos.',
+              'On shift you get all of them. Off shift, only those nobody accepts within 2 minutes.',
+            )
+          : tr(
+              'Solo te llegan mientras estás en turno.',
+              'You only get them while you are on shift.',
+            ),
     ),
     const SizedBox(height: 8),
-    const _Small(
-      'En silencio, en No molestar o en un modo de concentración, puede que no '
-      'suenen.',
+    _Small(
+      tr(
+        'En silencio, en No molestar o en un modo de concentración, puede que no '
+            'suenen.',
+        'On silent, in Do Not Disturb or in a Focus mode, they may not sound.',
+      ),
     ),
   ];
 }
@@ -400,41 +502,53 @@ class _TestResult extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (result) {
-    PushTest.sent => const Notice(
+    PushTest.sent => Notice(
       tone: Tone.success,
       icon: Icons.send_outlined,
-      title: 'Aviso enviado',
-      body:
-          'Si no ha sonado, mira que el móvil no esté en silencio y que permita '
-          'las notificaciones.',
+      title: tr('Aviso enviado', 'Alert sent'),
+      body: tr(
+        'Si no ha sonado, mira que el móvil no esté en silencio y que permita '
+            'las notificaciones.',
+        'If it did not sound, check that the phone is not on silent and that it allows notifications.',
+      ),
     ),
-    PushTest.unknown => const Notice(
+    PushTest.unknown => Notice(
       tone: Tone.info,
       icon: Icons.help_outline,
-      title: '¿Te ha llegado el aviso?',
-      body:
-          'Si ha sonado, ya está. Si no, mira que el móvil no esté en silencio y '
-          'que permita las notificaciones, y prueba otra vez.',
+      title: tr('¿Te ha llegado el aviso?', 'Did you get the alert?'),
+      body: tr(
+        'Si ha sonado, ya está. Si no, mira que el móvil no esté en silencio y '
+            'que permita las notificaciones, y prueba otra vez.',
+        'If it sounded, you are all set. If not, check that the phone is not on silent and that it allows notifications, and try again.',
+      ),
     ),
-    PushTest.notSent => const Notice(
+    PushTest.notSent => Notice(
       tone: Tone.danger,
       icon: Icons.error_outline,
-      title: 'El aviso no ha salido',
-      body:
-          'Prueba otra vez. Si sigue igual, desactiva los avisos y vuelve a '
-          'activarlos.',
+      title: tr('El aviso no ha salido', 'The alert was not sent'),
+      body: tr(
+        'Prueba otra vez. Si sigue igual, desactiva los avisos y vuelve a '
+            'activarlos.',
+        'Try again. If nothing changes, turn the alerts off and on again.',
+      ),
     ),
-    PushTest.tooMany => const Notice(
+    PushTest.tooMany => Notice(
       tone: Tone.waiting,
       icon: Icons.timer_outlined,
-      title: 'Demasiadas pruebas seguidas',
-      body: 'Espera un minuto antes de volver a probar.',
+      title: tr('Demasiadas pruebas seguidas', 'Too many tests in a row'),
+      body: tr(
+        'Espera un minuto antes de volver a probar.',
+        'Wait a minute before trying again.',
+      ),
     ),
-    PushTest.unavailable => const Notice(
+    PushTest.unavailable => Notice(
       tone: Tone.waiting,
       icon: Icons.wifi_off,
-      title: 'No se ha podido probar',
-      body: 'Comprueba la conexión e inténtalo otra vez.',
+      title: tr('No se ha podido probar', 'The test could not be done'),
+      body: tr(
+        'Comprueba la conexión e inténtalo otra vez.',
+        'Check the connection and try again.',
+      ),
     ),
   };
 }
@@ -451,11 +565,14 @@ class _Small extends StatelessWidget {
 
 /// How to have the app on the Home Screen of an iPhone. In recent versions, the
 /// button to share is inside a menu.
-const addToHomeSteps = [
-  'En Safari, pulsa Compartir: el cuadrado con una flecha hacia arriba. Si no lo '
-      'ves, está en el menú de los tres puntos.',
-  'Elige «Añadir a pantalla de inicio».',
-  'Abre Pedidos desde su icono nuevo.',
+List<String> get addToHomeSteps => [
+  tr(
+    'En Safari, pulsa Compartir: el cuadrado con una flecha hacia arriba. Si no lo '
+        'ves, está en el menú de los tres puntos.',
+    'In Safari, tap Share: the square with an arrow pointing up. If you cannot see it, it is in the menu with the three dots.',
+  ),
+  tr('Elige «Añadir a pantalla de inicio».', 'Choose “Add to Home Screen”.'),
+  tr('Abre Pedidos desde su icono nuevo.', 'Open Pedidos from its new icon.'),
 ];
 
 /// What to do, in order.
@@ -531,12 +648,18 @@ class _InstallFirstState extends State<InstallFirst> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Heading(
-            '¿Quieres avisos con el iPhone bloqueado?',
+            tr(
+              '¿Quieres avisos con el iPhone bloqueado?',
+              'Would you like alerts with the iPhone locked?',
+            ),
             style: text.titleMedium,
           ),
           const SizedBox(height: 2),
           Text(
-            'Antes de entrar, copia el enlace: sirve una sola vez.',
+            tr(
+              'Antes de entrar, copia el enlace: sirve una sola vez.',
+              'Before signing in, copy the link: it works only once.',
+            ),
             style: text.bodyMedium,
           ),
           const SizedBox(height: 10),
@@ -545,25 +668,37 @@ class _InstallFirstState extends State<InstallFirst> {
             child: OutlinedButton.icon(
               onPressed: () => unawaited(_copy()),
               icon: Icon(_copied ? Icons.check : Icons.copy),
-              label: Text(_copied ? 'Enlace copiado' : 'Copiar enlace'),
+              label: Text(
+                _copied
+                    ? tr('Enlace copiado', 'Link copied')
+                    : tr('Copiar enlace', 'Copy link'),
+              ),
             ),
           ),
           if (_failed)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                'No se ha podido copiar.',
+                tr('No se ha podido copiar.', 'It could not be copied.'),
                 style: text.bodyMedium?.copyWith(color: AppColors.danger),
               ),
             ),
           if (_copied) ...[
             const SizedBox(height: 14),
-            const Steps([
+            Steps([
               ...addToHomeSteps,
-              'Pulsa «Tengo una invitación» y pega el enlace.',
+              tr(
+                'Pulsa «Tengo una invitación» y pega el enlace.',
+                'Tap “I have an invitation” and paste the link.',
+              ),
             ]),
             // The main button of this page is right below.
-            const _Small('Si entras aquí, el enlace deja de servir.'),
+            _Small(
+              tr(
+                'Si entras aquí, el enlace deja de servir.',
+                'If you sign in here, the link stops working.',
+              ),
+            ),
           ],
         ],
       ),

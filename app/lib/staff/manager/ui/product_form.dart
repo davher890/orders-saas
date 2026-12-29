@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/api_client.dart';
 import '../../../shared/format.dart';
+import '../../../shared/language.dart';
 import '../../../shared/theme.dart';
 import '../../../shared/widgets.dart';
 import '../../actions.dart';
@@ -98,10 +99,13 @@ class _ProductPageState extends State<ProductPage> {
     if (_saved || !(_draft?.isDirty ?? false)) return true;
     return askFirst(
       context,
-      title: '¿Salir sin guardar?',
-      body: 'Perderás los cambios que has hecho en este producto.',
-      yes: 'Salir sin guardar',
-      no: 'Seguir editando',
+      title: tr('¿Salir sin guardar?', 'Leave without saving?'),
+      body: tr(
+        'Perderás los cambios que has hecho en este producto.',
+        'You will lose the changes you have made to this product.',
+      ),
+      yes: tr('Salir sin guardar', 'Leave without saving'),
+      no: tr('Seguir editando', 'Keep editing'),
       danger: true,
     );
   }
@@ -166,7 +170,10 @@ class _ProductPageState extends State<ProductPage> {
         'product:${draft.id}',
         ActionNotice(
           kind: NoticeKind.done,
-          title: '${draft.name.trim()} guardado',
+          title: LocalText(
+            '${draft.name.trim()} guardado',
+            '${draft.name.trim()} saved',
+          ),
         ),
       );
       if (another) {
@@ -248,17 +255,27 @@ class _ProductPageState extends State<ProductPage> {
     void back() => unawaited(_cancel());
     if (menu == null || draft == null) {
       return ManagerScaffold(
-        title: 'Producto',
-        back: (label: 'Volver a la carta', go: back, always: true),
+        title: tr('Producto', 'Product'),
+        back: (
+          label: tr('Volver a la carta', 'Back to the menu'),
+          go: back,
+          always: true,
+        ),
         children: [
           Loaded(
             loader: _manager.menu,
-            what: 'el producto',
-            builder: (_) => const Notice(
+            what: tr('el producto', 'the product'),
+            builder: (_) => Notice(
               tone: Tone.info,
               icon: Icons.search_off,
-              title: 'No encontramos este producto',
-              body: 'Vuelve a la carta para ver cómo está ahora.',
+              title: tr(
+                'No encontramos este producto',
+                'We cannot find this product',
+              ),
+              body: tr(
+                'Vuelve a la carta para ver cómo está ahora.',
+                'Go back to the menu to see how it is now.',
+              ),
             ),
           ),
         ],
@@ -297,11 +314,14 @@ class _ProductPageState extends State<ProductPage> {
                         key: ValueKey(_round),
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          BackLink(label: 'Volver a la carta', onPressed: back),
+                          BackLink(
+                            label: tr('Volver a la carta', 'Back to the menu'),
+                            onPressed: back,
+                          ),
                           Heading.page(
                             _place.productId == null
-                                ? 'Crear producto'
-                                : 'Editar producto',
+                                ? tr('Crear producto', 'Create product')
+                                : tr('Editar producto', 'Edit product'),
                           ),
                           const SizedBox(height: 18),
                           if (_newCurrency case final currency?) ...[
@@ -392,7 +412,11 @@ class _ProductPageState extends State<ProductPage> {
         ),
         const SizedBox(height: 8),
       ] else if (errors > 0) ...[
-        FieldError(errors == 1 ? 'Revisa 1 dato' : 'Revisa $errors datos'),
+        FieldError(
+          errors == 1
+              ? tr('Revisa 1 dato', '1 field needs checking')
+              : tr('Revisa $errors datos', '$errors fields need checking'),
+        ),
         const SizedBox(height: 8),
       ],
       Wrap(
@@ -409,26 +433,28 @@ class _ProductPageState extends State<ProductPage> {
             style: _conflict == null ? null : dangerButton,
             child: Text(
               _sending
-                  ? 'Guardando…'
+                  ? tr('Guardando…', 'Saving…')
                   : _conflict != null
-                  ? 'Guardar lo mío encima'
+                  ? tr('Guardar lo mío encima', 'Overwrite with mine')
                   : _problem is ApiUnavailable
-                  ? 'Reintentar'
-                  : 'Guardar',
+                  ? tr('Reintentar', 'Try again')
+                  : tr('Guardar', 'Save'),
             ),
           ),
           if (_offersAnother)
             OutlinedButton(
               onPressed: _sending ? null : () => _save(another: true),
-              child: const Text('Guardar y crear otro'),
+              child: Text(
+                tr('Guardar y crear otro', 'Save and create another'),
+              ),
             ),
           if (canCancel)
             TextButton(
               onPressed: _sending ? null : _cancel,
               child: Text(
                 _several && !(_draft?.isDirty ?? false)
-                    ? 'Terminar'
-                    : 'Cancelar',
+                    ? tr('Terminar', 'Finish')
+                    : tr('Cancelar', 'Cancel'),
               ),
             ),
         ],
@@ -490,7 +516,10 @@ class _ProductPageState extends State<ProductPage> {
   static String? _priceHelp(Currency currency, String typed) =>
       typed.trim().isEmpty || priceProblem(currency, typed) != null
       ? null
-      : 'Se guardará como ${currency.format(currency.parse(typed)!)}';
+      : tr(
+          'Se guardará como ${currency.format(currency.parse(typed)!)}',
+          'It will be saved as ${currency.format(currency.parse(typed)!)}',
+        );
 
   Widget _basics(
     ManagedMenu menu,
@@ -509,7 +538,7 @@ class _ProductPageState extends State<ProductPage> {
       children: [
         _text(
           'name',
-          'Nombre',
+          tr('Nombre', 'Name'),
           draft.name,
           (value) => draft.name = value,
           errors: errors,
@@ -520,7 +549,7 @@ class _ProductPageState extends State<ProductPage> {
         gap,
         _text(
           'price',
-          'Precio, con impuestos',
+          tr('Precio, con impuestos', 'Price, including taxes'),
           draft.price,
           (value) => draft.price = value,
           errors: errors,
@@ -531,12 +560,14 @@ class _ProductPageState extends State<ProductPage> {
         gap,
         _text(
           'description',
-          'Descripción (opcional)',
+          tr('Descripción (opcional)', 'Description (optional)'),
           draft.description,
           (value) => draft.description = value,
-          help:
-              'Ingredientes, tamaño o lo que ayude a elegir. La foto y los '
-              'textos en inglés se añaden después, desde la carta.',
+          help: tr(
+            'Ingredientes, tamaño o lo que ayude a elegir. La foto y los '
+                'textos en inglés se añaden después, desde la carta.',
+            'Ingredients, size or anything that helps to choose. The photo and English texts are added later, from the menu.',
+          ),
           maxLength: maxDescription,
           maxLines: 5,
         ),
@@ -556,7 +587,7 @@ class _ProductPageState extends State<ProductPage> {
             ],
             onChanged: (id) => _change(() => draft.sectionId = id),
             decoration: InputDecoration(
-              labelText: 'Sección',
+              labelText: tr('Sección', 'Section'),
               errorText: errors['section'],
             ),
           ),
@@ -564,7 +595,7 @@ class _ProductPageState extends State<ProductPage> {
         const SizedBox(height: 24),
         LabeledGroup(
           key: _anchor('category'),
-          label: 'Qué es',
+          label: tr('Qué es', 'What it is'),
           error: errors['category'],
           child: Wrap(
             spacing: 8,
@@ -584,8 +615,11 @@ class _ProductPageState extends State<ProductPage> {
         const SizedBox(height: 24),
         LabeledGroup(
           key: _anchor('station'),
-          label: 'Dónde se prepara',
-          help: 'El pedido aparecerá en esa pantalla.',
+          label: tr('Dónde se prepara', 'Where it is prepared'),
+          help: tr(
+            'El pedido aparecerá en esa pantalla.',
+            'The order will appear on that screen.',
+          ),
           error: errors['station'],
           child: Wrap(
             spacing: 8,
@@ -605,32 +639,39 @@ class _ProductPageState extends State<ProductPage> {
     );
   }
 
-  Widget _allergens(ProductDraft draft, Map<String, String> errors) =>
-      LabeledGroup(
-        key: _anchor('allergens'),
-        label: 'Alérgenos',
-        help:
-            'Es obligatorio por ley. Marca todos los que tenga el producto, '
-            'sin contar los que añadan sus opciones. Si tienes dudas, mira la '
-            'etiqueta o pregunta en cocina.',
-        error: errors['allergens'],
-        child: AllergenPicker(
-          value: draft.allergens,
-          none: 'No tiene ninguno',
-          onChanged: (value) => _change(() => draft.allergens = value),
-        ),
-      );
+  Widget _allergens(
+    ProductDraft draft,
+    Map<String, String> errors,
+  ) => LabeledGroup(
+    key: _anchor('allergens'),
+    label: tr('Alérgenos', 'Allergens'),
+    help: tr(
+      'Es obligatorio por ley. Marca todos los que tenga el producto, '
+          'sin contar los que añadan sus opciones. Si tienes dudas, mira la '
+          'etiqueta o pregunta en cocina.',
+      'Required by law. Select all those the product has, not counting those added by its options. If in doubt, check the label or ask in the kitchen.',
+    ),
+    error: errors['allergens'],
+    child: AllergenPicker(
+      value: draft.allergens,
+      none: tr('No tiene ninguno', 'It has none'),
+      onChanged: (value) => _change(() => draft.allergens = value),
+    ),
+  );
 
   Widget _options(ProductDraft draft, Map<String, String> errors) {
     final groups = draft.groups;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Heading('Opciones'),
+        Heading(tr('Opciones', 'Options')),
         const SizedBox(height: 4),
-        const Text(
-          'Lo que el cliente elige al pedirlo: el tipo de café, el punto de la '
-          'carne, los extras… Si no hay nada que elegir, déjalo vacío.',
+        Text(
+          tr(
+            'Lo que el cliente elige al pedirlo: el tipo de café, el punto de la '
+                'carne, los extras… Si no hay nada que elegir, déjalo vacío.',
+            'What the customer chooses when ordering: the type of coffee, how the meat is cooked, the extras… If there is nothing to choose, leave it empty.',
+          ),
         ),
         for (final (index, group) in groups.indexed) ...[
           const SizedBox(height: 16),
@@ -650,12 +691,19 @@ class _ProductPageState extends State<ProductPage> {
               onPressed: () => _change(() => groups.add(GroupDraft())),
               icon: const Icon(Icons.add),
               label: Text(
-                groups.isEmpty ? 'Añadir opciones' : 'Añadir otro grupo',
+                groups.isEmpty
+                    ? tr('Añadir opciones', 'Add options')
+                    : tr('Añadir otro grupo', 'Add another group'),
               ),
             ),
           )
         else
-          const Text('Puede haber hasta $maxGroups grupos.'),
+          Text(
+            tr(
+              'Puede haber hasta $maxGroups grupos.',
+              'There can be up to $maxGroups groups.',
+            ),
+          ),
       ],
     );
   }
@@ -668,14 +716,17 @@ class _ProductPageState extends State<ProductPage> {
   ) {
     final text = Theme.of(context).textTheme;
     final name = group.name.trim().isEmpty
-        ? 'grupo ${index + 1}'
+        ? tr('grupo ${index + 1}', 'group ${index + 1}')
         : group.name.trim();
     final optionsError = errors['options:${group.id}'];
     return [
       Row(
         children: [
           Expanded(
-            child: Heading('Grupo ${index + 1}', style: text.titleMedium),
+            child: Heading(
+              tr('Grupo ${index + 1}', 'Group ${index + 1}'),
+              style: text.titleMedium,
+            ),
           ),
           _MoveButtons(
             name: name,
@@ -687,7 +738,7 @@ class _ProductPageState extends State<ProductPage> {
           ),
           IconButton(
             onPressed: () => _removeGroup(draft, group, name),
-            tooltip: 'Quitar $name',
+            tooltip: tr('Quitar $name', 'Remove $name'),
             color: AppColors.danger,
             icon: const Icon(Icons.delete_outline),
           ),
@@ -696,22 +747,22 @@ class _ProductPageState extends State<ProductPage> {
       const SizedBox(height: 10),
       _text(
         'group:${group.id}',
-        'Nombre del grupo',
+        tr('Nombre del grupo', 'Name of the group'),
         group.name,
         (value) => group.name = value,
         errors: errors,
-        hint: 'Tipo, Punto, Extras…',
+        hint: tr('Tipo, Punto, Extras…', 'Type, Doneness, Extras…'),
         maxLength: maxMenuName,
       ),
       const SizedBox(height: 16),
       LabeledGroup(
-        label: '¿Hay que elegir?',
+        label: tr('¿Hay que elegir?', 'Is a choice required?'),
         child: Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
             PickButton(
-              label: 'Obligatorio',
+              label: tr('Obligatorio', 'Required'),
               single: true,
               picked: group.minChoices > 0,
               onPressed: () => _change(() {
@@ -719,7 +770,7 @@ class _ProductPageState extends State<ProductPage> {
               }),
             ),
             PickButton(
-              label: 'Opcional',
+              label: tr('Opcional', 'Optional'),
               single: true,
               picked: group.minChoices == 0,
               onPressed: () => _change(() => group.minChoices = 0),
@@ -729,7 +780,7 @@ class _ProductPageState extends State<ProductPage> {
       ),
       const SizedBox(height: 12),
       _Stepper(
-        label: 'Cuántas como máximo',
+        label: tr('Cuántas como máximo', 'Maximum number'),
         value: group.maxChoices,
         most: group.options.isEmpty ? 1 : group.options.length,
         onChanged: (value) => _change(() {
@@ -739,13 +790,16 @@ class _ProductPageState extends State<ProductPage> {
       ),
       if (group.minChoices > 0 && group.maxChoices > 1)
         _Stepper(
-          label: 'Cuántas como mínimo',
+          label: tr('Cuántas como mínimo', 'Minimum number'),
           value: group.minChoices,
           most: group.maxChoices,
           onChanged: (value) => _change(() => group.minChoices = value),
         ),
       Text(
-        'El cliente verá: «${choiceRule(group.minChoices, group.maxChoices)}»',
+        tr(
+          'El cliente verá: «${choiceRule(group.minChoices, group.maxChoices)}»',
+          'The customer will see: “${choiceRule(group.minChoices, group.maxChoices)}”',
+        ),
         style: text.bodySmall,
       ),
       for (final (position, option) in group.options.indexed) ...[
@@ -774,7 +828,7 @@ class _ProductPageState extends State<ProductPage> {
           child: OutlinedButton.icon(
             onPressed: () => _change(() => group.options.add(OptionDraft())),
             icon: const Icon(Icons.add),
-            label: const Text('Añadir opción'),
+            label: Text(tr('Añadir opción', 'Add option')),
           ),
         ),
     ];
@@ -791,11 +845,17 @@ class _ProductPageState extends State<ProductPage> {
     if (options > 0 &&
         !await askFirst(
           context,
-          title: '¿Quitar $name?',
+          title: tr('¿Quitar $name?', 'Remove $name?'),
           body: options == 1
-              ? 'Se quitará con su opción.'
-              : 'Se quitará con sus $options opciones.',
-          yes: 'Quitar grupo',
+              ? tr(
+                  'Se quitará con su opción.',
+                  'It will be removed with its option.',
+                )
+              : tr(
+                  'Se quitará con sus $options opciones.',
+                  'It will be removed with its $options options.',
+                ),
+          yes: tr('Quitar grupo', 'Remove group'),
           danger: true,
         )) {
       return;
@@ -811,11 +871,11 @@ class _ProductPageState extends State<ProductPage> {
     Map<String, String> errors,
   ) {
     final name = option.name.trim().isEmpty
-        ? 'opción ${position + 1}'
+        ? tr('opción ${position + 1}', 'option ${position + 1}')
         : option.name.trim();
     final nameField = _text(
       'option:${option.id}',
-      'Opción ${position + 1}',
+      tr('Opción ${position + 1}', 'Option ${position + 1}'),
       option.name,
       (value) => option.name = value,
       errors: errors,
@@ -823,7 +883,7 @@ class _ProductPageState extends State<ProductPage> {
     );
     final priceField = _text(
       'optionPrice:${option.id}',
-      'Suplemento',
+      tr('Suplemento', 'Extra charge'),
       option.price,
       (value) => option.price = value,
       errors: errors,
@@ -872,7 +932,7 @@ class _ProductPageState extends State<ProductPage> {
             ),
             IconButton(
               onPressed: () => _change(() => group.removeOption(option)),
-              tooltip: 'Quitar $name',
+              tooltip: tr('Quitar $name', 'Remove $name'),
               color: AppColors.danger,
               icon: const Icon(Icons.delete_outline),
             ),
@@ -904,12 +964,12 @@ class _MoveButtons extends StatelessWidget {
           children: [
             IconButton(
               onPressed: index == 0 ? null : () => onMove(index - 1),
-              tooltip: 'Subir $name',
+              tooltip: tr('Subir $name', 'Move $name up'),
               icon: const Icon(Icons.arrow_upward),
             ),
             IconButton(
               onPressed: index == count - 1 ? null : () => onMove(index + 1),
-              tooltip: 'Bajar $name',
+              tooltip: tr('Bajar $name', 'Move $name down'),
               icon: const Icon(Icons.arrow_downward),
             ),
           ],
@@ -940,7 +1000,7 @@ class _Stepper extends StatelessWidget {
         children: [
           IconButton(
             onPressed: value > 1 ? () => onChanged(value - 1) : null,
-            tooltip: '$label: menos',
+            tooltip: tr('$label: menos', '$label: less'),
             icon: const Icon(Icons.remove_circle_outline),
           ),
           Semantics(
@@ -952,7 +1012,7 @@ class _Stepper extends StatelessWidget {
           ),
           IconButton(
             onPressed: value < most ? () => onChanged(value + 1) : null,
-            tooltip: '$label: más',
+            tooltip: tr('$label: más', '$label: more'),
             icon: const Icon(Icons.add_circle_outline),
           ),
         ],
@@ -978,14 +1038,22 @@ class _CurrencyNotice extends StatelessWidget {
   Widget build(BuildContext context) => Notice(
     tone: Tone.waiting,
     icon: Icons.payments_outlined,
-    title: 'La divisa del local ha cambiado',
-    body:
-        'Ahora es ${currencyInText(now)}. Lo que has escrito sigue aquí y todavía no '
-        'se ha guardado, pero sus precios están en ${currencyInText(typed)}. Si '
-        'sigues, se queda el mismo número sin convertir: revísalos antes de '
-        'guardar.',
+    title: tr(
+      'La divisa del local ha cambiado',
+      'The currency of the venue has changed',
+    ),
+    body: tr(
+      'Ahora es ${currencyInText(now)}. Lo que has escrito sigue aquí y todavía no '
+          'se ha guardado, pero sus precios están en ${currencyInText(typed)}. Si '
+          'sigues, se queda el mismo número sin convertir: revísalos antes de '
+          'guardar.',
+      'It is now ${currencyInText(now)}. What you typed is still here and has not been saved yet, but its prices are in ${currencyInText(typed)}. If you continue, the numbers stay the same, without converting them: check them before saving.',
+    ),
     actions: [
-      FilledButton(onPressed: onChange, child: Text('Seguir en ${now.code}')),
+      FilledButton(
+        onPressed: onChange,
+        child: Text(tr('Seguir en ${now.code}', 'Continue in ${now.code}')),
+      ),
     ],
   );
 }
@@ -1009,14 +1077,19 @@ class _ConflictNotice extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Notice(
+        Notice(
           tone: Tone.waiting,
           icon: Icons.people_outline,
-          title: 'Otra persona lo ha guardado antes',
-          body:
-              'Lo que has escrito sigue aquí y todavía no se ha guardado. Mira '
-              'en qué se diferencia de lo que hay ahora. Si guardas lo tuyo '
-              'encima, se pierde lo que cambió la otra persona.',
+          title: tr(
+            'Otra persona lo ha guardado antes',
+            'Someone else saved it first',
+          ),
+          body: tr(
+            'Lo que has escrito sigue aquí y todavía no se ha guardado. Mira '
+                'en qué se diferencia de lo que hay ahora. Si guardas lo tuyo '
+                'encima, se pierde lo que cambió la otra persona.',
+            'What you typed is still here and has not been saved yet. See how it differs from what there is now. If you overwrite it with yours, what the other person changed is lost.',
+          ),
         ),
         const SizedBox(height: 12),
         Sheet(
@@ -1027,10 +1100,20 @@ class _ConflictNotice extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(difference.field, style: text.titleSmall),
+                    Text(difference.field.shown, style: text.titleSmall),
                     const SizedBox(height: 4),
-                    Text('Guardado ahora: ${difference.saved}'),
-                    Text('Lo tuyo: ${difference.mine}'),
+                    Text(
+                      tr(
+                        'Guardado ahora: ${difference.saved.shown}',
+                        'Saved now: ${difference.saved.shown}',
+                      ),
+                    ),
+                    Text(
+                      tr(
+                        'Lo tuyo: ${difference.mine.shown}',
+                        'Yours: ${difference.mine.shown}',
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -1044,11 +1127,11 @@ class _ConflictNotice extends StatelessWidget {
             FilledButton(
               onPressed: onOverwrite,
               style: dangerButton,
-              child: const Text('Guardar lo mío encima'),
+              child: Text(tr('Guardar lo mío encima', 'Overwrite with mine')),
             ),
             OutlinedButton(
               onPressed: onDiscard,
-              child: const Text('Descartar lo mío'),
+              child: Text(tr('Descartar lo mío', 'Discard mine')),
             ),
           ],
         ),

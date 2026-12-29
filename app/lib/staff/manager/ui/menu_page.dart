@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../shared/allergens.dart';
 import '../../../shared/format.dart';
 import '../../../shared/ids.dart';
+import '../../../shared/language.dart';
 import '../../../shared/photo.dart';
 import '../../../shared/theme.dart';
 import '../../../shared/widgets.dart';
@@ -26,11 +27,14 @@ Future<void> createSection(BuildContext context, ManagerController manager) {
   final id = newUuid();
   return editName(
     context,
-    title: 'Crear sección',
-    label: 'Nombre de la sección',
-    help: 'Por ejemplo, Bebidas, Raciones o Postres.',
-    yes: 'Crear sección',
-    busy: 'Creando…',
+    title: tr('Crear sección', 'Create section'),
+    label: tr('Nombre de la sección', 'Name of the section'),
+    help: tr(
+      'Por ejemplo, Bebidas, Raciones o Postres.',
+      'For example, Drinks, Sharing plates or Desserts.',
+    ),
+    yes: tr('Crear sección', 'Create section'),
+    busy: tr('Creando…', 'Creating…'),
     maxLength: maxMenuName,
     send: (name) => manager.saveSection(id, name),
   ).then((created) {
@@ -56,7 +60,7 @@ class MenuPage extends StatelessWidget {
       final menu = manager.menu.data;
       if (menu == null || menu.sections.isEmpty) {
         return ManagerScaffold(
-          title: 'Carta',
+          title: tr('Carta', 'Menu'),
           back: _toPanel,
           children: [_loaded((_) => _noSections(context))],
         );
@@ -67,14 +71,14 @@ class MenuPage extends StatelessWidget {
       if (!sideBySide) {
         return sectionId == null
             ? ManagerScaffold(
-                title: 'Carta',
+                title: tr('Carta', 'Menu'),
                 back: _toPanel,
                 children: [_loaded((menu) => _sections(context, menu, null))],
               )
             : ManagerScaffold(
-                title: section?.name ?? 'Carta',
+                title: section?.name ?? tr('Carta', 'Menu'),
                 back: (
-                  label: 'Todas las secciones',
+                  label: tr('Todas las secciones', 'All the sections'),
                   go: () => manager.go(const ManagerPlace.menu()),
                   always: true,
                 ),
@@ -85,7 +89,7 @@ class MenuPage extends StatelessWidget {
               );
       }
       return ManagerScaffold(
-        title: 'Carta',
+        title: tr('Carta', 'Menu'),
         back: _toPanel,
         maxWidth: 1500,
         children: [
@@ -116,23 +120,28 @@ class MenuPage extends StatelessWidget {
   );
 
   ({String label, VoidCallback go, bool always}) get _toPanel => (
-    label: 'Gestión',
+    label: tr('Gestión', 'Manage'),
     go: () => manager.go(ManagerPlace.home),
     always: false,
   );
 
-  Widget _loaded(Widget Function(ManagedMenu menu) builder) =>
-      Loaded(loader: manager.menu, what: 'la carta', builder: builder);
+  Widget _loaded(Widget Function(ManagedMenu menu) builder) => Loaded(
+    loader: manager.menu,
+    what: tr('la carta', 'the menu'),
+    builder: builder,
+  );
 
   Widget _noSections(BuildContext context) => EmptyState(
     icon: Icons.menu_book_outlined,
-    title: 'La carta está vacía',
-    body:
-        'Empieza por una sección, como Bebidas, y añade después sus productos.',
+    title: tr('La carta está vacía', 'The menu is empty'),
+    body: tr(
+      'Empieza por una sección, como Bebidas, y añade después sus productos.',
+      'Start with a section, such as Drinks, and then add its products.',
+    ),
     action: FilledButton.icon(
       onPressed: () => createSection(context, manager),
       icon: const Icon(Icons.add),
-      label: const Text('Crear la primera sección'),
+      label: Text(tr('Crear la primera sección', 'Create the first section')),
     ),
   );
 
@@ -142,9 +151,9 @@ class MenuPage extends StatelessWidget {
     for (final section in sections) {
       final kinds = {for (final product in section.active) product.category};
       final kind = switch (kinds.length) {
-        0 => 'Sin productos',
+        0 => tr('Sin productos', 'No products'),
         1 => kinds.single.label,
-        _ => 'Variado',
+        _ => tr('Variado', 'Mixed'),
       };
       (groups[kind] ??= []).add(section);
     }
@@ -174,7 +183,13 @@ class MenuPage extends StatelessWidget {
             ],
           ),
         ],
-        if (active.isEmpty) const Text('No hay ninguna sección en la carta.'),
+        if (active.isEmpty)
+          Text(
+            tr(
+              'No hay ninguna sección en la carta.',
+              'There are no sections on the menu.',
+            ),
+          ),
         const SizedBox(height: 12),
         Wrap(
           spacing: 8,
@@ -183,13 +198,13 @@ class MenuPage extends StatelessWidget {
             OutlinedButton.icon(
               onPressed: () => createSection(context, manager),
               icon: const Icon(Icons.add),
-              label: const Text('Crear sección'),
+              label: Text(tr('Crear sección', 'Create section')),
             ),
             if (active.length > 1)
               TextButton.icon(
                 onPressed: () => editOrder(
                   context,
-                  title: 'Ordenar las secciones',
+                  title: tr('Ordenar las secciones', 'Reorder the sections'),
                   read: () => [
                     for (final section
                         in manager.menu.data?.active ?? const <MenuSection>[])
@@ -198,20 +213,25 @@ class MenuPage extends StatelessWidget {
                   save: manager.orderSections,
                 ),
                 icon: const Icon(Icons.swap_vert),
-                label: const Text('Ordenar'),
+                label: Text(tr('Ordenar', 'Reorder')),
               ),
             if (menu.withoutEnglish.length case final missing when missing > 0)
               TextButton.icon(
                 onPressed: () => translateMissing(context, manager),
                 icon: const Icon(Icons.translate),
-                label: Text('Traducir al inglés ($missing)'),
+                label: Text(
+                  tr(
+                    'Traducir al inglés ($missing)',
+                    'Translate into English ($missing)',
+                  ),
+                ),
               ),
           ],
         ),
         if (retired.isNotEmpty) ...[
           const SizedBox(height: 12),
           RetiredList(
-            title: 'Secciones retiradas',
+            title: tr('Secciones retiradas', 'Archived sections'),
             rows: [
               for (final section in retired)
                 (
@@ -233,13 +253,13 @@ class MenuPage extends StatelessWidget {
       FilledButton.icon(
         onPressed: () => manager.go(ManagerPlace.product(section.id)),
         icon: const Icon(Icons.add),
-        label: const Text('Crear producto'),
+        label: Text(tr('Crear producto', 'Create product')),
       ),
     if (section.active.length > 1)
       OutlinedButton.icon(
         onPressed: () => editOrder(
           context,
-          title: 'Ordenar ${section.name}',
+          title: tr('Ordenar ${section.name}', 'Reorder ${section.name}'),
           read: () => [
             for (final product
                 in manager.menu.data?.section(section.id)?.active ??
@@ -249,7 +269,7 @@ class MenuPage extends StatelessWidget {
           save: (ids) => manager.orderProducts(section.id, ids),
         ),
         icon: const Icon(Icons.swap_vert),
-        label: const Text('Ordenar'),
+        label: Text(tr('Ordenar', 'Reorder')),
       ),
     MoreMenu(
       of: section.name,
@@ -257,12 +277,12 @@ class MenuPage extends StatelessWidget {
       actions: [
         (
           icon: Icons.edit_outlined,
-          label: 'Cambiar nombre',
+          label: tr('Cambiar nombre', 'Rename'),
           danger: false,
           run: () => editName(
             context,
-            title: 'Cambiar nombre',
-            label: 'Nombre de la sección',
+            title: tr('Cambiar nombre', 'Rename'),
+            label: tr('Nombre de la sección', 'Name of the section'),
             initial: section.name,
             maxLength: maxMenuName,
             send: (name) => manager.saveSection(section.id, name),
@@ -270,21 +290,21 @@ class MenuPage extends StatelessWidget {
         ),
         (
           icon: Icons.translate,
-          label: 'Nombre en inglés',
+          label: tr('Nombre en inglés', 'Name in English'),
           danger: false,
           run: () => translateSection(context, manager, section),
         ),
         if (section.isActive)
           (
             icon: Icons.archive_outlined,
-            label: 'Retirar sección',
+            label: tr('Retirar sección', 'Archive section'),
             danger: true,
             run: () => _retireSection(context, section),
           )
         else
           (
             icon: Icons.unarchive_outlined,
-            label: 'Restaurar sección',
+            label: tr('Restaurar sección', 'Restore section'),
             danger: false,
             run: () => manager.setSectionActive(section, true),
           ),
@@ -296,16 +316,22 @@ class MenuPage extends StatelessWidget {
     final count = section.active.length;
     if (await askFirst(
       context,
-      title: '¿Retirar ${section.name}?',
-      body:
-          'Los clientes dejarán de verla'
-          '${switch (count) {
-            0 => '',
-            1 => ', con su producto',
-            _ => ', con sus $count productos',
-          }}. '
-          'Puedes restaurarla cuando quieras.',
-      yes: 'Retirar sección',
+      title: tr('¿Retirar ${section.name}?', 'Archive ${section.name}?'),
+      body: tr(
+        'Los clientes dejarán de verla'
+            '${switch (count) {
+              0 => '',
+              1 => ', con su producto',
+              _ => ', con sus $count productos',
+            }}. '
+            'Puedes restaurarla cuando quieras.',
+        'Customers will no longer see it${switch (count) {
+          0 => '',
+          1 => ', nor its product',
+          _ => ', nor its $count products',
+        }}. You can restore it whenever you like.',
+      ),
+      yes: tr('Retirar sección', 'Archive section'),
       danger: true,
     )) {
       if (await manager.setSectionActive(section, false) &&
@@ -319,11 +345,17 @@ class MenuPage extends StatelessWidget {
     if (section == null) {
       return manager.place.sectionId == null
           ? const SizedBox.shrink()
-          : const Notice(
+          : Notice(
               tone: Tone.info,
               icon: Icons.search_off,
-              title: 'Esta sección ya no existe',
-              body: 'Vuelve a la carta para ver cómo está ahora.',
+              title: tr(
+                'Esta sección ya no existe',
+                'This section no longer exists',
+              ),
+              body: tr(
+                'Vuelve a la carta para ver cómo está ahora.',
+                'Go back to the menu to see how it is now.',
+              ),
             );
     }
     final active = section.active;
@@ -335,14 +367,17 @@ class MenuPage extends StatelessWidget {
           Notice(
             tone: Tone.info,
             icon: Icons.archive_outlined,
-            title: 'Esta sección está retirada',
-            body: 'Los clientes no la ven, ni tampoco sus productos.',
+            title: tr('Esta sección está retirada', 'This section is archived'),
+            body: tr(
+              'Los clientes no la ven, ni tampoco sus productos.',
+              'Customers cannot see it, nor its products.',
+            ),
             actions: [
               OutlinedButton(
                 onPressed: manager.isSectionBusy(section)
                     ? null
                     : () => manager.setSectionActive(section, true),
-                child: const Text('Restaurar sección'),
+                child: Text(tr('Restaurar sección', 'Restore section')),
               ),
             ],
           ),
@@ -351,14 +386,22 @@ class MenuPage extends StatelessWidget {
         if (active.isEmpty)
           EmptyState(
             icon: Icons.restaurant_menu,
-            title: 'Sin productos',
-            body: 'Los clientes no verán esta sección hasta que tenga alguno.',
+            title: tr('Sin productos', 'No products'),
+            body: tr(
+              'Los clientes no verán esta sección hasta que tenga alguno.',
+              'Customers will not see this section until it has one.',
+            ),
             action: section.isActive
                 ? FilledButton.icon(
                     onPressed: () =>
                         manager.go(ManagerPlace.product(section.id)),
                     icon: const Icon(Icons.add),
-                    label: const Text('Crear el primer producto'),
+                    label: Text(
+                      tr(
+                        'Crear el primer producto',
+                        'Create the first product',
+                      ),
+                    ),
                   )
                 : null,
           )
@@ -378,7 +421,7 @@ class MenuPage extends StatelessWidget {
         if (retired.isNotEmpty) ...[
           const SizedBox(height: 12),
           RetiredList(
-            title: 'Productos retirados',
+            title: tr('Productos retirados', 'Archived products'),
             rows: [
               for (final product in retired)
                 (
@@ -434,9 +477,9 @@ class _SectionRow extends StatelessWidget {
                           ),
                           Text(
                             switch (count) {
-                              0 => 'Sin productos',
-                              1 => '1 producto',
-                              _ => '$count productos',
+                              0 => tr('Sin productos', 'No products'),
+                              1 => tr('1 producto', '1 product'),
+                              _ => tr('$count productos', '$count products'),
                             },
                             style: text.bodySmall?.copyWith(
                               color: selected ? color : null,
@@ -476,11 +519,13 @@ class _ProductRow extends StatelessWidget {
   Future<void> _retire(BuildContext context) async {
     if (await askFirst(
       context,
-      title: '¿Retirar ${product.name}?',
-      body:
-          'Los clientes dejarán de verlo. Puedes restaurarlo cuando quieras. Si '
-          'solo falta hoy, márcalo como agotado.',
-      yes: 'Retirar producto',
+      title: tr('¿Retirar ${product.name}?', 'Archive ${product.name}?'),
+      body: tr(
+        'Los clientes dejarán de verlo. Puedes restaurarlo cuando quieras. Si '
+            'solo falta hoy, márcalo como agotado.',
+        'Customers will no longer see it. You can restore it whenever you like. If it is only missing today, mark it as sold out.',
+      ),
+      yes: tr('Retirar producto', 'Archive product'),
       danger: true,
     )) {
       await manager.setProductActive(product, false);
@@ -509,12 +554,18 @@ class _ProductRow extends StatelessWidget {
             product.category.label,
             product.station.label,
             product.allergens.isEmpty
-                ? 'Sin alérgenos'
-                : 'Alérgenos: ${allergenNames(product.allergens)}',
+                ? tr('Sin alérgenos', 'No allergens')
+                : tr(
+                    'Alérgenos: ${allergenNames(product.allergens)}',
+                    'Allergens: ${allergenNames(product.allergens)}',
+                  ),
             if (options > 0)
               options == 1
-                  ? '1 grupo de opciones'
-                  : '$options grupos de opciones',
+                  ? tr('1 grupo de opciones', '1 group of options')
+                  : tr(
+                      '$options grupos de opciones',
+                      '$options groups of options',
+                    ),
           ].join(' · '),
           style: text.bodySmall,
         ),
@@ -523,9 +574,11 @@ class _ProductRow extends StatelessWidget {
             padding: const EdgeInsets.only(top: 4),
             child: Tag(
               icon: Icons.warning_amber,
-              label:
-                  'No se puede pedir: en «${group.name}» hay que elegir y '
-                  '${group.options.any((option) => option.isAvailable) ? 'no quedan bastantes opciones' : 'todo está agotado'}',
+              label: tr(
+                'No se puede pedir: en «${group.name}» hay que elegir y '
+                    '${group.options.any((option) => option.isAvailable) ? 'no quedan bastantes opciones' : 'todo está agotado'}',
+                'It cannot be ordered: a choice is needed in “${group.name}” and ${group.options.any((option) => option.isAvailable) ? 'there are not enough options left' : 'everything is sold out'}',
+              ),
               color: AppColors.waiting,
             ),
           ),
@@ -572,7 +625,7 @@ class _ProductRow extends StatelessWidget {
         IconButton(
           onPressed: () =>
               manager.go(ManagerPlace.product(section.id, product.id)),
-          tooltip: 'Editar ${product.name}',
+          tooltip: tr('Editar ${product.name}', 'Edit ${product.name}'),
           icon: const Icon(Icons.edit_outlined),
         ),
         MoreMenu(
@@ -582,7 +635,7 @@ class _ProductRow extends StatelessWidget {
             if (options > 0)
               (
                 icon: Icons.rule,
-                label: 'Opciones agotadas',
+                label: tr('Opciones agotadas', 'Sold-out options'),
                 danger: false,
                 run: () => showDialog<void>(
                   context: context,
@@ -593,19 +646,21 @@ class _ProductRow extends StatelessWidget {
             if (device.canPickPhoto)
               (
                 icon: Icons.photo_camera_outlined,
-                label: product.photoId == null ? 'Añadir foto' : 'Cambiar foto',
+                label: product.photoId == null
+                    ? tr('Añadir foto', 'Add photo')
+                    : tr('Cambiar foto', 'Change photo'),
                 danger: false,
                 run: () => editPhoto(context, manager, device, product),
               ),
             (
               icon: Icons.translate,
-              label: 'Textos en inglés',
+              label: tr('Textos en inglés', 'Texts in English'),
               danger: false,
               run: () => translateProduct(context, manager, product),
             ),
             (
               icon: Icons.archive_outlined,
-              label: 'Retirar producto',
+              label: tr('Retirar producto', 'Archive product'),
               danger: true,
               run: () => _retire(context),
             ),
@@ -683,10 +738,10 @@ class AvailabilitySwitch extends StatelessWidget {
                 Flexible(
                   child: Text(
                     onChanged == null
-                        ? 'Cambiando…'
+                        ? tr('Cambiando…', 'Changing…')
                         : available
-                        ? 'Disponible'
-                        : 'Agotado',
+                        ? tr('Disponible', 'Available')
+                        : tr('Agotado', 'Sold out'),
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       color: available || onChanged == null
                           ? AppColors.ink
@@ -719,13 +774,23 @@ class _OptionsDialog extends StatelessWidget {
       return AlertDialog(
         scrollable: true,
         insetPadding: const EdgeInsets.all(16),
-        title: Text('Opciones de ${product?.name ?? ''}'),
+        title: Text(
+          tr(
+            'Opciones de ${product?.name ?? ''}',
+            'Options of ${product?.name ?? ''}',
+          ),
+        ),
         content: SizedBox(
           width: 420,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Los cambios se guardan al momento.'),
+              Text(
+                tr(
+                  'Los cambios se guardan al momento.',
+                  'Changes are saved straight away.',
+                ),
+              ),
               for (final group
                   in product?.optionGroups ?? const <OptionGroup>[]) ...[
                 const SizedBox(height: 18),
@@ -751,9 +816,12 @@ class _OptionsDialog extends StatelessWidget {
                     ],
                   ),
                 if (group.blocksOrders)
-                  const Tag(
+                  Tag(
                     icon: Icons.warning_amber,
-                    label: 'Así no se puede pedir este producto',
+                    label: tr(
+                      'Así no se puede pedir este producto',
+                      'The product cannot be ordered like this',
+                    ),
                     color: AppColors.waiting,
                   ),
               ],
@@ -763,8 +831,8 @@ class _OptionsDialog extends StatelessWidget {
                 Notice(
                   tone: Tone.waiting,
                   icon: Icons.cloud_off,
-                  title: notice.title,
-                  body: notice.body,
+                  title: notice.title.shown,
+                  body: notice.body?.shown,
                 ),
               ],
             ],
@@ -773,7 +841,7 @@ class _OptionsDialog extends StatelessWidget {
         actions: [
           FilledButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cerrar'),
+            child: Text(tr('Cerrar', 'Close')),
           ),
         ],
       );

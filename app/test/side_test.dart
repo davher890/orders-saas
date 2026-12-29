@@ -35,6 +35,11 @@ void main() {
     );
   });
 
+  test('the alerts are read in the language that the server says', () {
+    final worker = File('web/push-sw.js').readAsStringSync();
+    expect(worker, contains("lang: lang === 'en' ? 'en' : 'es'"));
+  });
+
   test('the old way in of the staff still leads to the new one', () {
     expect(isStaffEntrance('/entrar'), isTrue);
     expect(

@@ -403,3 +403,24 @@ class QuantityStepper extends StatelessWidget {
     ),
   );
 }
+
+/// Offers the other language, written in it for whoever does not read this one.
+class LanguageButton extends StatelessWidget {
+  const LanguageButton({super.key, this.onChosen});
+
+  final ValueChanged<Language>? onChosen;
+
+  @override
+  Widget build(BuildContext context) {
+    final other = language.value.other;
+    return TextButton.icon(
+      onPressed: () {
+        language.value = other;
+        onChosen?.call(other);
+      },
+      style: linkButton,
+      icon: const Icon(Icons.language),
+      label: Text(other.label),
+    );
+  }
+}

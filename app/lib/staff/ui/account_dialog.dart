@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/api_client.dart';
+import '../../shared/language.dart';
 import '../../shared/theme.dart';
 import '../../shared/widgets.dart';
 import '../entry.dart';
@@ -53,28 +54,31 @@ class _AccountDialogState extends State<AccountDialog> {
     builder: (context) => AlertDialog(
       scrollable: true,
       actionsOverflowButtonSpacing: 8,
-      title: const Text('Sigues en turno'),
+      title: Text(tr('Sigues en turno', 'You are still on shift')),
       content: Text(
-        'Cambiar de bar no termina tu turno en '
-        '${_controller.staff.merchantName}: sus clientes podrían seguir '
-        'pidiendo aunque no quede nadie para atenderlos.',
+        tr(
+          'Cambiar de bar no termina tu turno en '
+              '${_controller.staff.merchantName}: sus clientes podrían seguir '
+              'pidiendo aunque no quede nadie para atenderlos.',
+          'Changing venue does not end your shift at ${_controller.staff.merchantName}: its customers could keep ordering with nobody left to serve them.',
+        ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Volver'),
+          child: Text(tr('Volver', 'Back')),
         ),
         OutlinedButton(
           onPressed: () => Navigator.pop(context, false),
-          child: const Text(
-            'Cambiar y seguir en turno',
+          child: Text(
+            tr('Cambiar y seguir en turno', 'Change and stay on shift'),
             textAlign: TextAlign.center,
           ),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, true),
-          child: const Text(
-            'Terminar turno y cambiar',
+          child: Text(
+            tr('Terminar turno y cambiar', 'End shift and change'),
             textAlign: TextAlign.center,
           ),
         ),
@@ -98,11 +102,13 @@ class _AccountDialogState extends State<AccountDialog> {
       if (!mounted) return;
       final goOn = await askFirst(
         context,
-        title: 'Falta algo por enviar',
-        body:
-            'Has marcado algo como listo o entregado y todavía no ha llegado al '
-            'servidor. Si sales ahora, se quedará como estaba.',
-        yes: 'Salir igualmente',
+        title: tr('Falta algo por enviar', 'Something has not been sent'),
+        body: tr(
+          'Has marcado algo como listo o entregado y todavía no ha llegado al '
+              'servidor. Si sales ahora, se quedará como estaba.',
+          'You marked something as ready or delivered and it has not reached the server yet. If you leave now, it will stay as it was.',
+        ),
+        yes: tr('Salir igualmente', 'Leave anyway'),
         danger: true,
       );
       if (!goOn) {
@@ -118,17 +124,29 @@ class _AccountDialogState extends State<AccountDialog> {
     final staff = _controller.staff;
     final goOn = await askFirst(
       context,
-      title: '¿Dejar ${staff.merchantName}?',
+      title: tr(
+        '¿Dejar ${staff.merchantName}?',
+        'Leave ${staff.merchantName}?',
+      ),
       body: [
         _hasNoAccount
-            ? 'Ya no podrás entrar en este bar. Para volver necesitarás otro QR.'
-            : 'Ya no podrás entrar en este bar. Para volver necesitarás otra '
-                  'invitación.',
+            ? tr(
+                'Ya no podrás entrar en este bar. Para volver necesitarás otro QR.',
+                'You will no longer have access to this venue. To come back you will need another QR code.',
+              )
+            : tr(
+                'Ya no podrás entrar en este bar. Para volver necesitarás otra '
+                    'invitación.',
+                'You will no longer have access to this venue. To come back you will need another invitation.',
+              ),
         if (staff.onShift)
-          'Tu turno terminará y tus avisos sin terminar volverán a estar por '
-              'aceptar.',
+          tr(
+            'Tu turno terminará y tus avisos sin terminar volverán a estar por '
+                'aceptar.',
+            'Your shift will end and your unfinished alerts will be waiting to be accepted again.',
+          ),
       ].join('\n\n'),
-      yes: 'Dejar el bar',
+      yes: tr('Dejar el bar', 'Leave the venue'),
       danger: true,
     );
     if (!goOn || !mounted) return;
@@ -152,9 +170,12 @@ class _AccountDialogState extends State<AccountDialog> {
 
   Future<void> _renameMyself() => editName(
     context,
-    title: 'Cambiar tu nombre',
-    label: 'Nombre de usuario',
-    help: 'Lo verán tus compañeros en todos tus bares.',
+    title: tr('Cambiar tu nombre', 'Change your name'),
+    label: tr('Nombre de usuario', 'Username'),
+    help: tr(
+      'Lo verán tus compañeros en todos tus bares.',
+      'Your colleagues will see it at all your venues.',
+    ),
     initial: _controller.staff.name,
     maxLength: maxPersonName,
     send: (name) async {
@@ -166,9 +187,12 @@ class _AccountDialogState extends State<AccountDialog> {
 
   Future<void> _renameMerchant() => editName(
     context,
-    title: 'Cambiar el nombre del bar',
-    label: 'Nombre del bar',
-    help: 'Lo ven los clientes en la carta y sale en los QR que imprimas.',
+    title: tr('Cambiar el nombre del bar', 'Change the name of the venue'),
+    label: tr('Nombre del bar', 'Name of the venue'),
+    help: tr(
+      'Lo ven los clientes en la carta y sale en los QR que imprimas.',
+      'Customers see it on the menu, and it appears on the QR codes you print.',
+    ),
     initial: _controller.staff.merchantName,
     maxLength: maxMerchantName,
     send: _controller.manager!.renameMerchant,
@@ -197,100 +221,134 @@ class _AccountDialogState extends State<AccountDialog> {
                   push.state == PushState.on
                       ? Icons.notifications_active_outlined
                       : Icons.notifications_off_outlined,
-                  'Avisos con el móvil bloqueado: '
-                  '${pushStateLabel(push.state)}',
+                  tr(
+                    'Avisos con el móvil bloqueado: '
+                        '${pushStateLabel(push.state)}',
+                    'Alerts with the phone locked: ${pushStateLabel(push.state)}',
+                  ),
                   () => showPushDialog(context, _controller),
                 ),
               if (!_hasNoAccount) ...[
                 _action(
                   Icons.swap_horiz,
-                  'Cambiar de bar o crear otro',
+                  tr(
+                    'Cambiar de bar o crear otro',
+                    'Change venue or create another',
+                  ),
                   _switch,
                 ),
                 _action(
                   Icons.badge_outlined,
-                  'Cambiar tu nombre',
+                  tr('Cambiar tu nombre', 'Change your name'),
                   _renameMyself,
                 ),
               ],
               if (_controller.manager != null)
                 _action(
                   Icons.storefront_outlined,
-                  'Cambiar el nombre del bar',
+                  tr(
+                    'Cambiar el nombre del bar',
+                    'Change the name of the venue',
+                  ),
                   _renameMerchant,
                 ),
+              _action(
+                Icons.language,
+                language.value.other.label,
+                () => language.value = language.value.other,
+              ),
               if (!_hasNoAccount) const Divider(height: 17),
               _action(
                 Icons.person_remove_outlined,
-                'Dejar este bar',
+                tr('Dejar este bar', 'Leave this venue'),
                 _quit,
                 danger: true,
               ),
               if (_problem case final problem?) ...[
                 const SizedBox(height: 12),
                 if (problem case ApiError(code: 'last_manager'))
-                  const Notice(
+                  Notice(
                     tone: Tone.info,
                     icon: Icons.info_outline,
-                    title: 'Eres la única persona encargada',
-                    body:
-                        'El bar no puede quedarse sin nadie que lo administre. '
-                        'Da antes ese puesto a otra persona, en Personal.',
+                    title: tr(
+                      'Eres la única persona encargada',
+                      'You are the only manager',
+                    ),
+                    body: tr(
+                      'El bar no puede quedarse sin nadie que lo administre. '
+                          'Da antes ese puesto a otra persona, en Personal.',
+                      'The venue cannot be left without anyone to manage it. Give that role to someone else first, in Staff.',
+                    ),
                   )
                 else
                   ManagerProblem(problem),
               ],
               if (_hasNoAccount) ...[
                 const SizedBox(height: 16),
-                const Notice(
+                Notice(
                   tone: Tone.info,
                   icon: Icons.qr_code_2,
-                  title: 'Entraste con un QR',
-                  body:
-                      'Si cierras sesión, necesitarás otro para volver. Si solo '
-                      'vas a dejar el móvil, no hace falta que la cierres.',
+                  title: tr(
+                    'Entraste con un QR',
+                    'You signed in with a QR code',
+                  ),
+                  body: tr(
+                    'Si cierras sesión, necesitarás otro para volver. Si solo '
+                        'vas a dejar el móvil, no hace falta que la cierres.',
+                    'If you sign out, you will need another one to come back. If you are only putting the phone down, there is no need to sign out.',
+                  ),
                 ),
               ],
               if (staff.onShift) ...[
                 const SizedBox(height: 16),
-                const Notice(
+                Notice(
                   tone: Tone.waiting,
                   icon: Icons.schedule,
-                  title: 'Sigues en turno',
-                  body:
-                      'Cerrar sesión no lo termina: los clientes podrían seguir '
-                      'pidiendo aunque no quede nadie para atenderlos.',
+                  title: tr('Sigues en turno', 'You are still on shift'),
+                  body: tr(
+                    'Cerrar sesión no lo termina: los clientes podrían seguir '
+                        'pidiendo aunque no quede nadie para atenderlos.',
+                    'Signing out does not end it: customers could keep ordering with nobody left to serve them.',
+                  ),
                 ),
               ],
             ],
           ),
         ),
         actions: _leaving
-            ? [const FilledButton(onPressed: null, child: Text('Saliendo…'))]
+            ? [
+                FilledButton(
+                  onPressed: null,
+                  child: Text(tr('Saliendo…', 'Leaving…')),
+                ),
+              ]
             : [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('Volver'),
+                  child: Text(tr('Volver', 'Back')),
                 ),
                 if (staff.onShift) ...[
                   OutlinedButton(
                     onPressed: () => _signOut(endShift: false),
-                    child: const Text(
-                      'Salir y seguir en turno',
+                    child: Text(
+                      tr(
+                        'Salir y seguir en turno',
+                        'Sign out and stay on shift',
+                      ),
                       textAlign: TextAlign.center,
                     ),
                   ),
                   FilledButton(
                     onPressed: () => _signOut(endShift: true),
-                    child: const Text(
-                      'Terminar turno y salir',
+                    child: Text(
+                      tr('Terminar turno y salir', 'End shift and sign out'),
                       textAlign: TextAlign.center,
                     ),
                   ),
                 ] else
                   FilledButton(
                     onPressed: () => _signOut(endShift: false),
-                    child: const Text('Cerrar sesión'),
+                    child: Text(tr('Cerrar sesión', 'Sign out')),
                   ),
               ],
       );

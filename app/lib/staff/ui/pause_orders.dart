@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/format.dart';
+import '../../shared/language.dart';
 import '../../shared/theme.dart';
 import '../../shared/widgets.dart';
 import '../staff_controller.dart';
@@ -23,8 +24,8 @@ class PauseOrdersButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = controller.ordersPausedUntil == null
-        ? 'Pausar pedidos'
-        : 'Cambiar la pausa';
+        ? tr('Pausar pedidos', 'Pause orders')
+        : tr('Cambiar la pausa', 'Change the pause');
     final onPressed = controller.changingPause ? null : () => _ask(context);
     const icon = Icon(Icons.pause_circle_outline);
     // On a phone, the shift needs the room.
@@ -47,8 +48,14 @@ class _PauseDialog extends StatelessWidget {
     scrollable: true,
     title: Text(
       alreadyPaused
-          ? '¿Cuánto más dura la pausa?'
-          : '¿Pausar los pedidos de los clientes?',
+          ? tr(
+              '¿Cuánto más dura la pausa?',
+              'How much longer will the pause last?',
+            )
+          : tr(
+              '¿Pausar los pedidos de los clientes?',
+              'Pause the customers’ orders?',
+            ),
     ),
     content: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 460),
@@ -57,15 +64,21 @@ class _PauseDialog extends StatelessWidget {
         children: [
           Text(
             alreadyPaused
-                ? 'Cuenta desde ahora. Después se reanudan solos.'
-                : 'Verán la carta, pero no podrán pedir desde el móvil. Lo que '
-                      'ya han pedido sigue igual. Después se reanudan solos.',
+                ? tr(
+                    'Cuenta desde ahora. Después se reanudan solos.',
+                    'Counting from now. Then they resume on their own.',
+                  )
+                : tr(
+                    'Verán la carta, pero no podrán pedir desde el móvil. Lo que '
+                        'ya han pedido sigue igual. Después se reanudan solos.',
+                    'They will see the menu, but will not be able to order from their phones. What they have already ordered goes on as usual. Then orders resume on their own.',
+                  ),
           ),
           for (final minutes in const [10, 20, 30, 60]) ...[
             const SizedBox(height: 12),
             FilledButton(
               onPressed: () => Navigator.pop(context, minutes),
-              child: Text('$minutes minutos'),
+              child: Text(tr('$minutes minutos', '$minutes minutes')),
             ),
           ],
         ],
@@ -74,7 +87,7 @@ class _PauseDialog extends StatelessWidget {
     actions: [
       OutlinedButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Volver'),
+        child: Text(tr('Volver', 'Back')),
       ),
     ],
   );
@@ -105,7 +118,10 @@ class PausedBar extends StatelessWidget {
           liveRegion: true,
           child: Tag(
             icon: Icons.pause_circle_outline,
-            label: 'Pedidos en pausa hasta las ${formatTime(until)}',
+            label: tr(
+              'Pedidos en pausa hasta las ${formatTime(until)}',
+              'Orders paused until ${formatTime(until)}',
+            ),
             color: AppColors.waiting,
           ),
         ),
@@ -114,7 +130,9 @@ class PausedBar extends StatelessWidget {
               ? null
               : () => controller.pauseOrders(0),
           child: Text(
-            controller.changingPause ? 'Enviando…' : 'Reanudar',
+            controller.changingPause
+                ? tr('Enviando…', 'Sending…')
+                : tr('Reanudar', 'Resume'),
             style: actionText,
           ),
         ),

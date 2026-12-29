@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/language.dart';
 import '../../ui/edit_dialog.dart';
 import '../manager_controller.dart';
 import '../review_link.dart';
@@ -37,7 +38,12 @@ class _ReviewDialogState extends State<_ReviewDialog> {
     final url = empty ? null : googleLink(_link.text);
     final valid = empty || url != null;
     setState(() {
-      _error = valid ? null : 'No es un enlace de Google. Cópialo otra vez.';
+      _error = valid
+          ? null
+          : tr(
+              'No es un enlace de Google. Cópialo otra vez.',
+              'That is not a Google link. Copy it again.',
+            );
     });
     if (!valid) return false;
     await widget.manager.saveReviewUrl(url);
@@ -46,17 +52,20 @@ class _ReviewDialogState extends State<_ReviewDialog> {
 
   @override
   Widget build(BuildContext context) => SendDialog(
-    title: 'Reseñas en Google',
-    yes: 'Guardar',
-    busy: 'Guardando…',
+    title: tr('Reseñas en Google', 'Google reviews'),
+    yes: tr('Guardar', 'Save'),
+    busy: tr('Guardando…', 'Saving…'),
     onSubmit: _send,
     builder: (context, submit) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'Al cerrar una mesa, sus clientes verán un botón para dejaros una '
-          'reseña. Copia el enlace en tu Perfil de Empresa de Google, en '
-          '«Pedir reseñas».',
+        Text(
+          tr(
+            'Al cerrar una mesa, sus clientes verán un botón para dejaros una '
+                'reseña. Copia el enlace en tu Perfil de Empresa de Google, en '
+                '«Pedir reseñas».',
+            'When a table is closed, its customers will see a button to write you a review. Copy the link from your Google Business Profile, under “Ask for reviews”.',
+          ),
         ),
         const SizedBox(height: 18),
         TextField(
@@ -68,8 +77,11 @@ class _ReviewDialogState extends State<_ReviewDialog> {
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => submit(),
           decoration: InputDecoration(
-            labelText: 'Enlace para reseñas',
-            helperText: 'Déjalo vacío para quitar el botón.',
+            labelText: tr('Enlace para reseñas', 'Link for reviews'),
+            helperText: tr(
+              'Déjalo vacío para quitar el botón.',
+              'Leave it empty to remove the button.',
+            ),
             helperMaxLines: 3,
             errorText: _error,
             errorMaxLines: 3,

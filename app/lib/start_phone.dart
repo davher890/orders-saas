@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'staff/start.dart';
 
-void start() => startStaff();
+void start() => unawaited(startStaff());

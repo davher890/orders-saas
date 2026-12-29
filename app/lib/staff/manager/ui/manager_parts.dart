@@ -1,6 +1,7 @@
 import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/language.dart';
 import '../../../shared/theme.dart';
 import '../../../shared/widgets.dart';
 import '../../ui/parts.dart';
@@ -191,12 +192,22 @@ class Loaded<T> extends StatelessWidget {
             icon: loader.failure?.reached ?? true
                 ? Icons.cloud_off
                 : Icons.wifi_off,
-            title: 'Puede que esto no esté al día',
-            body: 'No hemos podido volver a cargar $what.',
+            title: tr(
+              'Puede que esto no esté al día',
+              'This may be out of date',
+            ),
+            body: tr(
+              'No hemos podido volver a cargar $what.',
+              'We could not load $what again.',
+            ),
             actions: [
               OutlinedButton(
                 onPressed: loader.loading ? null : loader.load,
-                child: Text(loader.loading ? 'Cargando…' : 'Reintentar'),
+                child: Text(
+                  loader.loading
+                      ? tr('Cargando…', 'Loading…')
+                      : tr('Reintentar', 'Try again'),
+                ),
               ),
             ],
           ),
@@ -234,7 +245,7 @@ class MoreMenu extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return PopupMenuButton<VoidCallback>(
       enabled: enabled,
-      tooltip: 'Más acciones de $of',
+      tooltip: tr('Más acciones de $of', 'More actions for $of'),
       icon: const Icon(Icons.more_vert),
       color: AppColors.paper,
       shape: RoundedRectangleBorder(
@@ -422,9 +433,12 @@ class _RetiredListState extends State<RetiredList> {
                       TextButton(
                         onPressed: row.onRestore,
                         child: Text(
-                          'Restaurar',
+                          tr('Restaurar', 'Restore'),
                           style: actionText,
-                          semanticsLabel: 'Restaurar ${row.name}',
+                          semanticsLabel: tr(
+                            'Restaurar ${row.name}',
+                            'Restore ${row.name}',
+                          ),
                         ),
                       ),
                     ],

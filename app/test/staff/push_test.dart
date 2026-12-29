@@ -35,6 +35,7 @@ void main() {
     'endpoint': pushAddress(1).endpoint,
     'p256dh': 'key-1',
     'auth': 'auth-1',
+    'language': 'es',
   };
   final removal = {'endpoint': pushAddress(1).endpoint};
 

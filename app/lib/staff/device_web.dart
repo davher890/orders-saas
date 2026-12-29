@@ -8,6 +8,7 @@ import 'dart:ui' show VoidCallback;
 
 import 'package:web/web.dart' hide Device;
 
+import '../shared/language.dart';
 import 'device.dart';
 
 class PlatformDevice implements Device {
@@ -198,6 +199,10 @@ class PlatformDevice implements Device {
   void warnBeforeClosing(bool on) => on
       ? window.addEventListener('beforeunload', _onClosing)
       : window.removeEventListener('beforeunload', _onClosing);
+
+  @override
+  set pageLanguage(Language language) =>
+      document.documentElement?.setAttribute('lang', language.name);
 
   @override
   String? get webAddress => window.location.origin;

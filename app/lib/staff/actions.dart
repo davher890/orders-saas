@@ -3,8 +3,11 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../shared/api_client.dart';
+import '../shared/language.dart';
 
 enum NoticeKind { done, info, problem }
+
+typedef NoticeAction = ({LocalText label, VoidCallback run});
 
 /// The outcome of an action that the screen does not show by itself.
 class ActionNotice {
@@ -18,10 +21,10 @@ class ActionNotice {
   });
 
   final NoticeKind kind;
-  final String title;
-  final String? body;
+  final LocalText title;
+  final LocalText? body;
   final bool offline;
-  final ({String label, VoidCallback run})? action;
+  final NoticeAction? action;
 
   /// Whether newer data already shows what this notice says is missing.
   final bool Function()? settled;
@@ -77,7 +80,7 @@ class StaffActions extends ChangeNotifier {
   Future<bool> run(
     String key,
     Future<void> Function() action, {
-    required String failure,
+    required LocalText failure,
     required ActionNotice? Function(ApiError error) onRefused,
     bool Function()? settled,
   }) async {
@@ -94,14 +97,19 @@ class StaffActions extends ChangeNotifier {
           kind: NoticeKind.problem,
           offline: !error.reached,
           title: error.reached
-              ? 'El servidor no ha respondido'
-              : 'Sin conexión',
-          body:
-              'No se ha podido $failure. Puedes repetirlo sin riesgo de que '
-              'cuente dos veces.',
+              ? LocalText(
+                  'El servidor no ha respondido',
+                  'The server did not answer',
+                )
+              : LocalText('Sin conexión', 'No connection'),
+          body: LocalText(
+            'No se ha podido ${failure.es}. Puedes repetirlo sin riesgo de que '
+                'cuente dos veces.',
+            'We could not ${failure.en}. It is safe to do it again: it will not count twice.',
+          ),
           settled: settled,
           action: (
-            label: 'Reintentar',
+            label: LocalText('Reintentar', 'Try again'),
             run: () => run(
               key,
               action,
@@ -120,8 +128,14 @@ class StaffActions extends ChangeNotifier {
           onRefused(error) ??
               ActionNotice(
                 kind: NoticeKind.problem,
-                title: 'No se ha podido $failure',
-                body: 'Comprueba cómo está ahora e inténtalo otra vez.',
+                title: LocalText(
+                  'No se ha podido ${failure.es}',
+                  'We could not ${failure.en}',
+                ),
+                body: LocalText(
+                  'Comprueba cómo está ahora e inténtalo otra vez.',
+                  'Check how it is now and try again.',
+                ),
               ),
         );
       }

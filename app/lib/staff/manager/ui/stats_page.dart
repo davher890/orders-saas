@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/api_client.dart';
 import '../../../shared/format.dart';
+import '../../../shared/language.dart';
 import '../../../shared/theme.dart';
 import '../../../shared/widgets.dart';
 import '../../models.dart';
@@ -34,9 +35,9 @@ class StatsPage extends StatelessWidget {
     final mixed =
         {for (final m in merchants) ?board.of(m.id)?.currency}.length > 1;
     return ManagerScaffold(
-      title: 'Estadísticas',
+      title: tr('Estadísticas', 'Statistics'),
       back: (
-        label: 'Gestión',
+        label: tr('Gestión', 'Manage'),
         go: () => manager.go(ManagerPlace.home),
         always: false,
       ),
@@ -44,7 +45,11 @@ class StatsPage extends StatelessWidget {
         OutlinedButton.icon(
           onPressed: board.loading ? null : board.reload,
           icon: const Icon(Icons.refresh),
-          label: Text(board.loading ? 'Actualizando…' : 'Actualizar'),
+          label: Text(
+            board.loading
+                ? tr('Actualizando…', 'Refreshing…')
+                : tr('Actualizar', 'Refresh'),
+          ),
         ),
       ],
       children: [
@@ -56,8 +61,11 @@ class StatsPage extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          'Cuenta las mesas cerradas ese día y solo lo pedido con el QR. Los '
-          'totales son orientativos: el ticket oficial es el del TPV.',
+          tr(
+            'Cuenta las mesas cerradas ese día y solo lo pedido con el QR. Los '
+                'totales son orientativos: el ticket oficial es el del TPV.',
+            'It counts the tables closed that day and only what was ordered with the QR code. The totals are a guide: the official receipt is the one from the till.',
+          ),
           style: Theme.of(context).textTheme.bodyMedium,
         ),
         const SizedBox(height: 16),
@@ -95,10 +103,16 @@ class StatsPage extends StatelessWidget {
 }
 
 /// `1 mesa abierta`, `3 mesas abiertas`
-String _tables(int count, [String? which]) {
-  final word = which == null ? '' : ' $which${count == 1 ? '' : 's'}';
-  return '$count ${count == 1 ? 'mesa' : 'mesas'}$word';
+String _tables(int count, [LocalText? which]) {
+  final s = count == 1 ? '' : 's';
+  final (es, en) = which == null
+      ? ('', '')
+      : (' ${which.es}$s', '${which.en} ');
+  return tr('$count mesa$s$es', '$count ${en}table$s');
 }
+
+const _open = LocalText('abierta', 'open');
+const _paid = LocalText('cobrada', 'paid');
 
 String _time(Duration? time) => switch (time) {
   null => '—',
@@ -127,7 +141,10 @@ class _Total extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Todos tus locales', style: text.titleMedium),
+            Text(
+              tr('Todos tus locales', 'All your venues'),
+              style: text.titleMedium,
+            ),
             if (byCurrency.length <= 1)
               ..._of(byCurrency.values.firstOrNull ?? const [], text)
             else
@@ -138,8 +155,11 @@ class _Total extends StatelessWidget {
             if (missing > 0)
               Text(
                 missing == 1
-                    ? 'Falta 1 local por cargar.'
-                    : 'Faltan $missing locales por cargar.',
+                    ? tr('Falta 1 local por cargar.', '1 venue still to load.')
+                    : tr(
+                        'Faltan $missing locales por cargar.',
+                        '$missing venues still to load.',
+                      ),
                 style: text.bodyMedium,
               ),
           ],
@@ -166,10 +186,12 @@ class _Total extends StatelessWidget {
       ),
       Text(
         [
-          _tables(sum((s) => s.tables), 'cobrada'),
+          _tables(sum((s) => s.tables), _paid),
           if (loaded.any((stats) => stats.now != null))
-            '${_tables(open, 'abierta')} ahora, con '
-                '${money(sum((s) => s.now?.salesCents ?? 0))}',
+            tr(
+              '${_tables(open, _open)} ahora, con ${money(sum((s) => s.now?.salesCents ?? 0))}',
+              '${_tables(open, _open)} now, with ${money(sum((s) => s.now?.salesCents ?? 0))}',
+            ),
         ].join(' · '),
         style: text.bodyLarge,
       ),
@@ -207,14 +229,17 @@ List<Widget> _warnings(DayStats stats) {
       Tag(
         icon: Icons.notification_important_outlined,
         label: now.lateTasks == 1
-            ? '1 aviso con retraso'
-            : '${now.lateTasks} avisos con retraso',
+            ? tr('1 aviso con retraso', '1 late alert')
+            : tr(
+                '${now.lateTasks} avisos con retraso',
+                '${now.lateTasks} late alerts',
+              ),
         color: AppColors.waiting,
       ),
     if (now.onShift == 0)
-      const Tag(
+      Tag(
         icon: Icons.schedule,
-        label: 'Nadie en turno',
+        label: tr('Nadie en turno', 'Nobody on shift'),
         color: AppColors.waiting,
       ),
   ];
@@ -268,7 +293,12 @@ class _VenueCard extends StatelessWidget {
                     Text(merchant.name, style: text.titleMedium),
                     if (stats == null)
                       Text(
-                        failed ? 'No hemos podido cargarlo' : 'Cargando…',
+                        failed
+                            ? tr(
+                                'No hemos podido cargarlo',
+                                'We could not load it',
+                              )
+                            : tr('Cargando…', 'Loading…'),
                         style: text.bodyLarge,
                       )
                     else ...[
@@ -283,13 +313,19 @@ class _VenueCard extends StatelessWidget {
                         [
                           _tables(stats.tables),
                           if (stats.averageCents case final average?)
-                            '${stats.currency.format(average, withCode: withCode)} por mesa',
+                            tr(
+                              '${stats.currency.format(average, withCode: withCode)} por mesa',
+                              '${stats.currency.format(average, withCode: withCode)} per table',
+                            ),
                         ].join(' · '),
                         style: text.bodyMedium,
                       ),
                       if (stats.now case final now?)
                         Text(
-                          '${_tables(now.tables, 'abierta')} ahora',
+                          tr(
+                            '${_tables(now.tables, _open)} ahora',
+                            '${_tables(now.tables, _open)} now',
+                          ),
                           style: text.bodyMedium,
                         ),
                       ..._warnings(stats),
@@ -333,7 +369,7 @@ class _Detail extends StatelessWidget {
       return SizedBox(
         height: 320 * MediaQuery.textScalerOf(context).scale(1),
         child: LoadPlaceholder(
-          what: 'las estadísticas',
+          what: tr('las estadísticas', 'the statistics'),
           failure: problem is ApiUnavailable ? problem : null,
           refused: problem is ApiError,
           loading: board.loading,
@@ -355,11 +391,17 @@ class _Detail extends StatelessWidget {
       children: [
         if (named) ...[Heading(merchant.name), const SizedBox(height: 12)],
         if (problem != null) ...[
-          const Notice(
+          Notice(
             tone: Tone.waiting,
             icon: Icons.cloud_off,
-            title: 'Puede que esto no esté al día',
-            body: 'No hemos podido actualizarlo. Inténtalo otra vez.',
+            title: tr(
+              'Puede que esto no esté al día',
+              'This may be out of date',
+            ),
+            body: tr(
+              'No hemos podido actualizarlo. Inténtalo otra vez.',
+              'We could not refresh it. Try again.',
+            ),
           ),
           const SizedBox(height: 12),
         ],
@@ -368,19 +410,30 @@ class _Detail extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Heading('Ahora mismo'),
+                Heading(tr('Ahora mismo', 'Right now')),
                 const SizedBox(height: 6),
                 NameAndPrice(
-                  name: '${_tables(now.tables, 'abierta')}, sin cobrar',
+                  name: tr(
+                    '${_tables(now.tables, _open)}, sin cobrar',
+                    '${_tables(now.tables, _open)}, not paid yet',
+                  ),
                   price: money(now.salesCents),
                 ),
                 if (now.unconfirmed > 0)
-                  Text('${_tables(now.unconfirmed)} por confirmar'),
+                  Text(
+                    tr(
+                      '${_tables(now.unconfirmed)} por confirmar',
+                      '${_tables(now.unconfirmed)} to be confirmed',
+                    ),
+                  ),
                 if (now.onShift > 0)
                   Text(
                     now.onShift == 1
-                        ? '1 persona en turno'
-                        : '${now.onShift} personas en turno',
+                        ? tr('1 persona en turno', '1 person on shift')
+                        : tr(
+                            '${now.onShift} personas en turno',
+                            '${now.onShift} people on shift',
+                          ),
                   ),
                 ...warnings,
               ],
@@ -392,60 +445,74 @@ class _Detail extends StatelessWidget {
           cardWidth: figureWidth,
           children: [
             _Figure(
-              label: 'Cobrado',
+              label: tr('Cobrado', 'Takings'),
               value: money(stats.salesCents),
               below: _Comparison(stats: stats, day: day),
             ),
             _Figure(
-              label: 'Mesas cobradas',
+              label: tr('Mesas cobradas', 'Paid tables'),
               value: '${stats.tables}',
               note: stats.rejectedTables == 0
                   ? null
-                  : 'Y ${stats.rejectedTables} rechazada'
-                        '${stats.rejectedTables == 1 ? '' : 's'}',
+                  : tr(
+                      'Y ${stats.rejectedTables} rechazada'
+                          '${stats.rejectedTables == 1 ? '' : 's'}',
+                      'And ${stats.rejectedTables} rejected',
+                    ),
             ),
             _Figure(
-              label: 'Media por mesa',
+              label: tr('Media por mesa', 'Average per table'),
               value: switch (stats.averageCents) {
                 null => '—',
                 final average => money(average),
               },
             ),
             _Figure(
-              label: 'Artículos servidos',
+              label: tr('Artículos servidos', 'Items served'),
               value: '${stats.units}',
               note: stats.cancelledUnits == 0
                   ? null
-                  : 'Y ${stats.cancelledUnits} cancelado'
-                        '${stats.cancelledUnits == 1 ? '' : 's'}',
+                  : tr(
+                      'Y ${stats.cancelledUnits} cancelado'
+                          '${stats.cancelledUnits == 1 ? '' : 's'}',
+                      'And ${stats.cancelledUnits} cancelled',
+                    ),
             ),
           ],
         ),
         const SizedBox(height: 24),
-        const Heading('Lo que esperan los clientes'),
+        Heading(tr('Lo que esperan los clientes', 'How long customers wait')),
         const SizedBox(height: 4),
-        const Text('De media, desde que piden.'),
+        Text(
+          tr('De media, desde que piden.', 'On average, from when they order.'),
+        ),
         const SizedBox(height: 10),
         CardGrid(
           cardWidth: 160,
           children: [
             _Figure(
-              label: 'Confirmar la mesa',
+              label: tr('Confirmar la mesa', 'Table confirmed'),
               value: _time(stats.confirmTime),
             ),
-            _Figure(label: 'Servir la bebida', value: _time(stats.barTime)),
-            _Figure(label: 'Servir la comida', value: _time(stats.kitchenTime)),
+            _Figure(
+              label: tr('Servir la bebida', 'Drinks served'),
+              value: _time(stats.barTime),
+            ),
+            _Figure(
+              label: tr('Servir la comida', 'Food served'),
+              value: _time(stats.kitchenTime),
+            ),
           ],
         ),
         if (stats.hours.isNotEmpty) ...[
           const SizedBox(height: 24),
-          const Heading('Ventas por hora'),
+          Heading(tr('Ventas por hora', 'Sales by hour')),
           const SizedBox(height: 10),
           ManagerCard(child: _Hours(stats.hours, money)),
         ],
         if (stats.topProducts.isNotEmpty) ...[
           const SizedBox(height: 24),
-          const Heading('Lo más pedido'),
+          Heading(tr('Lo más pedido', 'Most ordered')),
           const SizedBox(height: 10),
           Sheet(
             children: [
@@ -512,16 +579,25 @@ class _Comparison extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.bodySmall;
     final before = stats.weekAgoCents;
-    final when =
-        'el ${weekdayNames[day.weekday - 1]} anterior'
-        '${stats.now == null ? '' : ' a esta hora'}';
-    if (before == 0) return Text('Sin ventas $when', style: style);
+    final when = tr(
+      'el ${weekdayName(day.weekday)} anterior'
+          '${stats.now == null ? '' : ' a esta hora'}',
+      'the previous ${weekdayName(day.weekday)}${stats.now == null ? '' : ' at this time'}',
+    );
+    if (before == 0) {
+      return Text(tr('Sin ventas $when', 'No sales $when'), style: style);
+    }
     final change = ((stats.salesCents - before) * 100 / before).round();
     if (change > _most) return const SizedBox.shrink();
-    if (change == 0) return Text('Igual que $when', style: style);
+    if (change == 0) {
+      return Text(tr('Igual que $when', 'Same as $when'), style: style);
+    }
     return Tag(
       icon: change > 0 ? Icons.arrow_upward : Icons.arrow_downward,
-      label: '${change.abs()} % ${change > 0 ? 'más' : 'menos'} que $when',
+      label: tr(
+        '${change.abs()} % ${change > 0 ? 'más' : 'menos'} que $when',
+        '${change.abs()}% ${change > 0 ? 'more' : 'less'} than $when',
+      ),
       color: AppColors.inkSoft,
       style: style,
     );
@@ -568,8 +644,8 @@ class _Hours extends StatelessWidget {
                       SizedBox(
                         width: 34 * scale,
                         child: Text(
-                          '$hour h',
-                          semanticsLabel: 'A las $hour',
+                          tr('$hour h', '${hour}h'),
+                          semanticsLabel: tr('A las $hour', 'At $hour:00'),
                           style: figures,
                         ),
                       ),

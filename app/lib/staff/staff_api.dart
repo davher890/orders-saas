@@ -1,5 +1,6 @@
 import '../shared/api_client.dart';
 import '../shared/item_status.dart';
+import '../shared/language.dart';
 import 'device.dart';
 import 'merchant_access.dart';
 import 'models.dart';
@@ -46,11 +47,13 @@ class StaffApi {
   Future<String?> pushKey() =>
       _get('/push', (json) => json['public_key'] as String?);
 
-  Future<void> registerPush(PushAddress address) =>
+  /// The alerts of this phone will come in [language].
+  Future<void> registerPush(PushAddress address, Language language) =>
       _access.put('/v1/staff/push', {
         'endpoint': address.endpoint,
         'p256dh': address.p256dh,
         'auth': address.auth,
+        'language': language.name,
       });
 
   Future<void> removePush(String endpoint) =>

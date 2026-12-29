@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/language.dart';
 import '../days.dart';
 
 /// The day a page is about: one before, one after, or any other until [today].
@@ -37,7 +38,7 @@ class DayPicker extends StatelessWidget {
     children: [
       IconButton(
         onPressed: () => onChanged(addDays(day, -1)),
-        tooltip: 'Día anterior',
+        tooltip: tr('Día anterior', 'Previous day'),
         icon: const Icon(Icons.chevron_left),
       ),
       TextButton.icon(
@@ -45,12 +46,15 @@ class DayPicker extends StatelessWidget {
         icon: const Icon(Icons.calendar_today_outlined),
         label: Text(
           dayLabel(day, today: today),
-          semanticsLabel: '${dayLabel(day, today: today)}. Elegir otro día',
+          semanticsLabel: tr(
+            '${dayLabel(day, today: today)}. Elegir otro día',
+            '${dayLabel(day, today: today)}. Choose another day',
+          ),
         ),
       ),
       IconButton(
         onPressed: day == today ? null : () => onChanged(addDays(day, 1)),
-        tooltip: 'Día siguiente',
+        tooltip: tr('Día siguiente', 'Next day'),
         icon: const Icon(Icons.chevron_right),
       ),
     ],

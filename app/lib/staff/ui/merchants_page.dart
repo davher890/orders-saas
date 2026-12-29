@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/api_client.dart';
 import '../../shared/ids.dart';
+import '../../shared/language.dart';
 import '../../shared/theme.dart';
 import '../../shared/widgets.dart';
 import '../entry.dart';
@@ -67,22 +68,42 @@ class _MerchantsPageState extends State<MerchantsPage> {
     ];
     final none = merchants.isEmpty;
     return EntryScaffold(
-      title: none ? 'Hola, ${account.name}' : '¿En qué bar trabajas hoy?',
+      title: none
+          ? tr('Hola, ${account.name}', 'Hello, ${account.name}')
+          : tr(
+              '¿En qué bar trabajas hoy?',
+              'Which venue are you working at today?',
+            ),
       subtitle: none
-          ? 'Crea tu bar y prepara las mesas y la carta. Los clientes pedirán '
-                'desde su móvil con el QR de su mesa.'
+          ? tr(
+              'Crea tu bar y prepara las mesas y la carta. Los clientes pedirán '
+                  'desde su móvil con el QR de su mesa.',
+              'Create your venue and set up the tables and the menu. Customers will order from their phones with the QR code on their table.',
+            )
           : null,
       notice: switch ((entry.left, _failure)) {
         (final left?, _) => (
           tone: Tone.info,
           icon: Icons.info_outline,
           title: left.byThemselves
-              ? 'Has dejado ${left.name}'
-              : 'Ya no tienes acceso a ${left.name}',
+              ? LocalText(
+                  'Has dejado ${left.name}',
+                  'You have left ${left.name}',
+                )
+              : LocalText(
+                  'Ya no tienes acceso a ${left.name}',
+                  'You no longer have access to ${left.name}',
+                ),
           body: left.byThemselves
-              ? 'Para volver necesitarás otra invitación.'
-              : 'Tu cuenta sigue activa. Si crees que es un error, habla con la '
-                    'persona encargada de ese bar.',
+              ? LocalText(
+                  'Para volver necesitarás otra invitación.',
+                  'To come back you will need another invitation.',
+                )
+              : LocalText(
+                  'Tu cuenta sigue activa. Si crees que es un error, habla con la '
+                      'persona encargada de ese bar.',
+                  'Your account is still active. If you think this is a mistake, talk to the manager of that venue.',
+                ),
         ),
         (_, final failure?) => unavailableNotice(failure),
         _ => null,
@@ -92,7 +113,9 @@ class _MerchantsPageState extends State<MerchantsPage> {
           FilledButton.icon(
             onPressed: entry.openStats,
             icon: const Icon(Icons.bar_chart),
-            label: const Text('Ver cómo van mis locales'),
+            label: Text(
+              tr('Ver cómo van mis locales', 'See how my venues are doing'),
+            ),
           ),
           const SizedBox(height: 16),
         ],
@@ -116,7 +139,11 @@ class _MerchantsPageState extends State<MerchantsPage> {
                     setState(() => _loading = true);
                     _load();
                   },
-            child: Text(_loading ? 'Cargando…' : 'Volver a cargar la lista'),
+            child: Text(
+              _loading
+                  ? tr('Cargando…', 'Loading…')
+                  : tr('Volver a cargar la lista', 'Load the list again'),
+            ),
           ),
         ],
         const SizedBox(height: 20),
@@ -124,19 +151,22 @@ class _MerchantsPageState extends State<MerchantsPage> {
           FilledButton.icon(
             onPressed: () => entry.showNewMerchant(true),
             icon: const Icon(Icons.add_business_outlined),
-            label: const Text('Crear mi primer bar'),
+            label: Text(tr('Crear mi primer bar', 'Create my first venue')),
           )
         else
           OutlinedButton.icon(
             onPressed: () => entry.showNewMerchant(true),
             icon: const Icon(Icons.add_business_outlined),
-            label: const Text('Crear un bar'),
+            label: Text(tr('Crear un bar', 'Create a venue')),
           ),
         const SizedBox(height: 20),
         if (none)
           Text(
-            '¿Vas a trabajar en el bar de otra persona? Abre el enlace de '
-            'invitación que te haya enviado.',
+            tr(
+              '¿Vas a trabajar en el bar de otra persona? Abre el enlace de '
+                  'invitación que te haya enviado.',
+              'Are you going to work at someone else’s venue? Open the invitation link they sent you.',
+            ),
             style: Theme.of(context).textTheme.bodyMedium,
           ),
         PasteInvitationButton(entry: entry),
@@ -145,7 +175,7 @@ class _MerchantsPageState extends State<MerchantsPage> {
           child: TextButton.icon(
             onPressed: entry.signOut,
             icon: const Icon(Icons.logout),
-            label: const Text('Cerrar sesión'),
+            label: Text(tr('Cerrar sesión', 'Sign out')),
           ),
         ),
       ],
@@ -189,7 +219,10 @@ class _MerchantRow extends StatelessWidget {
                           color: AppColors.inkSoft,
                         ),
                         if (isLast)
-                          Text('El último que usaste', style: text.bodySmall),
+                          Text(
+                            tr('El último que usaste', 'The last one you used'),
+                            style: text.bodySmall,
+                          ),
                       ],
                     ),
                   ),
@@ -219,7 +252,7 @@ class _NewMerchantPageState extends State<NewMerchantPage> {
   final _id = newUuid();
   final _name = TextEditingController();
   bool _sending = false;
-  String? _error;
+  LocalText? _error;
   EntryNotice? _notice;
 
   @override
@@ -232,7 +265,12 @@ class _NewMerchantPageState extends State<NewMerchantPage> {
     if (_sending) return;
     final name = _name.text.trim();
     setState(() {
-      _error = name.isEmpty ? 'Escribe el nombre del bar' : null;
+      _error = name.isEmpty
+          ? LocalText(
+              'Escribe el nombre del bar',
+              'Enter the name of the venue',
+            )
+          : null;
       _notice = null;
       _sending = name.isNotEmpty;
     });
@@ -245,8 +283,14 @@ class _NewMerchantPageState extends State<NewMerchantPage> {
       _notice = (
         tone: Tone.danger,
         icon: Icons.error_outline,
-        title: 'No se ha podido crear el bar',
-        body: 'Revisa el nombre y vuelve a intentarlo.',
+        title: LocalText(
+          'No se ha podido crear el bar',
+          'The venue could not be created',
+        ),
+        body: LocalText(
+          'Revisa el nombre y vuelve a intentarlo.',
+          'Check the name and try again.',
+        ),
       );
     }
     if (mounted) setState(() => _sending = false);
@@ -254,8 +298,11 @@ class _NewMerchantPageState extends State<NewMerchantPage> {
 
   @override
   Widget build(BuildContext context) => EntryScaffold(
-    title: 'Crear un bar',
-    subtitle: 'Serás la persona encargada. Después podrás invitar al resto.',
+    title: tr('Crear un bar', 'Create a venue'),
+    subtitle: tr(
+      'Serás la persona encargada. Después podrás invitar al resto.',
+      'You will be its manager. You can invite the others afterwards.',
+    ),
     notice: _notice,
     children: [
       TextField(
@@ -266,10 +313,13 @@ class _NewMerchantPageState extends State<NewMerchantPage> {
         textInputAction: TextInputAction.done,
         onSubmitted: (_) => _submit(),
         decoration: InputDecoration(
-          labelText: 'Nombre del bar',
-          helperText: 'Lo verán tus clientes en la carta. Podrás cambiarlo.',
+          labelText: tr('Nombre del bar', 'Name of the venue'),
+          helperText: tr(
+            'Lo verán tus clientes en la carta. Podrás cambiarlo.',
+            'Your customers will see it on the menu. You can change it later.',
+          ),
           helperMaxLines: 3,
-          errorText: _error,
+          errorText: _error?.shown,
           errorMaxLines: 3,
           counterText: '',
           prefixIcon: const Icon(Icons.storefront_outlined),
@@ -278,13 +328,17 @@ class _NewMerchantPageState extends State<NewMerchantPage> {
       const SizedBox(height: 20),
       FilledButton(
         onPressed: _sending ? null : _submit,
-        child: Text(_sending ? 'Creando el bar…' : 'Crear bar'),
+        child: Text(
+          _sending
+              ? tr('Creando el bar…', 'Creating the venue…')
+              : tr('Crear bar', 'Create venue'),
+        ),
       ),
       const SizedBox(height: 8),
       TextButton(
         onPressed: _sending ? null : () => widget.entry.showNewMerchant(false),
         style: linkButton,
-        child: const Text('Volver'),
+        child: Text(tr('Volver', 'Back')),
       ),
     ],
   );
@@ -305,28 +359,34 @@ class EnteringPage extends StatelessWidget {
           null => MessageScreen(
             icon: Icons.hourglass_top,
             busy: true,
-            title: 'Abriendo $name…',
-            body: 'Un momento.',
+            title: tr('Abriendo $name…', 'Opening $name…'),
+            body: tr('Un momento.', 'One moment.'),
           ),
           final problem => MessageScreen(
             icon: problem is ApiUnavailable && !problem.reached
                 ? Icons.wifi_off
                 : Icons.cloud_off,
-            title: 'No podemos abrir $name',
+            title: tr('No podemos abrir $name', 'We cannot open $name'),
             body: problem is ApiUnavailable && !problem.reached
-                ? 'No hay conexión. Comprueba el wifi o los datos.'
-                : 'El servidor no responde. Inténtalo en un momento.',
+                ? tr(
+                    'No hay conexión. Comprueba el wifi o los datos.',
+                    'There is no connection. Check the wifi or the mobile data.',
+                  )
+                : tr(
+                    'El servidor no responde. Inténtalo en un momento.',
+                    'The server is not answering. Try again in a moment.',
+                  ),
             action: Wrap(
               spacing: 12,
               runSpacing: 12,
               children: [
                 FilledButton(
                   onPressed: entry.retryEnter,
-                  child: const Text('Reintentar'),
+                  child: Text(tr('Reintentar', 'Try again')),
                 ),
                 OutlinedButton(
                   onPressed: entry.leave,
-                  child: const Text('Elegir otro bar'),
+                  child: Text(tr('Elegir otro bar', 'Choose another venue')),
                 ),
               ],
             ),

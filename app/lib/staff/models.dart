@@ -1,5 +1,6 @@
 import '../shared/currency.dart';
 import '../shared/item_status.dart';
+import '../shared/language.dart';
 import '../shared/payment_method.dart';
 
 export '../shared/payment_method.dart';
@@ -16,12 +17,14 @@ DateTime _date(Object? json) => DateTime.parse(json as String);
 DateTime? _dateOrNull(Object? json) => json == null ? null : _date(json);
 
 enum StaffRole {
-  station('Cocina y barra'),
-  waiter('Camarero/a'),
-  manager('Encargado/a');
+  station(LocalText('Cocina y barra', 'Kitchen and bar')),
+  waiter(LocalText('Camarero/a', 'Waiter')),
+  manager(LocalText('Encargado/a', 'Manager'));
 
-  const StaffRole(this.label);
-  final String label;
+  const StaffRole(this.names);
+  final LocalText names;
+
+  String get label => names.shown;
 }
 
 /// A venue, and what its account does there.
@@ -131,11 +134,13 @@ abstract interface class Snapshot {
 }
 
 enum Station {
-  kitchen('Cocina'),
-  bar('Barra');
+  kitchen(LocalText('Cocina', 'Kitchen')),
+  bar(LocalText('Barra', 'Bar'));
 
-  const Station(this.label);
-  final String label;
+  const Station(this.names);
+  final LocalText names;
+
+  String get label => names.shown;
 }
 
 enum TaskKind {

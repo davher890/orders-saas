@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/item_status.dart';
+import '../../shared/language.dart';
 import '../../shared/theme.dart';
 import '../../shared/widgets.dart';
 import '../models.dart';
@@ -39,20 +40,26 @@ class _CancelItemDialogState extends State<_CancelItemDialog> {
     return AlertDialog(
       scrollable: true,
       actionsOverflowButtonSpacing: 8,
-      title: Text('¿Quitar ${item.name}?'),
+      title: Text(tr('¿Quitar ${item.name}?', 'Remove ${item.name}?')),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 460),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'No se cobrará, y el cliente lo verá como cancelado. No se puede '
-              'deshacer: si lo quiere otra vez, tendrá que volver a pedirlo.',
+            Text(
+              tr(
+                'No se cobrará, y el cliente lo verá como cancelado. No se puede '
+                    'deshacer: si lo quiere otra vez, tendrá que volver a pedirlo.',
+                'It will not be charged, and the customer will see it as cancelled. This cannot be undone: if they want it again, they will have to order it again.',
+              ),
             ),
             if (several) ...[
               const SizedBox(height: 16),
               Text(
-                'Cuántos quitar, de ${item.quantity}',
+                tr(
+                  'Cuántos quitar, de ${item.quantity}',
+                  'How many to remove, out of ${item.quantity}',
+                ),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 8),
@@ -69,9 +76,15 @@ class _CancelItemDialogState extends State<_CancelItemDialog> {
                 tone: Tone.waiting,
                 icon: Icons.campaign_outlined,
                 title: item.status == ItemStatus.ready
-                    ? 'Ya está hecho'
-                    : 'Ya lo están preparando',
-                body: 'Desaparecerá de su pantalla. Avisa también en $station.',
+                    ? tr('Ya está hecho', 'It is already done')
+                    : tr(
+                        'Ya lo están preparando',
+                        'It is already being prepared',
+                      ),
+                body: tr(
+                  'Desaparecerá de su pantalla. Avisa también en $station.',
+                  'It will disappear from their screen. Tell the $station as well.',
+                ),
               ),
             ],
           ],
@@ -80,12 +93,16 @@ class _CancelItemDialogState extends State<_CancelItemDialog> {
       actions: [
         OutlinedButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Volver'),
+          child: Text(tr('Volver', 'Back')),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, _units),
           style: dangerButton,
-          child: Text(several ? 'Quitar $_units' : 'Quitar del pedido'),
+          child: Text(
+            several
+                ? tr('Quitar $_units', 'Remove $_units')
+                : tr('Quitar del pedido', 'Remove from the order'),
+          ),
         ),
       ],
     );

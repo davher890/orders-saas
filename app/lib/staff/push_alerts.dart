@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../shared/api_client.dart';
 import '../shared/key_value_store.dart';
+import '../shared/language.dart';
 import 'device.dart';
 import 'staff_api.dart';
 
@@ -47,6 +48,7 @@ class PushAlerts extends ChangeNotifier {
     required this._now,
   }) {
     _device.onPushChanged = () => unawaited(_sync());
+    language.addListener(_onLanguage);
   }
 
   /// Whether the person wants them on this phone.
@@ -130,6 +132,11 @@ class PushAlerts extends ChangeNotifier {
 
   /// How the last test went.
   PushTest? get tested => _tested;
+
+  /// The server writes the alerts in the language that it was last told.
+  void _onLanguage() {
+    if (state case PushState.on || PushState.pending) unawaited(_sync());
+  }
 
   Future<void> start() async {
     if (_device.pushSupport == PushSupport.none) return;
@@ -355,7 +362,7 @@ class PushAlerts extends ChangeNotifier {
       final address = await _device.subscribeToPush(key);
       if (_disposed || !_wanted) return null;
       if (address == null) return PushProblem.failed;
-      await _api.registerPush(address);
+      await _api.registerPush(address, language.value);
       if (!_disposed && _wanted) _registered = address;
       return null;
     } on ApiUnavailable catch (error) {
@@ -392,6 +399,7 @@ class PushAlerts extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _testPatience?.cancel();
+    language.removeListener(_onLanguage);
     _device.onPushChanged = null;
     super.dispose();
   }

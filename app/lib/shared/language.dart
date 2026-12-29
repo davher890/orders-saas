@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-/// The languages of the customer web. The staff app is only in Spanish.
+/// The languages of the customer web and of the staff app.
 enum Language {
   es('Español'),
   en('English');
@@ -9,21 +9,43 @@ enum Language {
 
   /// In the language itself, so that whoever needs it can read it.
   final String label;
+
+  /// The one to offer.
+  Language get other => this == es ? en : es;
 }
 
-/// The one on screen. Only the customer web changes it, from its home page, where
-/// everything is built again.
+/// The one on screen. Each side chooses it, keeps it apart from the other, and builds
+/// everything again when it changes.
 final language = ValueNotifier(Language.es);
 
-/// A text of the app in the language on screen.
-String tr(String es, String en) => language.value == Language.en ? en : es;
+/// The one [LocalText.of] is writing in, if any.
+Language? _writing;
 
-/// A text of the merchant: the English one is optional.
+/// A text of the app in the language on screen. Not for what is kept: see [LocalText].
+String tr(String es, String en) =>
+    (_writing ?? language.value) == Language.en ? en : es;
+
+/// A text that is kept, and has to follow the language. Those of the merchant may have
+/// no English one.
 class LocalText {
   const LocalText(this.es, [this.en]);
 
   factory LocalText.fromJson(Object? json) =>
       LocalText((json as Map)['es'] as String, json['en'] as String?);
+
+  /// What [write] gives in each language.
+  factory LocalText.of(String Function() write) {
+    String text(Language language) {
+      _writing = language;
+      try {
+        return write();
+      } finally {
+        _writing = null;
+      }
+    }
+
+    return LocalText(text(Language.es), text(Language.en));
+  }
 
   final String es;
   final String? en;

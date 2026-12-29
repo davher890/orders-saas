@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/api_client.dart';
+import '../../shared/language.dart';
 import '../../shared/theme.dart';
 import '../../shared/widgets.dart';
 import '../entry.dart';
@@ -11,12 +12,18 @@ import 'sign_up_page.dart';
 
 /// What a role can do, in one line.
 String roleSummary(StaffRole role) => switch (role) {
-  StaffRole.manager =>
+  StaffRole.manager => tr(
     'Hace todo lo de un camarero y administra mesas, carta y personal.',
-  StaffRole.waiter =>
+    'Does everything a waiter does, and manages tables, menu and staff.',
+  ),
+  StaffRole.waiter => tr(
     'Atiende los avisos, confirma y cierra mesas, y prepara la barra.',
-  StaffRole.station =>
+    'Handles the alerts, confirms and closes tables, and prepares drinks at the bar.',
+  ),
+  StaffRole.station => tr(
     'Para la tablet de cocina o de barra: ve lo que hay que preparar.',
+    'For the tablet in the kitchen or at the bar: sees what has to be prepared.',
+  ),
 };
 
 /// A link to join a venue. Whoever has no account makes one here, without losing it.
@@ -83,14 +90,18 @@ class _InvitationPageState extends State<InvitationPage> {
     final info = _info;
     if (problem is ApiError && _unusable.contains(problem.code)) {
       return EntryScaffold(
-        title: 'Esta invitación no sirve',
-        subtitle:
-            'Puede que haya caducado, que ya se haya usado o que el enlace esté '
-            'incompleto. Pide otro a quien te lo envió.',
+        title: tr('Esta invitación no sirve', 'This invitation does not work'),
+        subtitle: tr(
+          'Puede que haya caducado, que ya se haya usado o que el enlace esté '
+              'incompleto. Pide otro a quien te lo envió.',
+          'It may have expired, have been used already, or the link may be incomplete. Ask whoever sent it for another one.',
+        ),
         children: [
           FilledButton(
             onPressed: _entry.dismissInvitation,
-            child: const Text('Continuar sin invitación'),
+            child: Text(
+              tr('Continuar sin invitación', 'Continue without an invitation'),
+            ),
           ),
         ],
       );
@@ -99,19 +110,22 @@ class _InvitationPageState extends State<InvitationPage> {
       return Scaffold(
         body: SafeArea(
           child: switch (problem) {
-            null => const MessageScreen(
+            null => MessageScreen(
               icon: Icons.hourglass_top,
               busy: true,
-              title: 'Abriendo la invitación…',
-              body: 'Un momento.',
+              title: tr('Abriendo la invitación…', 'Opening the invitation…'),
+              body: tr('Un momento.', 'One moment.'),
             ),
             _ => MessageScreen(
               icon: Icons.wifi_off,
-              title: 'No podemos abrir la invitación',
-              body: _noticeOf(problem).body,
+              title: tr(
+                'No podemos abrir la invitación',
+                'We cannot open the invitation',
+              ),
+              body: _noticeOf(problem).body.shown,
               action: FilledButton(
                 onPressed: _busy ? null : _lookUp,
-                child: const Text('Reintentar'),
+                child: Text(tr('Reintentar', 'Try again')),
               ),
             ),
           },
@@ -124,8 +138,14 @@ class _InvitationPageState extends State<InvitationPage> {
     final text = Theme.of(context).textTheme;
     return EntryScaffold(
       title: _alreadyMember
-          ? 'Ya trabajas en ${info.merchantName}'
-          : 'Te invitan a ${info.merchantName}',
+          ? tr(
+              'Ya trabajas en ${info.merchantName}',
+              'You already work at ${info.merchantName}',
+            )
+          : tr(
+              'Te invitan a ${info.merchantName}',
+              'You are invited to ${info.merchantName}',
+            ),
       notice: problem == null ? null : _noticeOf(problem),
       children: [
         if (!_alreadyMember) ...[
@@ -139,7 +159,13 @@ class _InvitationPageState extends State<InvitationPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Tu puesto: ${info.role.label}', style: text.titleMedium),
+                Text(
+                  tr(
+                    'Tu puesto: ${info.role.label}',
+                    'Your role: ${info.role.label}',
+                  ),
+                  style: text.titleMedium,
+                ),
                 const SizedBox(height: 2),
                 Text(roleSummary(info.role), style: text.bodyMedium),
               ],
@@ -156,25 +182,30 @@ class _InvitationPageState extends State<InvitationPage> {
                 : _accept,
             child: Text(
               _busy
-                  ? 'Entrando…'
+                  ? tr('Entrando…', 'Signing in…')
                   : _alreadyMember
-                  ? 'Entrar'
-                  : 'Aceptar y entrar',
+                  ? tr('Entrar', 'Enter')
+                  : tr('Aceptar y entrar', 'Accept and enter'),
             ),
           ),
           const SizedBox(height: 16),
           OtherWay(
-            question: 'Has entrado como ${account.name}.',
-            action: 'Usar otra cuenta',
+            question: tr(
+              'Has entrado como ${account.name}.',
+              'You are signed in as ${account.name}.',
+            ),
+            action: tr('Usar otra cuenta', 'Use another account'),
             onPressed: _entry.session.signOut,
           ),
           TextButton(
             onPressed: _busy ? null : _entry.dismissInvitation,
-            child: const Text('Ahora no'),
+            child: Text(tr('Ahora no', 'Not now')),
           ),
         ] else ...[
           Heading(
-            _hasAccount ? 'Entra para aceptarla' : 'Crea tu cuenta',
+            _hasAccount
+                ? tr('Entra para aceptarla', 'Sign in to accept it')
+                : tr('Crea tu cuenta', 'Create your account'),
             style: text.titleLarge,
           ),
           const SizedBox(height: 14),
@@ -182,8 +213,8 @@ class _InvitationPageState extends State<InvitationPage> {
             SignInForm(entry: _entry),
             const SizedBox(height: 20),
             OtherWay(
-              question: '¿Es tu primera vez?',
-              action: 'Crear cuenta',
+              question: tr('¿Es tu primera vez?', 'First time here?'),
+              action: tr('Crear cuenta', 'Create account'),
               onPressed: () => setState(() => _hasAccount = false),
             ),
           ] else
@@ -201,7 +232,13 @@ class _InvitationPageState extends State<InvitationPage> {
       : (
           tone: Tone.danger,
           icon: Icons.error_outline,
-          title: 'No se ha podido aceptar',
-          body: 'Inténtalo otra vez en un momento.',
+          title: LocalText(
+            'No se ha podido aceptar',
+            'It could not be accepted',
+          ),
+          body: LocalText(
+            'Inténtalo otra vez en un momento.',
+            'Try again in a moment.',
+          ),
         );
 }
