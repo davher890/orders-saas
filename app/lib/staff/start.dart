@@ -5,17 +5,21 @@ import 'package:material_ui/material_ui.dart';
 
 import '../shared/api_client.dart';
 import '../shared/key_value_store.dart';
+import '../shared/language.dart';
+import 'chosen_language.dart';
 import 'device.dart';
 import 'staff_session.dart';
 import 'ui/staff_app.dart';
 
 /// Staff app: waiter, kitchen, bar and manager. Android, iOS and web.
-void startStaff() {
+Future<void> startStaff() async {
   // Invitations carry their token after the `#`, which no server receives.
   setUrlStrategy(PathUrlStrategy(BrowserPlatformLocation(), true));
   WidgetsFlutterBinding.ensureInitialized();
   // Without this, screen readers find an empty page with an English button.
   if (kIsWeb) SemanticsBinding.instance.ensureSemantics();
+  final preferences = BrowserStore();
+  language.value = await readStaffLanguage(preferences);
   // Phones do not check this for Flutter: its sockets ignore the cleartext rules
   // of Android and iOS. Browsers do.
   if (!kIsWeb && kReleaseMode && !isSecureUrl(apiUrl)) {
@@ -31,7 +35,7 @@ void startStaff() {
       session: StaffSession(client: client, store: store),
       store: store,
       device: Device(),
-      preferences: BrowserStore(),
+      preferences: preferences,
     ),
   );
 }

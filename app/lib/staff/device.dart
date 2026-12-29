@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'dart:ui' show VoidCallback;
 
+import '../shared/language.dart';
 import 'device_native.dart' if (dart.library.js_interop) 'device_web.dart';
 
 /// Whether alerts can arrive with the phone locked.
@@ -47,6 +48,9 @@ abstract interface class Device {
 
   /// Whether closing or reloading the page asks first. Phones do not need it.
   void warnBeforeClosing(bool on);
+
+  /// For screen readers and for the translator of the browser.
+  set pageLanguage(Language language);
 
   /// Where the staff opens the app in a browser. Null if it is not in one.
   String? get webAddress;

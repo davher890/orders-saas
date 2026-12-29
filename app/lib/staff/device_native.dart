@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 
+import '../shared/language.dart';
 import 'device.dart';
 
 /// Implemented in MainActivity.kt and AppDelegate.swift.
@@ -29,6 +30,9 @@ class PlatformDevice implements Device {
 
   @override
   void warnBeforeClosing(bool on) {}
+
+  @override
+  set pageLanguage(Language language) {}
 
   @override
   String? get webAddress => null;

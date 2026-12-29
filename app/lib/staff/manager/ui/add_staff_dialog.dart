@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/format.dart';
 import '../../../shared/ids.dart';
+import '../../../shared/language.dart';
 import '../../../shared/widgets.dart';
 import '../../device.dart';
 import '../../models.dart';
@@ -93,7 +94,7 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
     if (_sending) return;
     final name = _name.text.trim();
     if (name.isEmpty) {
-      setState(() => _nameError = 'Escribe su nombre');
+      setState(() => _nameError = tr('Escribe su nombre', 'Enter their name'));
       return;
     }
     // The first one is asked for while the dialog is being built.
@@ -147,7 +148,11 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
           scrollable: true,
           actionsOverflowButtonSpacing: 8,
           insetPadding: const EdgeInsets.all(16),
-          title: Text(_added ? 'QR de $name' : 'Añadir con QR'),
+          title: Text(
+            _added
+                ? tr('QR de $name', 'QR code for $name')
+                : tr('Añadir con QR', 'Add with a QR code'),
+          ),
           content: SizedBox(
             width: 460,
             child: Column(
@@ -157,13 +162,16 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
                   Notice(
                     tone: Tone.success,
                     icon: Icons.check_circle_outline,
-                    title: '$name ya ha entrado',
-                    body: 'Su móvil queda recordado. Este QR ya no sirve.',
+                    title: tr('$name ya ha entrado', '$name has signed in'),
+                    body: tr(
+                      'Su móvil queda recordado. Este QR ya no sirve.',
+                      'Their phone will be remembered. This QR code no longer works.',
+                    ),
                   )
                 else if (access != null)
                   ..._qr(access, name)
                 else if (_added && _problem == null)
-                  const Text('Creando el QR…')
+                  Text(tr('Creando el QR…', 'Creating the QR code…'))
                 else if (!_added)
                   ..._form(),
                 if (_problem case final problem?) ManagerProblem(problem),
@@ -174,21 +182,21 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
             if (access != null)
               FilledButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('Hecho'),
+                child: Text(tr('Hecho', 'Done')),
               )
             else ...[
               OutlinedButton(
                 onPressed: _sending ? null : () => Navigator.pop(context),
-                child: const Text('Volver'),
+                child: Text(tr('Volver', 'Back')),
               ),
               FilledButton(
                 onPressed: _sending ? null : _create,
                 child: Text(
                   _sending
-                      ? 'Creando…'
+                      ? tr('Creando…', 'Creating…')
                       : _added
-                      ? 'Reintentar'
-                      : 'Crear QR',
+                      ? tr('Reintentar', 'Try again')
+                      : tr('Crear QR', 'Create QR code'),
                 ),
               ),
             ],
@@ -199,7 +207,12 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
   );
 
   List<Widget> _form() => [
-    const Text('Para quien no tiene correo: entra escaneando un QR.'),
+    Text(
+      tr(
+        'Para quien no tiene correo: entra escaneando un QR.',
+        'For people without an email address: they sign in by scanning a QR code.',
+      ),
+    ),
     const SizedBox(height: 20),
     TextField(
       controller: _name,
@@ -208,14 +221,17 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
       maxLength: maxPersonName,
       textCapitalization: TextCapitalization.words,
       decoration: InputDecoration(
-        labelText: 'Nombre',
-        helperText: 'Lo verán sus compañeros.',
+        labelText: tr('Nombre', 'Name'),
+        helperText: tr(
+          'Lo verán sus compañeros.',
+          'Their colleagues will see it.',
+        ),
         errorText: _nameError,
         counterText: '',
       ),
     ),
     const SizedBox(height: 16),
-    const Text('¿Qué puesto tendrá?'),
+    Text(tr('¿Qué puesto tendrá?', 'What role will they have?')),
     const SizedBox(height: 12),
     RoleChoice(
       value: _role,
@@ -229,18 +245,32 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
     final until = access.expiresAt;
     return [
       Text(
-        'Que $name lo escanee con la cámara de su móvil. Sirve una sola vez, '
-        'hasta el ${dayAndMonth(spainDay(until))} a las ${formatTime(until)}.',
+        tr(
+          'Que $name lo escanee con la cámara de su móvil. Sirve una sola vez, '
+              'hasta el ${dayAndMonth(spainDay(until))} a las ${formatTime(until)}.',
+          'Ask $name to scan it with the camera of their phone. It works only once, until ${dayAndMonth(spainDay(until))} at ${formatTime(until)}.',
+        ),
       ),
       const SizedBox(height: 14),
       Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 260),
-          child: QrView(text: link, label: 'QR para que entre $name'),
+          child: QrView(
+            text: link,
+            label: tr(
+              'QR para que entre $name',
+              'QR code for $name to sign in',
+            ),
+          ),
         ),
       ),
       const SizedBox(height: 14),
-      const Text('¿No estáis juntos? Envíale el enlace, solo a esa persona.'),
+      Text(
+        tr(
+          '¿No estáis juntos? Envíale el enlace, solo a esa persona.',
+          'Not together? Send them the link, and only to them.',
+        ),
+      ),
       const SizedBox(height: 8),
       Wrap(
         spacing: 8,
@@ -249,30 +279,44 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
           OutlinedButton.icon(
             onPressed: () => _copy(link),
             icon: Icon(_copied ? Icons.check : Icons.copy),
-            label: Text(_copied ? 'Copiado' : 'Copiar enlace'),
+            label: Text(
+              _copied
+                  ? tr('Copiado', 'Copied')
+                  : tr('Copiar enlace', 'Copy link'),
+            ),
           ),
           if (widget.device.canShare)
             OutlinedButton.icon(
               onPressed: () => widget.device.share(link),
               icon: const Icon(Icons.share_outlined),
-              label: const Text('Compartir'),
+              label: Text(tr('Compartir', 'Share')),
             ),
         ],
       ),
-      if (_copyFailed) const FieldError('No se ha podido copiar.'),
+      if (_copyFailed)
+        FieldError(tr('No se ha podido copiar.', 'It could not be copied.')),
       const SizedBox(height: 14),
       Text(
-        'Si cierras esta ventana antes de que entre, podrás darle otro QR desde '
-        'el menú de su nombre.',
+        tr(
+          'Si cierras esta ventana antes de que entre, podrás darle otro QR desde '
+              'el menú de su nombre.',
+          'If you close this window before they are in, you can give them another QR code from the menu next to their name.',
+        ),
         style: Theme.of(context).textTheme.bodySmall,
       ),
       if (isLocalUrl(link)) ...[
         const SizedBox(height: 10),
-        const Notice(
+        Notice(
           tone: Tone.waiting,
           icon: Icons.computer,
-          title: 'Solo funciona en este ordenador',
-          body: 'Es una versión de prueba. Otro móvil no podrá abrirlo.',
+          title: tr(
+            'Solo funciona en este ordenador',
+            'It only works on this computer',
+          ),
+          body: tr(
+            'Es una versión de prueba. Otro móvil no podrá abrirlo.',
+            'This is a test version. Another phone will not be able to open it.',
+          ),
         ),
       ],
     ];

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/language.dart';
 import '../../ui/edit_dialog.dart';
 import '../manager_controller.dart';
 import '../manager_models.dart';
@@ -15,7 +16,10 @@ Future<void> translateMissing(
   final missing = manager.menu.data?.withoutEnglish ?? const [];
   for (final (index, (section, product)) in missing.indexed) {
     if (!context.mounted) return;
-    final step = ' (${index + 1} de ${missing.length})';
+    final step = tr(
+      ' (${index + 1} de ${missing.length})',
+      ' (${index + 1} of ${missing.length})',
+    );
     final done = product == null
         ? translateSection(context, manager, section, step: step)
         : translateProduct(context, manager, product, step: step);
@@ -30,7 +34,10 @@ Future<bool> translateSection(
   String step = '',
 }) => _translate(
   context,
-  title: '${section.name} en inglés$step',
+  title: tr(
+    '${section.name} en inglés$step',
+    '${section.name} in English$step',
+  ),
   texts: [_Text(section.id, section.name, section.nameEn)],
   send: (values) => manager.translateSection(section.id, values[section.id]),
 );
@@ -44,7 +51,10 @@ Future<bool> translateProduct(
   final groups = product.optionGroups;
   return _translate(
     context,
-    title: '${product.name} en inglés$step',
+    title: tr(
+      '${product.name} en inglés$step',
+      '${product.name} in English$step',
+    ),
     texts: [
       _Text(product.id, product.name, product.nameEn),
       if (product.description case final description?)
@@ -143,13 +153,18 @@ class _EnglishDialogState extends State<_EnglishDialog> {
   @override
   Widget build(BuildContext context) => SendDialog(
     title: widget.title,
-    yes: 'Guardar',
-    busy: 'Guardando…',
+    yes: tr('Guardar', 'Save'),
+    busy: tr('Guardando…', 'Saving…'),
     onSubmit: _send,
     builder: (context, submit) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('Lo que dejes vacío se verá en español.'),
+        Text(
+          tr(
+            'Lo que dejes vacío se verá en español.',
+            'What you leave empty will be shown in Spanish.',
+          ),
+        ),
         for (final (index, text) in widget.texts.indexed) ...[
           const SizedBox(height: 18),
           // Whole, as it is what has to be translated, and read with its field.
@@ -176,8 +191,8 @@ class _EnglishDialogState extends State<_EnglishDialog> {
                   onSubmitted: index == widget.texts.length - 1
                       ? (_) => submit()
                       : null,
-                  decoration: const InputDecoration(
-                    hintText: 'En inglés',
+                  decoration: InputDecoration(
+                    hintText: tr('En inglés', 'In English'),
                     counterText: '',
                   ),
                 ),

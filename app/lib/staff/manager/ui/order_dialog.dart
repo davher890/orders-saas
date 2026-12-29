@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/api_client.dart';
+import '../../../shared/language.dart';
 import '../../../shared/theme.dart';
 import '../../../shared/widgets.dart';
 import '../../ui/edit_dialog.dart';
@@ -61,25 +62,32 @@ class _OrderDialogState extends State<_OrderDialog> {
   @override
   Widget build(BuildContext context) => SendDialog(
     title: widget.title,
-    yes: 'Guardar orden',
-    busy: 'Guardando…',
+    yes: tr('Guardar orden', 'Save positions'),
+    busy: tr('Guardando…', 'Saving…'),
     wide: true,
     onSubmit: _save,
     builder: (context, _) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_changed) ...[
-          const Notice(
+          Notice(
             tone: Tone.waiting,
             icon: Icons.update,
-            title: 'La carta ha cambiado',
-            body:
-                'Alguien la ha cambiado a la vez y no se ha guardado tu orden. '
-                'Esta es la lista de ahora.',
+            title: tr('La carta ha cambiado', 'The menu has changed'),
+            body: tr(
+              'Alguien la ha cambiado a la vez y no se ha guardado tu orden. '
+                  'Esta es la lista de ahora.',
+              'Someone changed it at the same time and your changes were not saved. This is the list as it is now.',
+            ),
           ),
           const SizedBox(height: 14),
         ],
-        const Text('Usa las flechas o arrastra cada fila.'),
+        Text(
+          tr(
+            'Usa las flechas o arrastra cada fila.',
+            'Use the arrows or drag each row.',
+          ),
+        ),
         const SizedBox(height: 12),
         SizedBox(
           height: (MediaQuery.sizeOf(context).height * 0.5).clamp(200, 560),
@@ -141,12 +149,12 @@ class _Row extends StatelessWidget {
         ),
         IconButton(
           onPressed: onUp,
-          tooltip: 'Subir $name',
+          tooltip: tr('Subir $name', 'Move $name up'),
           icon: const Icon(Icons.arrow_upward),
         ),
         IconButton(
           onPressed: onDown,
-          tooltip: 'Bajar $name',
+          tooltip: tr('Bajar $name', 'Move $name down'),
           icon: const Icon(Icons.arrow_downward),
         ),
       ],

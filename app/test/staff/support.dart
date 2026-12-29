@@ -8,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:orders_app/shared/api_client.dart';
 import 'package:orders_app/shared/key_value_store.dart';
+import 'package:orders_app/shared/language.dart';
 import 'package:orders_app/staff/device.dart';
 import 'package:orders_app/staff/merchant_access.dart';
 import 'package:orders_app/staff/staff_session.dart';
@@ -71,6 +72,9 @@ class FakeDevice implements Device {
 
   @override
   void warnBeforeClosing(bool on) => warns = on;
+
+  @override
+  Language pageLanguage = Language.es;
 
   @override
   String? webAddress = 'https://staff.example.test';
@@ -137,6 +141,9 @@ typedef Reply = FutureOr<http.Response> Function();
 class FakeServer {
   final requests = <http.Request>[];
 
+  /// The texts of its replies: what the venue has written.
+  final written = <String>{};
+
   /// The next replies of a route. Once empty, the one of [always].
   final next = <String, List<Reply>>{};
   final always = <String, Reply>{};
@@ -180,6 +187,23 @@ class FakeServer {
   Map<String, Object?> get accountNow => account ?? accountOf(member);
 
   late final http.Client client = MockClient((request) async {
+    final response = await _answer(request);
+    if (response.body.isNotEmpty) _keepTexts(jsonDecode(response.body));
+    return response;
+  });
+
+  void _keepTexts(Object? json) {
+    switch (json) {
+      case final String text when text.length > 2:
+        written.add(text);
+      case final List<Object?> list:
+        list.forEach(_keepTexts);
+      case final Map<String, Object?> map:
+        map.values.forEach(_keepTexts);
+    }
+  }
+
+  Future<http.Response> _answer(http.Request request) async {
     requests.add(request);
     inFlight++;
     if (inFlight > mostInFlight) mostInFlight = inFlight;
@@ -193,7 +217,7 @@ class FakeServer {
     } finally {
       inFlight--;
     }
-  });
+  }
 
   http.Response _default(String route, http.Request request) {
     final parts = route.split('/');

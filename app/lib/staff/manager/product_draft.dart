@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../../shared/allergens.dart';
 import '../../shared/format.dart';
 import '../../shared/ids.dart';
+import '../../shared/language.dart';
 import '../models.dart';
 import 'manager_models.dart';
 
@@ -21,12 +22,21 @@ String priceExample(Currency currency) => currency.number(switch (currency) {
 String? priceProblem(Currency currency, String typed) {
   final cents = currency.parse(typed);
   return currency.refusesDecimalsOf(typed)
-      ? 'En ${currency.code} los precios van sin decimales. Por ejemplo, '
-            '${priceExample(currency)}'
+      ? tr(
+          'En ${currency.code} los precios van sin decimales. Por ejemplo, '
+              '${priceExample(currency)}',
+          'Prices in ${currency.code} have no decimals. For example, ${priceExample(currency)}',
+        )
       : cents == null
-      ? 'Escribe un precio, por ejemplo ${priceExample(currency)}'
+      ? tr(
+          'Escribe un precio, por ejemplo ${priceExample(currency)}',
+          'Enter a price, for example ${priceExample(currency)}',
+        )
       : cents > currency.maxPriceCents
-      ? 'El máximo es ${currency.format(currency.maxPriceCents)}'
+      ? tr(
+          'El máximo es ${currency.format(currency.maxPriceCents)}',
+          'The maximum is ${currency.format(currency.maxPriceCents)}',
+        )
       : null;
 }
 
@@ -40,7 +50,7 @@ String _retyped(String typed, Currency from, Currency to) =>
 
 String describeAllergens(Set<String>? allergens, {required String none}) =>
     allergens == null
-    ? 'Sin indicar'
+    ? tr('Sin indicar', 'Not specified')
     : allergens.isEmpty
     ? none
     : allergenNames(allergens);
@@ -141,7 +151,7 @@ class GroupDraft {
 List<String> _sorted(Set<String>? allergens) => [...?allergens]..sort();
 
 /// Something that is not the same in what is saved and in the form.
-typedef Difference = ({String field, String saved, String mine});
+typedef Difference = ({LocalText field, LocalText saved, LocalText mine});
 
 /// What is being typed in the form of a product. Its identifiers, and those of its
 /// options, are made once: saving again never duplicates anything.
@@ -275,30 +285,48 @@ class ProductDraft {
 
   /// What stops it from being saved, from top to bottom, by field.
   Map<String, String> get problems => {
-    if (name.trim().isEmpty) 'name': 'Escribe el nombre',
+    if (name.trim().isEmpty) 'name': tr('Escribe el nombre', 'Enter the name'),
     'price': ?priceProblem(currency, price) ?? _tooDear,
-    if (sectionId == null) 'section': 'Elige una sección',
-    if (category == null) 'category': 'Elige qué es',
-    if (station == null) 'station': 'Elige dónde se prepara',
+    if (sectionId == null)
+      'section': tr('Elige una sección', 'Choose a section'),
+    if (category == null) 'category': tr('Elige qué es', 'Choose what it is'),
+    if (station == null)
+      'station': tr('Elige dónde se prepara', 'Choose where it is prepared'),
     if (allergens == null)
-      'allergens': 'Marca los que tiene, o «No tiene ninguno»',
+      'allergens': tr(
+        'Marca los que tiene, o «No tiene ninguno»',
+        'Select the ones it has, or “It has none”',
+      ),
     for (final group in groups) ...{
       if (group.name.trim().isEmpty)
-        'group:${group.id}': 'Escribe el nombre del grupo',
+        'group:${group.id}': tr(
+          'Escribe el nombre del grupo',
+          'Enter the name of the group',
+        ),
       if (group.options.isEmpty)
-        'options:${group.id}': 'Añade al menos una opción'
+        'options:${group.id}': tr(
+          'Añade al menos una opción',
+          'Add at least one option',
+        )
       else if (group.maxChoices > group.options.length)
-        'options:${group.id}':
-            'Se pueden elegir ${group.maxChoices}, pero solo hay '
-            '${group.options.length}. Añade opciones o baja el máximo.',
+        'options:${group.id}': tr(
+          'Se pueden elegir ${group.maxChoices}, pero solo hay '
+              '${group.options.length}. Añade opciones o baja el máximo.',
+          '${group.maxChoices} can be chosen, but there are only ${group.options.length}. Add options or lower the maximum.',
+        ),
       for (final option in group.options) ...{
         if (option.name.trim().isEmpty)
-          'option:${option.id}': 'Escribe el nombre de la opción',
+          'option:${option.id}': tr(
+            'Escribe el nombre de la opción',
+            'Enter the name of the option',
+          ),
         if (option.price.trim().isNotEmpty)
           'optionPrice:${option.id}': ?priceProblem(currency, option.price),
         if (option.allergens == null)
-          'optionAllergens:${option.id}':
-              'Marca los que añade, o «No añade alérgenos»',
+          'optionAllergens:${option.id}': tr(
+            'Marca los que añade, o «No añade alérgenos»',
+            'Select the ones it adds, or “It adds no allergens”',
+          ),
       },
     },
   };
@@ -309,8 +337,11 @@ class ProductDraft {
       (sum, group) => sum + group.dearestIn(currency),
     );
     return dearest > _maxUnitCents
-        ? 'Con sus opciones más caras cuesta ${currency.format(dearest)}. Baja el '
-              'precio o los suplementos.'
+        ? tr(
+            'Con sus opciones más caras cuesta ${currency.format(dearest)}. Baja el '
+                'precio o los suplementos.',
+            'With its most expensive options it costs ${currency.format(dearest)}. Lower the price or the extra charges.',
+          )
         : null;
   }
 
@@ -323,53 +354,73 @@ class ProductDraft {
   ) {
     final saved = ProductDraft.edit(section, product, menu.currency);
     String groupsOf(ProductDraft draft) => draft.groups.isEmpty
-        ? 'Ninguna'
+        ? tr('Ninguna', 'None')
         : [for (final group in draft.groups) group.summaryIn(draft.currency)]
               .join('\n');
     // Only the texts are shown, but the identifiers count too.
     final sameGroups =
         jsonEncode(saved.toJson()['option_groups']) ==
         jsonEncode(toJson()['option_groups']);
-    final all = <Difference>[
-      (field: 'Nombre', saved: saved.name.trim(), mine: name.trim()),
-      (
-        field: 'Descripción',
-        saved: _orNone(saved.description),
-        mine: _orNone(description),
+    // In both languages: the conflict stays on the screen if the language changes.
+    Difference difference(
+      LocalText field,
+      String Function() saved,
+      String Function() mine,
+    ) => (field: field, saved: LocalText.of(saved), mine: LocalText.of(mine));
+    final all = [
+      difference(
+        const LocalText('Nombre', 'Name'),
+        () => saved.name.trim(),
+        () => name.trim(),
       ),
-      (
-        field: 'Precio',
-        saved: menu.currency.format(product.priceCents),
-        mine: currency.format(priceCents ?? 0),
+      difference(
+        const LocalText('Descripción', 'Description'),
+        () => _orNone(saved.description),
+        () => _orNone(description),
       ),
-      (
-        field: 'Sección',
-        saved: section.name,
-        mine: menu.section(sectionId)?.name ?? '',
+      difference(
+        const LocalText('Precio', 'Price'),
+        () => menu.currency.format(product.priceCents),
+        () => currency.format(priceCents ?? 0),
       ),
-      (
-        field: 'Qué es',
-        saved: product.category.label,
-        mine: category?.label ?? '',
+      difference(
+        const LocalText('Sección', 'Section'),
+        () => section.name,
+        () => menu.section(sectionId)?.name ?? '',
       ),
-      (
-        field: 'Se prepara en',
-        saved: product.station.label,
-        mine: station?.label ?? '',
+      difference(
+        const LocalText('Qué es', 'What it is'),
+        () => product.category.label,
+        () => category?.label ?? '',
       ),
-      (
-        field: 'Alérgenos',
-        saved: describeAllergens(product.allergens, none: 'Sin alérgenos'),
-        mine: describeAllergens(allergens, none: 'Sin alérgenos'),
+      difference(
+        const LocalText('Se prepara en', 'Prepared in'),
+        () => product.station.label,
+        () => station?.label ?? '',
+      ),
+      difference(
+        const LocalText('Alérgenos', 'Allergens'),
+        () => describeAllergens(
+          product.allergens,
+          none: tr('Sin alérgenos', 'No allergens'),
+        ),
+        () => describeAllergens(
+          allergens,
+          none: tr('Sin alérgenos', 'No allergens'),
+        ),
       ),
     ];
     return [
-      ...all.where((difference) => difference.saved != difference.mine),
+      ...all.where((one) => one.saved.es != one.mine.es),
       if (!sameGroups)
-        (field: 'Opciones', saved: groupsOf(saved), mine: groupsOf(this)),
+        difference(
+          const LocalText('Opciones', 'Options'),
+          () => groupsOf(saved),
+          () => groupsOf(this),
+        ),
     ];
   }
 
   static String _orNone(String text) =>
-      text.trim().isEmpty ? 'Ninguna' : text.trim();
+      text.trim().isEmpty ? tr('Ninguna', 'None') : text.trim();
 }

@@ -1,9 +1,9 @@
 import { sql } from 'drizzle-orm'
 import { logError, queryRows, withDb, type Db, type DbContext } from '../db/client'
 import { readVapidKeys } from './config'
-import { removeGonePhones } from './devices'
-import { alertMessage } from './message'
-import { sendPush, vapidHeader, type Phone, type VapidKeys } from './web-push'
+import { removeGonePhones, type Device } from './devices'
+import { alertMessage, type Language } from './message'
+import { sendPush, vapidHeader, type VapidKeys } from './web-push'
 
 /*
  * The alerts of the open tasks: at once, at 30 s, 60 s and 2 min, and then every 2 min until
@@ -23,7 +23,7 @@ export type Alert = {
   notify_count: number
   /** Since the customer began to wait, not since the task was last released. */
   waiting_seconds: number
-  phones: Phone[]
+  phones: Device[]
 }
 
 /** Messages per run. Workers Free allows 50 requests and 10 ms of CPU to each one. */
@@ -75,7 +75,7 @@ export function claimDueAlerts(db: Db, merchantId?: string): Promise<Alert[]> {
       )
       select c.*, (
         select coalesce(jsonb_agg(jsonb_build_object(
-            'endpoint', d.endpoint, 'p256dh', d.p256dh, 'auth', d.auth)
+            'endpoint', d.endpoint, 'p256dh', d.p256dh, 'auth', d.auth, 'language', d.language)
           order by sm.on_shift_since, d.id), '[]')
         from orders.staff_members sm
         join orders.staff_devices d on d.staff_member_id = sm.id and d.merchant_id = sm.merchant_id
@@ -110,8 +110,12 @@ export async function readNextAlert(db: Db, merchantId: string): Promise<number 
 export async function sendAlerts(c: DbContext, vapid: VapidKeys, alerts: Alert[]): Promise<void> {
   try {
     const messages = alerts.flatMap((alert) => {
-      const message = alertMessage(alert, c.env.WEB_URL)
-      return alert.phones.slice(0, MAX_PHONES).map((phone) => ({ alert, message, phone }))
+      // Once for each language, not for each phone.
+      const written: Partial<Record<Language, string>> = {}
+      return alert.phones.slice(0, MAX_PHONES).map((phone) => {
+        const message = (written[phone.language] ??= alertMessage(alert, phone.language, c.env.WEB_URL))
+        return { alert, message, phone }
+      })
     })
     // Before sending at once, so that the messages share it instead of signing one each.
     for (const { phone } of messages) await vapidHeader(vapid, phone.endpoint)

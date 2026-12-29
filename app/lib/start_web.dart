@@ -17,7 +17,7 @@ Future<void> _start() async {
       await customer.startCustomer();
     } else {
       await staff.loadLibrary();
-      staff.startStaff();
+      await staff.startStaff();
     }
   } catch (_) {
     // `index.html` says that it has not been possible, with a button to try again.

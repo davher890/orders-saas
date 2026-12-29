@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/language.dart';
 import '../../../shared/theme.dart';
 import '../../../shared/widgets.dart';
 import '../../staff_controller.dart';
@@ -36,9 +37,12 @@ class ManagerHome extends StatelessWidget {
             steps: [
               (
                 done: hasTables,
-                title: 'Crea las mesas',
-                body: 'Cada una tiene su QR para imprimir.',
-                label: 'Crear mesas',
+                title: tr('Crea las mesas', 'Create the tables'),
+                body: tr(
+                  'Cada una tiene su QR para imprimir.',
+                  'Each one has its own QR code to print.',
+                ),
+                label: tr('Crear mesas', 'Create tables'),
                 run: () async {
                   await createTables(context, manager);
                   if (manager.hasTables ?? false) {
@@ -48,16 +52,22 @@ class ManagerHome extends StatelessWidget {
               ),
               (
                 done: hasMenu,
-                title: 'Crea la carta',
-                body: 'Una sección con al menos un producto.',
-                label: 'Ir a la carta',
+                title: tr('Crea la carta', 'Create the menu'),
+                body: tr(
+                  'Una sección con al menos un producto.',
+                  'A section with at least one product.',
+                ),
+                label: tr('Ir a la carta', 'Go to the menu'),
                 run: () => manager.go(const ManagerPlace.menu()),
               ),
               (
                 done: onShift ?? false,
-                title: 'Empieza el turno',
-                body: 'Sin nadie en turno, los clientes no pueden pedir.',
-                label: 'Empezar turno',
+                title: tr('Empieza el turno', 'Start your shift'),
+                body: tr(
+                  'Sin nadie en turno, los clientes no pueden pedir.',
+                  'With nobody on shift, customers cannot order.',
+                ),
+                label: tr('Empezar turno', 'Start shift'),
                 run: controller.changingShift
                     ? null
                     : () => controller.setShift(true),
@@ -69,14 +79,17 @@ class ManagerHome extends StatelessWidget {
           Notice(
             tone: Tone.waiting,
             icon: Icons.schedule,
-            title: 'No hay nadie en turno',
-            body: 'Los clientes ven la carta, pero no pueden pedir.',
+            title: tr('No hay nadie en turno', 'Nobody is on shift'),
+            body: tr(
+              'Los clientes ven la carta, pero no pueden pedir.',
+              'Customers can see the menu, but cannot order.',
+            ),
             actions: [
               FilledButton(
                 onPressed: controller.changingShift
                     ? null
                     : () => controller.setShift(true),
-                child: const Text('Empezar turno'),
+                child: Text(tr('Empezar turno', 'Start shift')),
               ),
             ],
           ),
@@ -88,7 +101,7 @@ class ManagerHome extends StatelessWidget {
             for (final MapEntry(key: page, value: area) in managerAreas.entries)
               _AreaCard(
                 icon: area.icon,
-                label: area.label,
+                label: area.label.shown,
                 detail: _detail(page),
                 onTap: () => manager.go(ManagerPlace(page)),
               ),
@@ -96,15 +109,21 @@ class ManagerHome extends StatelessWidget {
             if (manager.venue.data case final venue?) ...[
               _AreaCard(
                 icon: Icons.star_outline,
-                label: 'Reseñas en Google',
+                label: tr('Reseñas en Google', 'Google reviews'),
                 detail: venue.reviewUrl == null
-                    ? 'Pídelas al cerrar cada mesa'
-                    : 'Se piden al cerrar cada mesa',
+                    ? tr(
+                        'Pídelas al cerrar cada mesa',
+                        'Ask for them when a table is closed',
+                      )
+                    : tr(
+                        'Se piden al cerrar cada mesa',
+                        'Asked for when a table is closed',
+                      ),
                 onTap: () => editReviewLink(context, manager),
               ),
               _AreaCard(
                 icon: Icons.payments_outlined,
-                label: 'Divisa',
+                label: tr('Divisa', 'Currency'),
                 detail: currencyName(venue.currency),
                 onTap: () => editCurrency(context, manager, venue.currency),
               ),
@@ -123,27 +142,51 @@ class ManagerHome extends StatelessWidget {
     switch (page) {
       case ManagerPage.tables:
         final tables = manager.tables.data;
-        if (tables == null) return 'Crear mesas e imprimir su QR';
+        if (tables == null) {
+          return tr(
+            'Crear mesas e imprimir su QR',
+            'Create tables and print their QR codes',
+          );
+        }
         return _count(
           tables.where((table) => table.isActive).length,
-          'mesa activa',
-          'mesas activas',
+          tr('mesa activa', 'active table'),
+          tr('mesas activas', 'active tables'),
         );
       case ManagerPage.menu:
         final menu = manager.menu.data;
-        if (menu == null) return 'Secciones, productos y agotados';
-        return '${_count(menu.active.length, 'sección', 'secciones')} y '
-            '${_count(menu.visibleProducts, 'producto', 'productos')}';
+        if (menu == null) {
+          return tr(
+            'Secciones, productos y agotados',
+            'Sections, products and what is sold out',
+          );
+        }
+        return tr(
+          '${_count(menu.active.length, 'sección', 'secciones')} y '
+              '${_count(menu.visibleProducts, 'producto', 'productos')}',
+          '${_count(menu.active.length, 'section', 'sections')} and ${_count(menu.visibleProducts, 'product', 'products')}',
+        );
       case ManagerPage.staff:
         final staff = manager.staff.data;
-        if (staff == null) return 'Invitar y cambiar puestos';
+        if (staff == null) {
+          return tr(
+            'Invitar y cambiar puestos',
+            'Invite people and change roles',
+          );
+        }
         final active = staff.where((person) => person.isActive);
-        return '${_count(active.length, 'persona', 'personas')}, '
-            '${active.where((p) => p.onShiftSince != null).length} en turno';
+        return tr(
+          '${_count(active.length, 'persona', 'personas')}, '
+              '${active.where((p) => p.onShiftSince != null).length} en turno',
+          '${_count(active.length, 'person', 'people')}, ${active.where((p) => p.onShiftSince != null).length} on shift',
+        );
       case ManagerPage.stats:
-        return 'Cómo va el día, en todos tus locales';
+        return tr(
+          'Cómo va el día, en todos tus locales',
+          'How the day is going, at all your venues',
+        );
       default:
-        return 'En curso e historial';
+        return tr('En curso e historial', 'In progress and history');
     }
   }
 }
@@ -171,7 +214,9 @@ class _Guide extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Heading('Para empezar a recibir pedidos'),
+          Heading(
+            tr('Para empezar a recibir pedidos', 'To start taking orders'),
+          ),
           for (final (index, step) in steps.indexed) ...[
             const Divider(height: 29),
             Row(
@@ -180,7 +225,9 @@ class _Guide extends StatelessWidget {
                 Icon(
                   step.done ? Icons.check_circle : Icons.circle_outlined,
                   color: step.done ? AppColors.success : AppColors.outline,
-                  semanticLabel: step.done ? 'Hecho' : 'Pendiente',
+                  semanticLabel: step.done
+                      ? tr('Hecho', 'Done')
+                      : tr('Pendiente', 'To do'),
                 ),
                 const SizedBox(width: 12),
                 Expanded(

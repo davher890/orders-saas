@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/language.dart';
 import '../../../shared/theme.dart';
 import '../../../shared/widgets.dart';
 import '../../device.dart';
@@ -43,15 +44,23 @@ class ManagedTablesPage extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: const Text('No se puede imprimir desde aquí'),
-        content: const Text(
-          'Entra en la aplicación desde el navegador de un ordenador con '
-          'impresora e inténtalo otra vez.',
+        title: Text(
+          tr(
+            'No se puede imprimir desde aquí',
+            'It cannot be printed from here',
+          ),
+        ),
+        content: Text(
+          tr(
+            'Entra en la aplicación desde el navegador de un ordenador con '
+                'impresora e inténtalo otra vez.',
+            'Open the app in the browser of a computer with a printer and try again.',
+          ),
         ),
         actions: [
           FilledButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Entendido'),
+            child: Text(tr('Entendido', 'Got it')),
           ),
         ],
       ),
@@ -62,9 +71,9 @@ class ManagedTablesPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final active = [...?manager.tables.data?.where((table) => table.isActive)];
     return ManagerScaffold(
-      title: 'Mesas y QR',
+      title: tr('Mesas y QR', 'Tables and QR codes'),
       back: (
-        label: 'Gestión',
+        label: tr('Gestión', 'Manage'),
         go: () => manager.go(ManagerPlace.home),
         always: false,
       ),
@@ -75,13 +84,15 @@ class ManagedTablesPage extends StatelessWidget {
             onPressed: () => _print(context, active),
             icon: const Icon(Icons.print_outlined),
             label: Text(
-              active.length == 1 ? 'Imprimir el QR' : 'Imprimir todos los QR',
+              active.length == 1
+                  ? tr('Imprimir el QR', 'Print the QR code')
+                  : tr('Imprimir todos los QR', 'Print all the QR codes'),
             ),
           ),
           FilledButton.icon(
             onPressed: () => createTables(context, manager),
             icon: const Icon(Icons.add),
-            label: const Text('Crear mesas'),
+            label: Text(tr('Crear mesas', 'Create tables')),
           ),
         ],
       ],
@@ -90,16 +101,21 @@ class ManagedTablesPage extends StatelessWidget {
           Notice(
             tone: Tone.waiting,
             icon: Icons.computer,
-            title: 'Estos QR solo funcionan en este ordenador',
-            body:
-                'Es una versión de prueba: apuntan a ${webUrl(device)} y un móvil '
-                'no puede abrirlos. No los pongas en las mesas.',
+            title: tr(
+              'Estos QR solo funcionan en este ordenador',
+              'These QR codes only work on this computer',
+            ),
+            body: tr(
+              'Es una versión de prueba: apuntan a ${webUrl(device)} y un móvil '
+                  'no puede abrirlos. No los pongas en las mesas.',
+              'This is a test version: they point to ${webUrl(device)} and a phone cannot open them. Do not put them on the tables.',
+            ),
           ),
           const SizedBox(height: 16),
         ],
         Loaded(
           loader: manager.tables,
-          what: 'las mesas',
+          what: tr('las mesas', 'the tables'),
           builder: (tables) => _list(context, tables, active),
         ),
       ],
@@ -118,14 +134,16 @@ class ManagedTablesPage extends StatelessWidget {
         if (active.isEmpty)
           EmptyState(
             icon: Icons.table_bar_outlined,
-            title: 'Todavía no hay mesas',
-            body:
-                'Cada mesa tiene su propio QR. Puedes crear varias a la vez, por '
-                'ejemplo de Terraza 1 a Terraza 12.',
+            title: tr('Todavía no hay mesas', 'There are no tables yet'),
+            body: tr(
+              'Cada mesa tiene su propio QR. Puedes crear varias a la vez, por '
+                  'ejemplo de Terraza 1 a Terraza 12.',
+              'Each table has its own QR code. You can create several at once, for example from Terrace 1 to Terrace 12.',
+            ),
             action: FilledButton.icon(
               onPressed: () => createTables(context, manager),
               icon: const Icon(Icons.add),
-              label: const Text('Crear mesas'),
+              label: Text(tr('Crear mesas', 'Create tables')),
             ),
           )
         else
@@ -145,7 +163,7 @@ class ManagedTablesPage extends StatelessWidget {
         if (retired.isNotEmpty) ...[
           const SizedBox(height: 24),
           RetiredList(
-            title: 'Mesas retiradas',
+            title: tr('Mesas retiradas', 'Archived tables'),
             rows: [
               for (final table in retired)
                 (
@@ -179,11 +197,13 @@ class _TableCard extends StatelessWidget {
   Future<void> _retire(BuildContext context) async {
     if (await askFirst(
       context,
-      title: '¿Retirar ${table.label}?',
-      body:
-          'Su QR dejará de funcionar. Los pedidos anteriores se conservan y '
-          'puedes restaurarla cuando quieras, con el mismo QR.',
-      yes: 'Retirar mesa',
+      title: tr('¿Retirar ${table.label}?', 'Archive ${table.label}?'),
+      body: tr(
+        'Su QR dejará de funcionar. Los pedidos anteriores se conservan y '
+            'puedes restaurarla cuando quieras, con el mismo QR.',
+        'Its QR code will stop working. Past orders are kept and you can restore it whenever you like, with the same QR code.',
+      ),
+      yes: tr('Retirar mesa', 'Archive table'),
       danger: true,
     )) {
       await manager.setTableActive(table, false);
@@ -193,15 +213,20 @@ class _TableCard extends StatelessWidget {
   Future<void> _renew(BuildContext context) async {
     if (await askFirst(
       context,
-      title: '¿Renovar el QR de ${table.label}?',
-      body:
-          'El QR impreso dejará de servir en este momento y tendrás que '
-          'imprimir y colocar el nuevo. Hazlo si alguien pide desde fuera con '
-          'una foto del QR. No se puede deshacer.'
-          '${table.inUse ? '\n\nLa mesa está ocupada: sus clientes seguirán '
-                    'viendo su pedido, pero para pedir más tendrán que escanear '
-                    'el nuevo.' : ''}',
-      yes: 'Renovar QR',
+      title: tr(
+        '¿Renovar el QR de ${table.label}?',
+        'Renew the QR code of ${table.label}?',
+      ),
+      body: tr(
+        'El QR impreso dejará de servir en este momento y tendrás que '
+            'imprimir y colocar el nuevo. Hazlo si alguien pide desde fuera con '
+            'una foto del QR. No se puede deshacer.'
+            '${table.inUse ? '\n\nLa mesa está ocupada: sus clientes seguirán '
+                      'viendo su pedido, pero para pedir más tendrán que escanear '
+                      'el nuevo.' : ''}',
+        'The printed QR code will stop working immediately, and you will have to print the new one and put it in place. Do it if someone is ordering from elsewhere with a photo of the QR code. This cannot be undone.${table.inUse ? '\n\nThe table is in use: its customers will still see their order, but to order more they will have to scan the new one.' : ''}',
+      ),
+      yes: tr('Renovar QR', 'Renew QR code'),
       danger: true,
     )) {
       await manager.renewQr(table);
@@ -230,14 +255,14 @@ class _TableCard extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: table.inUse
-                      ? const Tag(
+                      ? Tag(
                           icon: Icons.groups_outlined,
-                          label: 'Ocupada',
+                          label: tr('Ocupada', 'In use'),
                           color: AppColors.ink,
                         )
-                      : const Tag(
+                      : Tag(
                           icon: Icons.circle_outlined,
-                          label: 'Libre',
+                          label: tr('Libre', 'Free'),
                           color: AppColors.inkSoft,
                         ),
                 ),
@@ -261,8 +286,13 @@ class _TableCard extends StatelessWidget {
                         ),
                   icon: const Icon(Icons.qr_code_2),
                   label: Text(
-                    busy ? 'Cambiando…' : 'Ver QR',
-                    semanticsLabel: 'Ver el QR de ${table.label}',
+                    busy
+                        ? tr('Cambiando…', 'Changing…')
+                        : tr('Ver QR', 'QR code'),
+                    semanticsLabel: tr(
+                      'Ver el QR de ${table.label}',
+                      'See the QR code of ${table.label}',
+                    ),
                   ),
                 ),
               ),
@@ -273,13 +303,16 @@ class _TableCard extends StatelessWidget {
                 actions: [
                   (
                     icon: Icons.edit_outlined,
-                    label: 'Cambiar nombre',
+                    label: tr('Cambiar nombre', 'Rename'),
                     danger: false,
                     run: () => editName(
                       context,
-                      title: 'Cambiar nombre',
-                      label: 'Nombre de la mesa',
-                      help: 'El QR sigue siendo el mismo.',
+                      title: tr('Cambiar nombre', 'Rename'),
+                      label: tr('Nombre de la mesa', 'Name of the table'),
+                      help: tr(
+                        'El QR sigue siendo el mismo.',
+                        'The QR code stays the same.',
+                      ),
                       initial: table.label,
                       maxLength: maxTableName,
                       send: (label) => manager.renameTable(table, label),
@@ -287,20 +320,20 @@ class _TableCard extends StatelessWidget {
                   ),
                   (
                     icon: Icons.print_outlined,
-                    label: 'Imprimir QR',
+                    label: tr('Imprimir QR', 'Print QR code'),
                     danger: false,
                     run: onPrint,
                   ),
                   (
                     icon: Icons.autorenew,
-                    label: 'Renovar QR',
+                    label: tr('Renovar QR', 'Renew QR code'),
                     // Unlike withdrawing the table, there is no way back.
                     danger: true,
                     run: () => _renew(context),
                   ),
                   (
                     icon: Icons.archive_outlined,
-                    label: 'Retirar mesa',
+                    label: tr('Retirar mesa', 'Archive table'),
                     danger: true,
                     run: () => _retire(context),
                   ),
@@ -338,7 +371,13 @@ class _QrDialog extends StatelessWidget {
         width: side,
         child: Column(
           children: [
-            QrView(text: link, label: 'Código QR de ${table.label}'),
+            QrView(
+              text: link,
+              label: tr(
+                'Código QR de ${table.label}',
+                'QR code of ${table.label}',
+              ),
+            ),
             const SizedBox(height: 8),
             SelectableText(
               link,
@@ -352,11 +391,11 @@ class _QrDialog extends StatelessWidget {
         OutlinedButton.icon(
           onPressed: onPrint,
           icon: const Icon(Icons.print_outlined),
-          label: const Text('Imprimir'),
+          label: Text(tr('Imprimir', 'Print')),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cerrar'),
+          child: Text(tr('Cerrar', 'Close')),
         ),
       ],
     );
@@ -399,19 +438,35 @@ class _CreateTablesDialogState extends State<_CreateTablesDialog> {
     final from = int.tryParse(_from.text.trim());
     final to = int.tryParse(_to.text.trim());
     if (from == null || to == null || from < 0) {
-      return 'Escribe dos números, por ejemplo del 1 al 12';
+      return tr(
+        'Escribe dos números, por ejemplo del 1 al 12',
+        'Enter two numbers, for example from 1 to 12',
+      );
     }
-    if (to < from) return 'El último número no puede ser menor que el primero';
+    if (to < from) {
+      return tr(
+        'El último número no puede ser menor que el primero',
+        'The last number cannot be lower than the first',
+      );
+    }
     if (to - from >= maxNewTables) {
-      return 'Crea como mucho $maxNewTables mesas cada vez';
+      return tr(
+        'Crea como mucho $maxNewTables mesas cada vez',
+        'Create no more than $maxNewTables tables at a time',
+      );
     }
     return null;
   }
 
   String? get _nameError {
-    if (_name.text.trim().isEmpty) return 'Escribe un nombre';
+    if (_name.text.trim().isEmpty) {
+      return tr('Escribe un nombre', 'Enter a name');
+    }
     return _labels.any((label) => label.length > maxTableName)
-        ? 'Es demasiado largo: caben $maxTableName caracteres con el número'
+        ? tr(
+            'Es demasiado largo: caben $maxTableName caracteres con el número',
+            'It is too long: there is room for $maxTableName characters including the number',
+          )
         : null;
   }
 
@@ -447,13 +502,13 @@ class _CreateTablesDialogState extends State<_CreateTablesDialog> {
     ];
     final taken = labels.length - fresh.length;
     return SendDialog(
-      title: 'Crear mesas',
+      title: tr('Crear mesas', 'Create tables'),
       yes: fresh.length > 1
-          ? 'Crear ${fresh.length} mesas'
+          ? tr('Crear ${fresh.length} mesas', 'Create ${fresh.length} tables')
           : _several && labels.isEmpty
-          ? 'Crear mesas'
-          : 'Crear mesa',
-      busy: 'Creando…',
+          ? tr('Crear mesas', 'Create tables')
+          : tr('Crear mesa', 'Create table'),
+      busy: tr('Creando…', 'Creating…'),
       onSubmit: _create,
       builder: (context, submit) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -463,13 +518,13 @@ class _CreateTablesDialogState extends State<_CreateTablesDialog> {
             runSpacing: 8,
             children: [
               PickButton(
-                label: 'Varias a la vez',
+                label: tr('Varias a la vez', 'Several at once'),
                 single: true,
                 picked: _several,
                 onPressed: () => setState(() => _several = true),
               ),
               PickButton(
-                label: 'Una mesa',
+                label: tr('Una mesa', 'One table'),
                 single: true,
                 picked: !_several,
                 onPressed: () => setState(() => _several = false),
@@ -487,8 +542,12 @@ class _CreateTablesDialogState extends State<_CreateTablesDialog> {
                 : TextInputAction.done,
             onSubmitted: _several ? null : (_) => submit(),
             decoration: InputDecoration(
-              labelText: _several ? 'Nombre común' : 'Nombre de la mesa',
-              hintText: _several ? 'Terraza' : 'Barra izquierda',
+              labelText: _several
+                  ? tr('Nombre común', 'Shared name')
+                  : tr('Nombre de la mesa', 'Name of the table'),
+              hintText: _several
+                  ? tr('Terraza', 'Terrace')
+                  : tr('Barra izquierda', 'Left end of the bar'),
               errorText: _checking ? _nameError : null,
               errorMaxLines: 3,
               counterText: '',
@@ -499,9 +558,13 @@ class _CreateTablesDialogState extends State<_CreateTablesDialog> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(child: _number(_from, 'Del número')),
+                Expanded(
+                  child: _number(_from, tr('Del número', 'From number')),
+                ),
                 const SizedBox(width: 12),
-                Expanded(child: _number(_to, 'Al número', submit)),
+                Expanded(
+                  child: _number(_to, tr('Al número', 'To number'), submit),
+                ),
               ],
             ),
             if (_rangeError case final error?) FieldError(error),
@@ -509,17 +572,26 @@ class _CreateTablesDialogState extends State<_CreateTablesDialog> {
           if (labels.isNotEmpty) ...[
             const SizedBox(height: 18),
             Text(switch (fresh.length) {
-              0 => 'No hay nada que crear',
-              1 => 'Se creará 1 mesa:',
-              final count => 'Se crearán $count mesas:',
+              0 => tr('No hay nada que crear', 'There is nothing to create'),
+              1 => tr('Se creará 1 mesa:', '1 table will be created:'),
+              final count => tr(
+                'Se crearán $count mesas:',
+                '$count tables will be created:',
+              ),
             }, style: text.titleSmall),
             if (fresh.isNotEmpty) Text(_short(fresh)),
             if (taken > 0) ...[
               const SizedBox(height: 8),
               Text(
                 taken == 1
-                    ? '1 ya existe y se queda como está.'
-                    : '$taken ya existen y se quedan como están.',
+                    ? tr(
+                        '1 ya existe y se queda como está.',
+                        '1 already exists and stays as it is.',
+                      )
+                    : tr(
+                        '$taken ya existen y se quedan como están.',
+                        '$taken already exist and stay as they are.',
+                      ),
                 style: text.bodySmall,
               ),
             ],

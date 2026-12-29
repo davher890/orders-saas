@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/api_client.dart';
+import '../../shared/language.dart';
 import '../../shared/theme.dart';
 import '../../shared/widgets.dart';
 import '../manager/manager_controller.dart';
@@ -132,7 +133,7 @@ class _SendDialogState extends State<SendDialog> {
       actions: [
         OutlinedButton(
           onPressed: _sending ? null : _back,
-          child: const Text('Volver'),
+          child: Text(tr('Volver', 'Back')),
         ),
         FilledButton(
           onPressed: _sending ? null : _submit,
@@ -141,7 +142,7 @@ class _SendDialogState extends State<SendDialog> {
             _sending
                 ? widget.busy
                 : _problem is ApiUnavailable
-                ? 'Reintentar'
+                ? tr('Reintentar', 'Try again')
                 : widget.yes,
             textAlign: TextAlign.center,
           ),
@@ -165,8 +166,15 @@ class ManagerProblem extends StatelessWidget {
     return Notice(
       tone: text == null ? Tone.danger : Tone.info,
       icon: text == null ? Icons.error_outline : Icons.info_outline,
-      title: text?.title ?? 'No se ha podido hacer',
-      body: text?.body ?? 'Comprueba cómo está ahora e inténtalo otra vez.',
+      title:
+          text?.title.shown ??
+          tr('No se ha podido hacer', 'It could not be done'),
+      body:
+          text?.body.shown ??
+          tr(
+            'Comprueba cómo está ahora e inténtalo otra vez.',
+            'Check how it is now and try again.',
+          ),
     );
   }
 }
@@ -178,8 +186,8 @@ Future<bool> editName(
   required String label,
   String initial = '',
   String? help,
-  String yes = 'Guardar',
-  String busy = 'Guardando…',
+  String? yes,
+  String? busy,
   required int maxLength,
   required Future<String?> Function(String name) send,
 }) async =>
@@ -190,8 +198,8 @@ Future<bool> editName(
         label: label,
         initial: initial,
         help: help,
-        yes: yes,
-        busy: busy,
+        yes: yes ?? tr('Guardar', 'Save'),
+        busy: busy ?? tr('Guardando…', 'Saving…'),
         maxLength: maxLength,
         send: send,
       ),
@@ -239,7 +247,11 @@ class _NameDialogState extends State<_NameDialog> {
 
   Future<bool> _send() async {
     final name = _name.text.trim();
-    setState(() => _error = name.isEmpty ? 'Escribe un nombre' : null);
+    setState(
+      () => _error = name.isEmpty
+          ? tr('Escribe un nombre', 'Enter a name')
+          : null,
+    );
     if (name.isEmpty) return false;
     final error = await widget.send(name);
     if (mounted) setState(() => _error = error);

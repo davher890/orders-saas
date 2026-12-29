@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/api_client.dart';
+import '../../shared/language.dart';
 import '../../shared/widgets.dart';
 import '../device.dart';
 import '../entry.dart';
@@ -58,14 +59,18 @@ class _AccessPageState extends State<AccessPage> {
     final info = _info;
     if (problem is ApiError) {
       return EntryScaffold(
-        title: 'Este QR no sirve',
-        subtitle:
-            'Puede que haya caducado o que ya se haya usado. Pide otro a tu '
-            'encargado o encargada.',
+        title: tr('Este QR no sirve', 'This QR code does not work'),
+        subtitle: tr(
+          'Puede que haya caducado o que ya se haya usado. Pide otro a tu '
+              'encargado o encargada.',
+          'It may have expired or have been used already. Ask your manager for another one.',
+        ),
         children: [
           FilledButton(
             onPressed: _entry.dismissAccess,
-            child: const Text('Continuar sin el QR'),
+            child: Text(
+              tr('Continuar sin el QR', 'Continue without the QR code'),
+            ),
           ),
         ],
       );
@@ -76,18 +81,21 @@ class _AccessPageState extends State<AccessPage> {
           child: problem is ApiUnavailable
               ? MessageScreen(
                   icon: Icons.wifi_off,
-                  title: 'No podemos comprobar el QR',
-                  body: unavailableNotice(problem).body,
+                  title: tr(
+                    'No podemos comprobar el QR',
+                    'We cannot check the QR code',
+                  ),
+                  body: unavailableNotice(problem).body.shown,
                   action: FilledButton(
                     onPressed: _busy ? null : _lookUp,
-                    child: const Text('Reintentar'),
+                    child: Text(tr('Reintentar', 'Try again')),
                   ),
                 )
-              : const MessageScreen(
+              : MessageScreen(
                   icon: Icons.hourglass_top,
                   busy: true,
-                  title: 'Comprobando el QR…',
-                  body: 'Un momento.',
+                  title: tr('Comprobando el QR…', 'Checking the QR code…'),
+                  body: tr('Un momento.', 'One moment.'),
                 ),
         ),
       );
@@ -95,25 +103,40 @@ class _AccessPageState extends State<AccessPage> {
     final text = Theme.of(context).textTheme;
     final previous = _entry.session.account?.name;
     return EntryScaffold(
-      title: 'Hola, ${info.name}',
-      subtitle: 'Vas a entrar en ${info.merchantName}.',
+      title: tr('Hola, ${info.name}', 'Hello, ${info.name}'),
+      subtitle: tr(
+        'Vas a entrar en ${info.merchantName}.',
+        'You are about to join ${info.merchantName}.',
+      ),
       notice: problem is ApiUnavailable ? unavailableNotice(problem) : null,
       children: [
-        Text('Tu puesto: ${info.role.label}', style: text.titleMedium),
+        Text(
+          tr('Tu puesto: ${info.role.label}', 'Your role: ${info.role.label}'),
+          style: text.titleMedium,
+        ),
         const SizedBox(height: 2),
         Text(roleSummary(info.role), style: text.bodyMedium),
         const SizedBox(height: 14),
         Text(
-          'Este móvil te recordará: no necesitas correo ni contraseña. Si no eres '
-          '${info.name}, no sigas.',
+          tr(
+            'Este móvil te recordará: no necesitas correo ni contraseña. Si no eres '
+                '${info.name}, no sigas.',
+            'This phone will remember you: you need no email address or password. If you are not ${info.name}, do not continue.',
+          ),
         ),
         if (previous != null) ...[
           const SizedBox(height: 14),
           Notice(
             tone: Tone.waiting,
             icon: Icons.logout,
-            title: 'Se cerrará la sesión de $previous',
-            body: 'Es la que está abierta ahora en este dispositivo.',
+            title: tr(
+              'Se cerrará la sesión de $previous',
+              '$previous will be signed out',
+            ),
+            body: tr(
+              'Es la que está abierta ahora en este dispositivo.',
+              'That is who is signed in on this device now.',
+            ),
           ),
         ],
         if (info.hasAlerts &&
@@ -127,12 +150,16 @@ class _AccessPageState extends State<AccessPage> {
         const SizedBox(height: 24),
         FilledButton(
           onPressed: _busy ? null : () => _run(_entry.useAccess),
-          child: Text(_busy ? 'Entrando…' : 'Entrar como ${info.name}'),
+          child: Text(
+            _busy
+                ? tr('Entrando…', 'Signing in…')
+                : tr('Entrar como ${info.name}', 'Sign in as ${info.name}'),
+          ),
         ),
         const SizedBox(height: 8),
         TextButton(
           onPressed: _busy ? null : _entry.dismissAccess,
-          child: const Text('Ahora no'),
+          child: Text(tr('Ahora no', 'Not now')),
         ),
       ],
     );

@@ -172,7 +172,7 @@ class Entry extends ChangeNotifier {
       ...uri.pathSegments.where((segment) => segment.isNotEmpty),
     ];
     final path = segments.firstOrNull;
-    final first = '/$path' == staffEntrance ? null : path;
+    final first = isStaffEntrance('/$path') ? null : path;
     final isLink = first == 'invite' || first == 'enter';
     final token = isLink ? invitationToken(uri.fragment) : null;
     if (token != null) {

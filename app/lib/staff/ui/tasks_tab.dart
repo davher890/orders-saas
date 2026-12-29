@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/format.dart';
+import '../../shared/language.dart';
 import '../../shared/theme.dart';
 import '../../shared/widgets.dart';
 import '../models.dart';
@@ -19,7 +20,10 @@ class TasksTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final list = controller.tasks.data;
     if (list == null) {
-      return FeedPlaceholder(feed: controller.tasks, what: 'los avisos');
+      return FeedPlaceholder(
+        feed: controller.tasks,
+        what: tr('los avisos', 'the alerts'),
+      );
     }
     final text = Theme.of(context).textTheme;
     final open = <StaffTask>[], mine = <StaffTask>[], others = <StaffTask>[];
@@ -53,16 +57,18 @@ class TasksTab extends StatelessWidget {
                 Notice(
                   tone: Tone.info,
                   icon: Icons.schedule,
-                  title: 'Estás fuera de turno',
-                  body:
-                      'Puedes ver los avisos, pero para aceptarlos tienes que '
-                      'empezar tu turno.',
+                  title: tr('Estás fuera de turno', 'You are off shift'),
+                  body: tr(
+                    'Puedes ver los avisos, pero para aceptarlos tienes que '
+                        'empezar tu turno.',
+                    'You can see the alerts, but to accept them you have to start your shift.',
+                  ),
                   actions: [
                     FilledButton(
                       onPressed: controller.changingShift
                           ? null
                           : () => controller.setShift(true),
-                      child: const Text('Empezar turno'),
+                      child: Text(tr('Empezar turno', 'Start shift')),
                     ),
                   ],
                 ),
@@ -73,7 +79,7 @@ class TasksTab extends StatelessWidget {
                 const SizedBox(height: 18),
               ],
               if (mine.isNotEmpty) ...[
-                Heading('Míos · ${mine.length}'),
+                Heading(tr('Míos · ${mine.length}', 'Mine · ${mine.length}')),
                 const SizedBox(height: 12),
                 for (final task in mine) _card(task),
                 const SizedBox(height: 16),
@@ -82,20 +88,29 @@ class TasksTab extends StatelessWidget {
                 liveRegion: true,
                 child: Heading.page(
                   open.isEmpty
-                      ? 'Nada por aceptar'
-                      : 'Por aceptar · ${open.length}',
+                      ? tr('Nada por aceptar', 'Nothing to accept')
+                      : tr(
+                          'Por aceptar · ${open.length}',
+                          'To accept · ${open.length}',
+                        ),
                 ),
               ),
               const SizedBox(height: 12),
               if (open.isEmpty)
                 Text(
-                  'Deja la app abierta: los nuevos aparecen solos.',
+                  tr(
+                    'Deja la app abierta: los nuevos aparecen solos.',
+                    'Keep the app open: new ones appear on their own.',
+                  ),
                   style: text.bodyLarge,
                 ),
               for (final task in open) _card(task),
               if (others.isNotEmpty) ...[
                 const SizedBox(height: 16),
-                Heading('De otras personas', style: text.titleLarge),
+                Heading(
+                  tr('De otras personas', 'Other people’s'),
+                  style: text.titleLarge,
+                ),
                 const SizedBox(height: 10),
                 Sheet(
                   children: [
@@ -123,16 +138,22 @@ class TasksTab extends StatelessWidget {
 }
 
 (String, IconData) _kindOf(StaffTask task) => switch (task.kind) {
-  TaskKind.confirmSession => ('Confirmar mesa', Icons.how_to_reg_outlined),
+  TaskKind.confirmSession => (
+    tr('Confirmar mesa', 'Table to confirm'),
+    Icons.how_to_reg_outlined,
+  ),
   TaskKind.deliver => (
     switch (task.station) {
-      Station.kitchen => 'Llevar de cocina',
-      Station.bar => 'Llevar de barra',
-      null => 'Llevar a la mesa',
+      Station.kitchen => tr('Llevar de cocina', 'Pick up from the kitchen'),
+      Station.bar => tr('Llevar de barra', 'Pick up from the bar'),
+      null => tr('Llevar a la mesa', 'Take to the table'),
     },
     Icons.room_service_outlined,
   ),
-  TaskKind.bill => ('Cobrar', Icons.receipt_long_outlined),
+  TaskKind.bill => (
+    tr('Cobrar', 'Bill requested'),
+    Icons.receipt_long_outlined,
+  ),
 };
 
 /// How long it has been waiting. It stands out once it is later than the goals
@@ -283,7 +304,7 @@ class _Bill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => NameAndPrice(
-    name: task.paymentMethod?.label ?? 'Total',
+    name: task.paymentMethod?.label ?? tr('Total', 'Total'),
     price: currency.format(task.totalCents ?? 0),
   );
 }
@@ -328,7 +349,10 @@ class _OtherTask extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${task.tableLabel} · ${task.claimedBy!.name ?? 'Otra persona'}',
+                  tr(
+                    '${task.tableLabel} · ${task.claimedBy!.name ?? 'Otra persona'}',
+                    '${task.tableLabel} · ${task.claimedBy!.name ?? 'Someone else'}',
+                  ),
                   style: text.titleMedium,
                 ),
                 Text(
@@ -387,9 +411,12 @@ class TaskButtons extends StatelessWidget {
               ? OutlinedButton.icon(
                   onPressed: () => controller.undoDelivery(task),
                   icon: const Icon(Icons.undo),
-                  label: const Text('Deshacer'),
+                  label: Text(tr('Deshacer', 'Undo')),
                 )
-              : const OutlinedButton(onPressed: null, child: Text('Enviando…')),
+              : OutlinedButton(
+                  onPressed: null,
+                  child: Text(tr('Enviando…', 'Sending…')),
+                ),
           const SizedBox(height: 12),
           ConstrainedBox(
             constraints: const BoxConstraints(minHeight: AppSizes.touch),
@@ -398,9 +425,9 @@ class TaskButtons extends StatelessWidget {
               children: [
                 Semantics(
                   liveRegion: true,
-                  child: const Tag(
+                  child: Tag(
                     icon: Icons.check,
-                    label: 'Entregado',
+                    label: tr('Entregado', 'Delivered'),
                     color: AppColors.success,
                   ),
                 ),
@@ -416,7 +443,10 @@ class TaskButtons extends StatelessWidget {
     if (task.isOpen) {
       if (!controller.staff.onShift) {
         return Text(
-          'Empieza tu turno para aceptarlo.',
+          tr(
+            'Empieza tu turno para aceptarlo.',
+            'Start your shift to accept it.',
+          ),
           style: Theme.of(context).textTheme.bodyMedium,
         );
       }
@@ -424,20 +454,25 @@ class TaskButtons extends StatelessWidget {
         width: double.infinity,
         child: FilledButton(
           onPressed: unlessBusy(() => controller.claim(task)),
-          child: Text(busy ? 'Aceptando…' : 'Aceptar'),
+          child: Text(
+            busy ? tr('Aceptando…', 'Accepting…') : tr('Aceptar', 'Accept'),
+          ),
         ),
       );
     }
 
     final (label, action) = switch (task.kind) {
-      TaskKind.deliver => ('Entregado', () => controller.complete(task)),
+      TaskKind.deliver => (
+        tr('Entregado', 'Delivered'),
+        () => controller.complete(task),
+      ),
       TaskKind.confirmSession => (
-        'Confirmar mesa',
+        tr('Confirmar mesa', 'Confirm table'),
         () => controller.confirmTable(task.sessionId, task.tableLabel),
       ),
       // Closing the table there finishes it.
       TaskKind.bill => (
-        'Ver la mesa y cobrar',
+        tr('Ver la mesa y cobrar', 'See the table and charge'),
         () => controller.goToTable(task.sessionId),
       ),
     };
@@ -468,14 +503,16 @@ class TaskButtons extends StatelessWidget {
             TextButton(
               onPressed: unlessBusy(() => controller.release(task)),
               child: Text(
-                task.isMine ? 'Dejar para otro' : 'Liberar aviso',
+                task.isMine
+                    ? tr('Dejar para otro', 'Leave for someone else')
+                    : tr('Liberar aviso', 'Release alert'),
                 style: actionText,
               ),
             ),
             if (task.kind == TaskKind.confirmSession)
               OutlinedButton(
                 onPressed: unlessBusy(() => _reject(context)),
-                child: const Text('Rechazar'),
+                child: Text(tr('Rechazar', 'Reject')),
               ),
           ],
         ),

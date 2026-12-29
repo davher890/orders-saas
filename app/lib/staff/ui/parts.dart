@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/api_client.dart';
 import '../../shared/item_status.dart';
+import '../../shared/language.dart';
 import '../../shared/theme.dart';
 import '../../shared/widgets.dart';
 import '../feed.dart';
@@ -11,12 +12,15 @@ import '../undo_window.dart';
 
 String ageText(Duration age) {
   final minutes = age.inMinutes;
-  if (minutes < 1) return 'ahora mismo';
-  if (minutes < 60) return 'hace $minutes min';
+  if (minutes < 1) return tr('ahora mismo', 'just now');
+  if (minutes < 60) return tr('hace $minutes min', '$minutes min ago');
   final rest = minutes % 60;
   return rest == 0
-      ? 'hace ${minutes ~/ 60} h'
-      : 'hace ${minutes ~/ 60} h $rest min';
+      ? tr('hace ${minutes ~/ 60} h', '${minutes ~/ 60} h ago')
+      : tr(
+          'hace ${minutes ~/ 60} h $rest min',
+          '${minutes ~/ 60} h $rest min ago',
+        );
 }
 
 /// Ignores taps for an instant after what is on screen has moved: they were meant
@@ -97,27 +101,35 @@ class ItemStatusTag extends StatelessWidget {
   Widget build(BuildContext context) {
     final (label, icon, color) = switch (status) {
       ItemStatus.pending when unconfirmed => (
-        'Por confirmar',
+        tr('Por confirmar', 'To be confirmed'),
         Icons.hourglass_top,
         AppColors.waiting,
       ),
       ItemStatus.pending => (
-        'Pendiente',
+        tr('Pendiente', 'Pending'),
         Icons.receipt_long_outlined,
         AppColors.waiting,
       ),
       ItemStatus.preparing => (
-        'Preparando',
+        tr('Preparando', 'Being prepared'),
         Icons.soup_kitchen_outlined,
         AppColors.info,
       ),
       ItemStatus.ready => (
-        'Listo',
+        tr('Listo', 'Ready'),
         Icons.room_service_outlined,
         AppColors.success,
       ),
-      ItemStatus.served => ('Servido', Icons.check, AppColors.inkSoft),
-      ItemStatus.cancelled => ('Cancelado', Icons.close, AppColors.danger),
+      ItemStatus.served => (
+        tr('Servido', 'Served'),
+        Icons.check,
+        AppColors.inkSoft,
+      ),
+      ItemStatus.cancelled => (
+        tr('Cancelado', 'Cancelled'),
+        Icons.close,
+        AppColors.danger,
+      ),
     };
     return Tag(icon: icon, label: label, color: color, style: style);
   }
@@ -135,15 +147,16 @@ class NewBadge extends StatelessWidget {
       borderRadius: BorderRadius.circular(6),
     ),
     child: Text(
-      'NUEVO',
-      semanticsLabel: 'Nuevo',
+      tr('NUEVO', 'NEW'),
+      semanticsLabel: tr('Nuevo', 'New'),
       style: Theme.of(context).textTheme.labelMedium
           ?.copyWith(color: AppColors.waiting),
     ),
   );
 }
 
-const newPhoneTitle = 'Primer pedido de un móvil nuevo';
+String get newPhoneTitle =>
+    tr('Primer pedido de un móvil nuevo', 'First order from a new phone');
 
 /// The warning of the table page, in the size of a task.
 class NewPhoneHint extends StatelessWidget {
@@ -166,14 +179,17 @@ class NewPhoneHint extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Tag(
+            Tag(
               icon: Icons.smartphone,
               label: newPhoneTitle,
               color: AppColors.info,
             ),
             if (only case final only?) Text(only, style: text.titleSmall),
             Text(
-              'Antes de servirlo, pregunta en la mesa si es suyo.',
+              tr(
+                'Antes de servirlo, pregunta en la mesa si es suyo.',
+                'Before serving it, ask at the table whether it is theirs.',
+              ),
               style: text.bodyMedium,
             ),
           ],
@@ -252,7 +268,7 @@ class OrderedItem extends StatelessWidget {
                 const SizedBox(width: 4),
                 Flexible(
                   child: Text(
-                    'Nota: $notes',
+                    tr('Nota: $notes', 'Note: $notes'),
                     style: detail?.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -311,31 +327,46 @@ class LoadPlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final failure = this.failure;
-    final trying = retriesAlone ? ' Lo seguimos intentando.' : '';
+    final trying = retriesAlone
+        ? tr(' Lo seguimos intentando.', ' We are still trying.')
+        : '';
     if (refused) {
       return MessageScreen(
         icon: Icons.block,
-        title: 'No puedes ver $what',
-        body: 'Pide a tu encargado que revise tu usuario.',
+        title: tr('No puedes ver $what', 'You cannot see $what'),
+        body: tr(
+          'Pide a tu encargado que revise tu usuario.',
+          'Ask your manager to check your account.',
+        ),
       );
     }
     if (failure == null) {
       return MessageScreen(
         icon: Icons.hourglass_top,
         busy: true,
-        title: 'Cargando $what…',
-        body: 'Con poca cobertura puede tardar unos segundos.',
+        title: tr('Cargando $what…', 'Loading $what…'),
+        body: tr(
+          'Con poca cobertura puede tardar unos segundos.',
+          'With a weak signal it may take a few seconds.',
+        ),
       );
     }
     return MessageScreen(
       icon: failure.reached ? Icons.cloud_off : Icons.wifi_off,
-      title: 'No podemos cargar $what',
+      title: tr('No podemos cargar $what', 'We cannot load $what'),
       body: failure.reached
-          ? 'El servidor no responde.$trying'
-          : 'No hay conexión.$trying',
+          ? tr(
+              'El servidor no responde.$trying',
+              'The server is not answering.$trying',
+            )
+          : tr('No hay conexión.$trying', 'There is no connection.$trying'),
       action: FilledButton(
         onPressed: loading ? null : onRetry,
-        child: Text(loading ? 'Reintentando…' : 'Reintentar ahora'),
+        child: Text(
+          loading
+              ? tr('Reintentando…', 'Trying again…')
+              : tr('Reintentar ahora', 'Try again now'),
+        ),
       ),
     );
   }
@@ -347,7 +378,7 @@ Future<bool> askFirst(
   required String title,
   required String body,
   required String yes,
-  String no = 'Volver',
+  String? no,
   bool danger = false,
 }) async =>
     await showDialog<bool>(
@@ -364,7 +395,7 @@ Future<bool> askFirst(
         actions: [
           OutlinedButton(
             onPressed: () => Navigator.pop(context, false),
-            child: Text(no),
+            child: Text(no ?? tr('Volver', 'Back')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
@@ -378,11 +409,13 @@ Future<bool> askFirst(
 
 Future<bool> askReject(BuildContext context, String table) => askFirst(
   context,
-  title: '¿Rechazar $table?',
-  body:
-      'Se cancelará todo su pedido y la mesa quedará libre. Hazlo solo si no '
-      'hay nadie o si el pedido no es de esa mesa.',
-  yes: 'Rechazar y cancelar el pedido',
+  title: tr('¿Rechazar $table?', 'Reject $table?'),
+  body: tr(
+    'Se cancelará todo su pedido y la mesa quedará libre. Hazlo solo si no '
+        'hay nadie o si el pedido no es de esa mesa.',
+    'Its whole order will be cancelled and the table will be free. Do it only if nobody is there or if the order is not from that table.',
+  ),
+  yes: tr('Rechazar y cancelar el pedido', 'Reject and cancel the order'),
   danger: true,
 );
 
@@ -394,29 +427,38 @@ class ProblemNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (problem) {
-    ApiUnavailable(reached: false) => const Notice(
+    ApiUnavailable(reached: false) => Notice(
       tone: Tone.waiting,
       icon: Icons.wifi_off,
-      title: 'Sin conexión',
-      body: 'No sabemos si ha llegado. Puedes repetirlo sin riesgo.',
+      title: tr('Sin conexión', 'No connection'),
+      body: tr(
+        'No sabemos si ha llegado. Puedes repetirlo sin riesgo.',
+        'We do not know if it arrived. It is safe to do it again.',
+      ),
     ),
-    ApiUnavailable() => const Notice(
+    ApiUnavailable() => Notice(
       tone: Tone.waiting,
       icon: Icons.cloud_off,
-      title: 'El servidor no ha respondido',
-      body: 'Puedes repetirlo sin riesgo.',
+      title: tr('El servidor no ha respondido', 'The server did not answer'),
+      body: tr('Puedes repetirlo sin riesgo.', 'It is safe to do it again.'),
     ),
-    ApiError(code: 'not_confirmed') => const Notice(
+    ApiError(code: 'not_confirmed') => Notice(
       tone: Tone.info,
       icon: Icons.hourglass_top,
-      title: 'La mesa está sin confirmar',
-      body: 'Vuelve y confírmala o recházala.',
+      title: tr('La mesa está sin confirmar', 'The table is not confirmed'),
+      body: tr(
+        'Vuelve y confírmala o recházala.',
+        'Go back and confirm it or reject it.',
+      ),
     ),
-    _ => const Notice(
+    _ => Notice(
       tone: Tone.danger,
       icon: Icons.error_outline,
-      title: 'No se ha podido hacer',
-      body: 'Vuelve, comprueba cómo está la mesa e inténtalo otra vez.',
+      title: tr('No se ha podido hacer', 'It could not be done'),
+      body: tr(
+        'Vuelve, comprueba cómo está la mesa e inténtalo otra vez.',
+        'Go back, check how the table is and try again.',
+      ),
     ),
   };
 }

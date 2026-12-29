@@ -5,3 +5,7 @@
 /landing / 301
 /landing/ / 301
 /landing.html / 301
+# The old address of the way in for the staff: bookmarks, installed web apps and alerts already
+# sent still use it, so it must never be removed. The query and the fragment are kept.
+/entrar /login 301
+/entrar/ /login 301

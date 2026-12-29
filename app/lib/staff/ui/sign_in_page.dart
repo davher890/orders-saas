@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/api_client.dart';
+import '../../shared/language.dart';
 import '../../shared/theme.dart';
 import '../../shared/widgets.dart';
 import '../device.dart';
@@ -17,13 +18,13 @@ class SignInPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => EntryScaffold(
     title: 'Pedidos',
-    subtitle: 'Acceso del personal',
+    subtitle: tr('Acceso del personal', 'Staff sign-in'),
     children: [
       SignInForm(entry: entry),
       const SizedBox(height: 20),
       OtherWay(
-        question: '¿Es tu primera vez?',
-        action: 'Crear cuenta',
+        question: tr('¿Es tu primera vez?', 'First time here?'),
+        action: tr('Crear cuenta', 'Create account'),
         onPressed: () => entry.showSignUp(true),
       ),
       PasteInvitationButton(entry: entry),
@@ -32,11 +33,17 @@ class SignInPage extends StatelessWidget {
         // On an iPhone, the camera opens links in Safari, never in the app.
         entry.device.isIPhone &&
                 entry.device.pushSupport != PushSupport.needsInstall
-            ? '¿No tienes correo? Pide a tu encargado o encargada un enlace para '
-                  'entrar, cópialo sin abrirlo y pégalo en «Tengo una '
-                  'invitación».'
-            : '¿No tienes correo? Pide a tu encargado o encargada un QR para '
-                  'entrar y escanéalo con la cámara del móvil.',
+            ? tr(
+                '¿No tienes correo? Pide a tu encargado o encargada un enlace para '
+                    'entrar, cópialo sin abrirlo y pégalo en «Tengo una '
+                    'invitación».',
+                'No email address? Ask your manager for a sign-in link, copy it without opening it and paste it in “I have an invitation”.',
+              )
+            : tr(
+                '¿No tienes correo? Pide a tu encargado o encargada un QR para '
+                    'entrar y escanéalo con la cámara del móvil.',
+                'No email address? Ask your manager for a sign-in QR code and scan it with the camera of your phone.',
+              ),
         style: Theme.of(context).textTheme.bodyMedium
             ?.copyWith(color: AppColors.inkSoft),
       ),
@@ -59,8 +66,8 @@ class _SignInFormState extends State<SignInForm> {
   final _password = TextEditingController();
   final _passwordFocus = FocusNode();
   bool _sending = false;
-  String? _emailError;
-  String? _passwordError;
+  LocalText? _emailError;
+  LocalText? _passwordError;
   EntryNotice? _notice;
 
   @override
@@ -72,16 +79,27 @@ class _SignInFormState extends State<SignInForm> {
           ? (
               tone: Tone.info,
               icon: Icons.qr_code_2,
-              title: 'Este móvil ya no tiene acceso',
-              body:
-                  'Para volver a entrar, pide otro QR a tu encargado o '
-                  'encargada. No necesitas correo.',
+              title: LocalText(
+                'Este móvil ya no tiene acceso',
+                'This phone no longer has access',
+              ),
+              body: LocalText(
+                'Para volver a entrar, pide otro QR a tu encargado o '
+                    'encargada. No necesitas correo.',
+                'To sign in again, ask your manager for another QR code. You do not need an email address.',
+              ),
             )
           : (
               tone: Tone.info,
               icon: Icons.lock_clock,
-              title: 'Tu sesión ha caducado',
-              body: 'Entra otra vez para seguir.',
+              title: LocalText(
+                'Tu sesión ha caducado',
+                'Your session has expired',
+              ),
+              body: LocalText(
+                'Entra otra vez para seguir.',
+                'Sign in again to continue.',
+              ),
             );
     }
   }
@@ -98,8 +116,12 @@ class _SignInFormState extends State<SignInForm> {
     if (_sending) return;
     final email = _email.text.trim();
     setState(() {
-      _emailError = email.contains('@') ? null : 'Escribe tu correo';
-      _passwordError = _password.text.isEmpty ? 'Escribe tu contraseña' : null;
+      _emailError = email.contains('@')
+          ? null
+          : LocalText('Escribe tu correo', 'Enter your email');
+      _passwordError = _password.text.isEmpty
+          ? LocalText('Escribe tu contraseña', 'Enter your password')
+          : null;
     });
     if (_emailError != null || _passwordError != null) return;
     setState(() {
@@ -117,14 +139,26 @@ class _SignInFormState extends State<SignInForm> {
           ? (
               tone: Tone.danger,
               icon: Icons.error_outline,
-              title: 'Correo o contraseña incorrectos',
-              body: 'Revísalos y vuelve a intentarlo.',
+              title: LocalText(
+                'Correo o contraseña incorrectos',
+                'Wrong email or password',
+              ),
+              body: LocalText(
+                'Revísalos y vuelve a intentarlo.',
+                'Check them and try again.',
+              ),
             )
           : (
               tone: Tone.danger,
               icon: Icons.error_outline,
-              title: 'No se ha podido entrar',
-              body: 'Revisa el correo y vuelve a intentarlo.',
+              title: LocalText(
+                'No se ha podido entrar',
+                'You could not be signed in',
+              ),
+              body: LocalText(
+                'Revisa el correo y vuelve a intentarlo.',
+                'Check the email and try again.',
+              ),
             );
     }
     if (mounted) setState(() => _sending = false);
@@ -138,27 +172,29 @@ class _SignInFormState extends State<SignInForm> {
         Notice(
           tone: notice.tone,
           icon: notice.icon,
-          title: notice.title,
-          body: notice.body,
+          title: notice.title.shown,
+          body: notice.body.shown,
         ),
         const SizedBox(height: 20),
       ],
       EmailField(
         controller: _email,
-        error: _emailError,
+        error: _emailError?.shown,
         onSubmitted: _passwordFocus.requestFocus,
       ),
       const SizedBox(height: 14),
       PasswordField(
         controller: _password,
         focusNode: _passwordFocus,
-        error: _passwordError,
+        error: _passwordError?.shown,
         onSubmitted: _submit,
       ),
       const SizedBox(height: 20),
       FilledButton(
         onPressed: _sending ? null : _submit,
-        child: Text(_sending ? 'Entrando…' : 'Entrar'),
+        child: Text(
+          _sending ? tr('Entrando…', 'Signing in…') : tr('Entrar', 'Sign in'),
+        ),
       ),
     ],
   );

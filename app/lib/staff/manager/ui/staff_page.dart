@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/api_client.dart';
 import '../../../shared/format.dart';
+import '../../../shared/language.dart';
 import '../../../shared/theme.dart';
 import '../../../shared/widgets.dart';
 import '../../device.dart';
@@ -20,8 +21,10 @@ import 'manager_parts.dart';
 import 'role_choice.dart';
 
 /// `24 de diciembre a las 20:05`
-String _moment(DateTime time) =>
-    '${dayAndMonth(spainDay(time))} a las ${formatTime(time)}';
+String _moment(DateTime time) => tr(
+  '${dayAndMonth(spainDay(time))} a las ${formatTime(time)}',
+  '${dayAndMonth(spainDay(time))} at ${formatTime(time)}',
+);
 
 /// Who works at the venue, and who has been invited.
 class StaffPage extends StatelessWidget {
@@ -39,9 +42,9 @@ class StaffPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ManagerScaffold(
-    title: 'Personal',
+    title: tr('Personal', 'Staff'),
     back: (
-      label: 'Gestión',
+      label: tr('Gestión', 'Manage'),
       go: () => manager.go(ManagerPlace.home),
       always: false,
     ),
@@ -49,12 +52,12 @@ class StaffPage extends StatelessWidget {
       OutlinedButton.icon(
         onPressed: () => _invite(context),
         icon: const Icon(Icons.mail_outline),
-        label: const Text('Invitar'),
+        label: Text(tr('Invitar', 'Invite')),
       ),
       FilledButton.icon(
         onPressed: () => showAddStaff(context, manager, device),
         icon: const Icon(Icons.qr_code_2),
-        label: const Text('Añadir con QR'),
+        label: Text(tr('Añadir con QR', 'Add with a QR code')),
       ),
     ],
     children: [
@@ -62,12 +65,12 @@ class StaffPage extends StatelessWidget {
         builder: (context, constraints) {
           final people = Loaded(
             loader: manager.staff,
-            what: 'el personal',
+            what: tr('el personal', 'the staff'),
             builder: _people,
           );
           final invitations = Loaded(
             loader: manager.invitations,
-            what: 'las invitaciones',
+            what: tr('las invitaciones', 'the invitations'),
             builder: (list) => _invitations(context, list),
           );
           final wide =
@@ -101,12 +104,18 @@ class StaffPage extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Heading('Invitaciones pendientes', style: text.titleLarge),
+        Heading(
+          tr('Invitaciones pendientes', 'Pending invitations'),
+          style: text.titleLarge,
+        ),
         const SizedBox(height: 8),
         if (list.isEmpty)
-          const Text(
-            'Ninguna. «Invitar» crea un enlace para quien tiene correo. Quien no '
-            'tenga, entra con «Añadir con QR».',
+          Text(
+            tr(
+              'Ninguna. «Invitar» crea un enlace para quien tiene correo. Quien no '
+                  'tenga, entra con «Añadir con QR».',
+              'None. “Invite” creates a link for people with an email address. Those without one sign in with “Add with a QR code”.',
+            ),
           )
         else
           Sheet(
@@ -127,9 +136,12 @@ class StaffPage extends StatelessWidget {
                             ),
                             Text(
                               [
-                                'Caduca el ${_moment(invitation.expiresAt)}',
+                                tr(
+                                  'Caduca el ${_moment(invitation.expiresAt)}',
+                                  'Expires on ${_moment(invitation.expiresAt)}',
+                                ),
                                 if (invitation.createdByName case final name?)
-                                  'La creó $name',
+                                  tr('La creó $name', 'Created by $name'),
                               ].join('. '),
                               style: text.bodySmall,
                             ),
@@ -143,7 +155,7 @@ class StaffPage extends StatelessWidget {
                         style: TextButton.styleFrom(
                           foregroundColor: AppColors.danger,
                         ),
-                        child: const Text('Anular'),
+                        child: Text(tr('Anular', 'Cancel')),
                       ),
                     ],
                   ),
@@ -157,9 +169,12 @@ class StaffPage extends StatelessWidget {
   Future<void> _revoke(BuildContext context, Invitation invitation) async {
     if (await askFirst(
       context,
-      title: '¿Anular la invitación?',
-      body: 'Su enlace dejará de servir. Si hace falta, puedes crear otra.',
-      yes: 'Anular invitación',
+      title: tr('¿Anular la invitación?', 'Cancel the invitation?'),
+      body: tr(
+        'Su enlace dejará de servir. Si hace falta, puedes crear otra.',
+        'Its link will stop working. You can create another one if needed.',
+      ),
+      yes: tr('Anular invitación', 'Cancel invitation'),
       danger: true,
     )) {
       await manager.revokeInvitation(invitation);
@@ -183,11 +198,20 @@ class _PersonRow extends StatelessWidget {
     if (person.access == PhoneAccess.none ||
         await askFirst(
           context,
-          title: '¿Dar otro QR a ${person.name}?',
+          title: tr(
+            '¿Dar otro QR a ${person.name}?',
+            'Give ${person.name} another QR code?',
+          ),
           body: person.access == PhoneAccess.active
-              ? 'El móvil que usa ahora dejará de funcionar en este momento.'
-              : 'El QR que le diste, y que aún no ha usado, dejará de servir.',
-          yes: 'Dar otro QR',
+              ? tr(
+                  'El móvil que usa ahora dejará de funcionar en este momento.',
+                  'The phone they use now will stop working immediately.',
+                )
+              : tr(
+                  'El QR que le diste, y que aún no ha usado, dejará de servir.',
+                  'The QR code you gave them, still unused, will stop working.',
+                ),
+          yes: tr('Dar otro QR', 'Give another QR code'),
           danger: true,
         )) {
       if (context.mounted) showStaffQr(context, manager, device, person);
@@ -198,24 +222,36 @@ class _PersonRow extends StatelessWidget {
     final pending = manager.invitations.data?.length ?? 0;
     if (await askFirst(
       context,
-      title: '¿Desactivar a ${person.name}?',
+      title: tr('¿Desactivar a ${person.name}?', 'Deactivate ${person.name}?'),
       body: [
         if (person.access == null)
-          'Dejará de tener acceso a este bar en este momento. Su cuenta y sus '
-              'otros bares no cambian, y puedes reactivarlo cuando quieras.'
+          tr(
+            'Dejará de tener acceso a este bar en este momento. Su cuenta y sus '
+                'otros bares no cambian, y puedes reactivarlo cuando quieras.',
+            'They will lose access to this venue immediately. Their account and their other venues do not change, and you can reactivate them whenever you like.',
+          )
         else
-          'Su móvil dejará de tener acceso en este momento. Puedes reactivarlo '
-              'cuando quieras, y tendrás que darle otro QR.',
+          tr(
+            'Su móvil dejará de tener acceso en este momento. Puedes reactivarlo '
+                'cuando quieras, y tendrás que darle otro QR.',
+            'Their phone will lose access immediately. You can reactivate them whenever you like, and you will have to give them another QR code.',
+          ),
         if (person.onShiftSince != null)
-          'Está en turno: su turno terminará'
-              '${person.claimedTasks > 0 ? ' y sus avisos sin terminar volverán a estar por aceptar' : ''}.',
+          tr(
+            'Está en turno: su turno terminará'
+                '${person.claimedTasks > 0 ? ' y sus avisos sin terminar volverán a estar por aceptar' : ''}.',
+            'They are on shift: their shift will end${person.claimedTasks > 0 ? ' and their unfinished alerts will be waiting to be accepted again' : ''}.',
+          ),
         // They could come back in with a link they were given.
         if (pending > 0 && person.access == null)
-          'Hay ${pending == 1 ? '1 invitación pendiente' : '$pending invitaciones pendientes'}. '
-              'Si tiene alguno de esos enlaces, podría volver a entrar: '
-              'anúlalo también.',
+          tr(
+            'Hay ${pending == 1 ? '1 invitación pendiente' : '$pending invitaciones pendientes'}. '
+                'Si tiene alguno de esos enlaces, podría volver a entrar: '
+                'anúlalo también.',
+            'There ${pending == 1 ? 'is 1 pending invitation' : 'are $pending pending invitations'}. If they have one of those links, they could get back in: cancel it too.',
+          ),
       ].join('\n\n'),
-      yes: 'Desactivar',
+      yes: tr('Desactivar', 'Deactivate'),
       danger: true,
     )) {
       await manager.updateStaff(person, isActive: false);
@@ -238,7 +274,10 @@ class _PersonRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${name ?? 'Cuenta borrada'}${person.isMe ? ' (tú)' : ''}',
+                    tr(
+                      '${name ?? 'Cuenta borrada'}${person.isMe ? ' (tú)' : ''}',
+                      '${name ?? 'Deleted account'}${person.isMe ? ' (you)' : ''}',
+                    ),
                     style: text.titleMedium?.copyWith(
                       color: person.isActive ? null : AppColors.inkSoft,
                     ),
@@ -254,28 +293,31 @@ class _PersonRow extends StatelessWidget {
                         color: AppColors.inkSoft,
                       ),
                       if (!person.isActive)
-                        const Tag(
+                        Tag(
                           icon: Icons.block,
-                          label: 'Sin acceso',
+                          label: tr('Sin acceso', 'No access'),
                           color: AppColors.danger,
                         )
                       else ...[
                         if (person.access == PhoneAccess.none)
-                          const Tag(
+                          Tag(
                             icon: Icons.qr_code_2,
-                            label: 'Falta darle un QR',
+                            label: tr('Falta darle un QR', 'Needs a QR code'),
                             color: AppColors.waiting,
                           )
                         else if (person.access == PhoneAccess.pending)
-                          const Tag(
+                          Tag(
                             icon: Icons.qr_code_2,
-                            label: 'QR sin usar',
+                            label: tr('QR sin usar', 'QR code not used yet'),
                             color: AppColors.info,
                           ),
                         if (since != null)
                           Tag(
                             icon: Icons.schedule,
-                            label: 'En turno desde las ${formatTime(since)}',
+                            label: tr(
+                              'En turno desde las ${formatTime(since)}',
+                              'On shift since ${formatTime(since)}',
+                            ),
                             color: AppColors.success,
                           ),
                       ],
@@ -283,8 +325,11 @@ class _PersonRow extends StatelessWidget {
                         Tag(
                           icon: Icons.notifications_none,
                           label: person.claimedTasks == 1
-                              ? '1 aviso aceptado'
-                              : '${person.claimedTasks} avisos aceptados',
+                              ? tr('1 aviso aceptado', '1 accepted alert')
+                              : tr(
+                                  '${person.claimedTasks} avisos aceptados',
+                                  '${person.claimedTasks} accepted alerts',
+                                ),
                           color: AppColors.info,
                         ),
                     ],
@@ -303,15 +348,15 @@ class _PersonRow extends StatelessWidget {
                   (
                     icon: Icons.qr_code_2,
                     label: person.access == PhoneAccess.active
-                        ? 'Cambiar de móvil'
-                        : 'Dar un QR',
+                        ? tr('Cambiar de móvil', 'Change phone')
+                        : tr('Dar un QR', 'Give a QR code'),
                     danger: false,
                     run: () => _giveQr(context),
                   ),
                 if (person.isActive)
                   (
                     icon: Icons.swap_horiz,
-                    label: 'Cambiar puesto',
+                    label: tr('Cambiar puesto', 'Change role'),
                     danger: false,
                     run: () => showDialog<void>(
                       context: context,
@@ -322,14 +367,14 @@ class _PersonRow extends StatelessWidget {
                 if (!person.isActive)
                   (
                     icon: Icons.how_to_reg_outlined,
-                    label: 'Reactivar',
+                    label: tr('Reactivar', 'Reactivate'),
                     danger: false,
                     run: () => manager.updateStaff(person, isActive: true),
                   )
                 else if (!person.isMe)
                   (
                     icon: Icons.block,
-                    label: 'Desactivar',
+                    label: tr('Desactivar', 'Deactivate'),
                     danger: true,
                     run: () => _deactivate(context),
                   ),
@@ -363,7 +408,7 @@ class _RoleDialogState extends State<_RoleDialog> {
       scrollable: true,
       actionsOverflowButtonSpacing: 8,
       insetPadding: const EdgeInsets.all(16),
-      title: Text('Puesto de ${person.name}'),
+      title: Text(tr('Puesto de ${person.name}', 'Role of ${person.name}')),
       content: SizedBox(
         width: 460,
         child: Column(
@@ -375,21 +420,33 @@ class _RoleDialogState extends State<_RoleDialog> {
               onChanged: (role) => setState(() => _role = role),
             ),
             if (person.access != null)
-              const Text(
-                'Para que sea encargado o encargada necesita una cuenta con '
-                'correo: envíale una invitación.',
+              Text(
+                tr(
+                  'Para que sea encargado o encargada necesita una cuenta con '
+                      'correo: envíale una invitación.',
+                  'To become a manager they need an account with an email address: send them an invitation.',
+                ),
               ),
             if (losesPanel)
-              const Notice(
+              Notice(
                 tone: Tone.waiting,
                 icon: Icons.warning_amber,
-                title: 'Dejarás de administrar este bar',
-                body: 'Para recuperarlo, tendrá que dártelo otra persona.',
+                title: tr(
+                  'Dejarás de administrar este bar',
+                  'You will no longer manage this venue',
+                ),
+                body: tr(
+                  'Para recuperarlo, tendrá que dártelo otra persona.',
+                  'To get it back, someone else will have to give it to you.',
+                ),
               )
             else if (_role == StaffRole.station && person.onShiftSince != null)
-              const Text(
-                'Su turno terminará y sus avisos sin terminar volverán a estar '
-                'por aceptar.',
+              Text(
+                tr(
+                  'Su turno terminará y sus avisos sin terminar volverán a estar '
+                      'por aceptar.',
+                  'Their shift will end and their unfinished alerts will be waiting to be accepted again.',
+                ),
               ),
           ],
         ),
@@ -397,7 +454,7 @@ class _RoleDialogState extends State<_RoleDialog> {
       actions: [
         OutlinedButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Volver'),
+          child: Text(tr('Volver', 'Back')),
         ),
         FilledButton(
           onPressed: _role == person.role
@@ -407,7 +464,7 @@ class _RoleDialogState extends State<_RoleDialog> {
                   widget.manager.updateStaff(person, role: _role);
                 },
           style: losesPanel ? dangerButton : null,
-          child: const Text('Cambiar puesto'),
+          child: Text(tr('Cambiar puesto', 'Change role')),
         ),
       ],
     );
@@ -469,11 +526,16 @@ class _InviteDialogState extends State<_InviteDialog> {
         !_shared &&
         !await askFirst(
           context,
-          title: '¿Cerrar sin copiar el enlace?',
-          body:
-              'No podrás volver a verlo. Si aún no lo has enviado, tendrás que '
-              'anular esta invitación y crear otra.',
-          yes: 'Cerrar',
+          title: tr(
+            '¿Cerrar sin copiar el enlace?',
+            'Close without copying the link?',
+          ),
+          body: tr(
+            'No podrás volver a verlo. Si aún no lo has enviado, tendrás que '
+                'anular esta invitación y crear otra.',
+            'You will not be able to see it again. If you have not sent it yet, you will have to cancel this invitation and create another one.',
+          ),
+          yes: tr('Cerrar', 'Close'),
           danger: true,
         )) {
       return;
@@ -494,7 +556,9 @@ class _InviteDialogState extends State<_InviteDialog> {
         actionsOverflowButtonSpacing: 8,
         insetPadding: const EdgeInsets.all(16),
         title: Text(
-          invitation == null ? 'Invitar a alguien' : 'Envía este enlace',
+          invitation == null
+              ? tr('Invitar a alguien', 'Invite someone')
+              : tr('Envía este enlace', 'Send this link'),
         ),
         content: SizedBox(
           width: 460,
@@ -504,14 +568,23 @@ class _InviteDialogState extends State<_InviteDialog> {
             ? [
                 OutlinedButton(
                   onPressed: _sending ? null : () => Navigator.pop(context),
-                  child: const Text('Volver'),
+                  child: Text(tr('Volver', 'Back')),
                 ),
                 FilledButton(
                   onPressed: _sending ? null : _create,
-                  child: Text(_sending ? 'Creando…' : 'Crear enlace'),
+                  child: Text(
+                    _sending
+                        ? tr('Creando…', 'Creating…')
+                        : tr('Crear enlace', 'Create link'),
+                  ),
                 ),
               ]
-            : [OutlinedButton(onPressed: _close, child: const Text('Hecho'))],
+            : [
+                OutlinedButton(
+                  onPressed: _close,
+                  child: Text(tr('Hecho', 'Done')),
+                ),
+              ],
       ),
     );
   }
@@ -519,9 +592,12 @@ class _InviteDialogState extends State<_InviteDialog> {
   Widget _choice() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const Text(
-        'Para quien tiene correo: con el enlace se crea su propia cuenta. '
-        '¿Qué puesto tendrá?',
+      Text(
+        tr(
+          'Para quien tiene correo: con el enlace se crea su propia cuenta. '
+              '¿Qué puesto tendrá?',
+          'For people with an email address: they create their own account with the link. What role will they have?',
+        ),
       ),
       const SizedBox(height: 12),
       RoleChoice(
@@ -530,13 +606,18 @@ class _InviteDialogState extends State<_InviteDialog> {
       ),
       if (_problem case final problem?)
         if (problem is ApiUnavailable)
-          const Notice(
+          Notice(
             tone: Tone.waiting,
             icon: Icons.cloud_off,
-            title: 'No hemos recibido el enlace',
-            body:
-                'Inténtalo otra vez. Si aparece alguna de más en las '
-                'invitaciones pendientes, puedes anularla.',
+            title: tr(
+              'No hemos recibido el enlace',
+              'We did not receive the link',
+            ),
+            body: tr(
+              'Inténtalo otra vez. Si aparece alguna de más en las '
+                  'invitaciones pendientes, puedes anularla.',
+              'Try again. If an extra one appears among the pending invitations, you can cancel it.',
+            ),
           )
         else
           ManagerProblem(problem),
@@ -550,8 +631,11 @@ class _InviteDialogState extends State<_InviteDialog> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Puesto: ${invitation.role.label}. Sirve para una sola persona, hasta '
-          'el ${_moment(invitation.expiresAt)}.',
+          tr(
+            'Puesto: ${invitation.role.label}. Sirve para una sola persona, hasta '
+                'el ${_moment(invitation.expiresAt)}.',
+            'Role: ${invitation.role.label}. It works for one person only, until ${_moment(invitation.expiresAt)}.',
+          ),
         ),
         const SizedBox(height: 14),
         Container(
@@ -571,7 +655,11 @@ class _InviteDialogState extends State<_InviteDialog> {
             FilledButton.icon(
               onPressed: () => _copy(link),
               icon: Icon(_copied ? Icons.check : Icons.copy),
-              label: Text(_copied ? 'Copiado' : 'Copiar enlace'),
+              label: Text(
+                _copied
+                    ? tr('Copiado', 'Copied')
+                    : tr('Copiar enlace', 'Copy link'),
+              ),
             ),
             if (widget.device.canShare)
               OutlinedButton.icon(
@@ -580,30 +668,41 @@ class _InviteDialogState extends State<_InviteDialog> {
                   setState(() => _shared = true);
                 },
                 icon: const Icon(Icons.share_outlined),
-                label: const Text('Compartir'),
+                label: Text(tr('Compartir', 'Share')),
               ),
           ],
         ),
         if (_copyFailed)
-          const FieldError(
-            'No se ha podido copiar. Selecciona el enlace y cópialo a mano.',
+          FieldError(
+            tr(
+              'No se ha podido copiar. Selecciona el enlace y cópialo a mano.',
+              'It could not be copied. Select the link and copy it by hand.',
+            ),
           ),
         const SizedBox(height: 14),
-        const Notice(
+        Notice(
           tone: Tone.info,
           icon: Icons.visibility_off_outlined,
-          title: 'No volveremos a mostrarlo',
-          body:
-              'Envíalo solo a esa persona: quien lo abra primero se queda con '
-              'el puesto.',
+          title: tr('No volveremos a mostrarlo', 'We will not show it again'),
+          body: tr(
+            'Envíalo solo a esa persona: quien lo abra primero se queda con '
+                'el puesto.',
+            'Send it only to that person: whoever opens it first gets the role.',
+          ),
         ),
         if (isLocalUrl(link)) ...[
           const SizedBox(height: 10),
-          const Notice(
+          Notice(
             tone: Tone.waiting,
             icon: Icons.computer,
-            title: 'Solo funciona en este ordenador',
-            body: 'Es una versión de prueba. Otro móvil no podrá abrirlo.',
+            title: tr(
+              'Solo funciona en este ordenador',
+              'It only works on this computer',
+            ),
+            body: tr(
+              'Es una versión de prueba. Otro móvil no podrá abrirlo.',
+              'This is a test version. Another phone will not be able to open it.',
+            ),
           ),
         ],
       ],

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../shared/api_client.dart';
 import '../shared/key_value_store.dart';
+import '../shared/language.dart';
 import 'actions.dart';
 import 'arrivals.dart';
 import 'bill_split.dart';
@@ -433,14 +434,16 @@ class StaffController extends ChangeNotifier {
       ActionNotice(
         kind: NoticeKind.problem,
         offline: true,
-        title: 'Sigues en turno',
-        body:
-            'Falta enviar lo entregado en '
-            '${{for (final task in waiting) task.tableLabel}.join(', ')}. '
-            'Envíalo y termina después el turno.',
+        title: LocalText('Sigues en turno', 'You are still on shift'),
+        body: LocalText(
+          'Falta enviar lo entregado en '
+              '${{for (final task in waiting) task.tableLabel}.join(', ')}. '
+              'Envíalo y termina después el turno.',
+          'What you delivered to ${{for (final task in waiting) task.tableLabel}.join(', ')} has not been sent yet. Send it, then end your shift.',
+        ),
         settled: () => unsent.every((id) => tasks.data?.byId(id) == null),
         action: (
-          label: 'Reintentar',
+          label: LocalText('Reintentar', 'Try again'),
           run: () {
             for (final task in waiting) {
               unawaited(_deliver(task));
@@ -463,16 +466,24 @@ class StaffController extends ChangeNotifier {
           'released',
           ActionNotice(
             kind: NoticeKind.done,
-            title: 'Turno terminado',
+            title: LocalText('Turno terminado', 'Shift ended'),
             body: result.released == 1
-                ? 'Tu aviso sin terminar vuelve a estar por aceptar.'
-                : 'Tus ${result.released} avisos sin terminar vuelven a estar '
-                      'por aceptar.',
+                ? LocalText(
+                    'Tu aviso sin terminar vuelve a estar por aceptar.',
+                    'Your unfinished alert is waiting to be accepted again.',
+                  )
+                : LocalText(
+                    'Tus ${result.released} avisos sin terminar vuelven a estar '
+                        'por aceptar.',
+                    'Your ${result.released} unfinished alerts are waiting to be accepted again.',
+                  ),
           ),
         );
       }
     },
-    failure: onShift ? 'empezar el turno' : 'terminar el turno',
+    failure: onShift
+        ? LocalText('empezar el turno', 'start the shift')
+        : LocalText('terminar el turno', 'end the shift'),
     onRefused: (_) => null,
     settled: () => staff.onShift == onShift,
   );
@@ -511,10 +522,18 @@ class StaffController extends ChangeNotifier {
           queue.feed.update((items) => items.pausedUntil(until));
         }
         if (!pausing) {
-          _say('Pedidos reanudados', 'Los clientes ya pueden volver a pedir.');
+          _say(
+            LocalText('Pedidos reanudados', 'Orders resumed'),
+            LocalText(
+              'Los clientes ya pueden volver a pedir.',
+              'Customers can order again.',
+            ),
+          );
         }
       },
-      failure: pausing ? 'pausar los pedidos' : 'reanudar los pedidos',
+      failure: pausing
+          ? LocalText('pausar los pedidos', 'pause the orders')
+          : LocalText('reanudar los pedidos', 'resume the orders'),
       onRefused: (_) => null,
       // Changing how long it lasts does not show in whether it is paused.
       settled: pausing == wasPaused
@@ -565,7 +584,10 @@ class StaffController extends ChangeNotifier {
       final claimed = await _api.claim(task.id);
       tasks.update((list) => list.replacing(task.id, (_) => claimed));
     },
-    failure: 'aceptar el aviso de ${task.tableLabel}',
+    failure: LocalText(
+      'aceptar el aviso de ${task.tableLabel}',
+      'accept the alert for ${task.tableLabel}',
+    ),
     onRefused: (error) => _taskRefusal(task, error),
     settled: () => !(tasks.data?.byId(task.id)?.isOpen ?? false),
   );
@@ -581,7 +603,10 @@ class StaffController extends ChangeNotifier {
             : list.without((other) => other.id == task.id),
       );
     },
-    failure: 'devolver el aviso de ${task.tableLabel}',
+    failure: LocalText(
+      'devolver el aviso de ${task.tableLabel}',
+      'release the alert for ${task.tableLabel}',
+    ),
     onRefused: (error) => _taskRefusal(task, error),
     settled: () => tasks.data?.byId(task.id)?.isOpen ?? true,
   );
@@ -620,7 +645,10 @@ class StaffController extends ChangeNotifier {
     'task:${task.id}',
     // Tracked here too, so that trying again from the notice is also waited for.
     () => _deliveries.track(_sendDelivery(task)),
-    failure: 'marcar como entregado lo de ${task.tableLabel}',
+    failure: LocalText(
+      'marcar como entregado lo de ${task.tableLabel}',
+      'mark the items for ${task.tableLabel} as delivered',
+    ),
     onRefused: (error) => _taskRefusal(task, error),
     settled: () => tasks.data?.byId(task.id) == null,
   );
@@ -660,9 +688,15 @@ class StaffController extends ChangeNotifier {
         return ActionNotice(
           kind: NoticeKind.info,
           title: name is String
-              ? 'Lo ha aceptado $name'
-              : 'Lo ha aceptado otra persona',
-          body: 'No hace falta que atiendas el aviso de $table.',
+              ? LocalText('Lo ha aceptado $name', '$name has accepted it')
+              : LocalText(
+                  'Lo ha aceptado otra persona',
+                  'Someone else has accepted it',
+                ),
+          body: LocalText(
+            'No hace falta que atiendas el aviso de $table.',
+            'You do not need to deal with the alert for $table.',
+          ),
         );
       case 'not_on_shift':
         // It ended on another phone.
@@ -670,29 +704,53 @@ class StaffController extends ChangeNotifier {
         unawaited(_access.updateMember(staff.withShift(null)));
         return ActionNotice(
           kind: NoticeKind.info,
-          title: 'No estás en turno',
-          body: 'Empieza tu turno para aceptar avisos.',
-          action: (label: 'Empezar turno', run: () => setShift(true)),
+          title: LocalText('No estás en turno', 'You are not on shift'),
+          body: LocalText(
+            'Empieza tu turno para aceptar avisos.',
+            'Start your shift to accept alerts.',
+          ),
+          action: (
+            label: LocalText('Empezar turno', 'Start shift'),
+            run: () => setShift(true),
+          ),
           settled: () => staff.onShift,
         );
       case 'task_finished' || 'task_not_found':
         tasks.update((list) => list.without((other) => other.id == task.id));
         return ActionNotice(
           kind: NoticeKind.info,
-          title: 'Ese aviso ya no está activo',
-          body: '$table: alguien lo ha terminado o se ha cancelado.',
+          title: LocalText(
+            'Ese aviso ya no está activo',
+            'That alert is no longer active',
+          ),
+          body: LocalText(
+            '$table: alguien lo ha terminado o se ha cancelado.',
+            '$table: someone has finished it or it has been cancelled.',
+          ),
         );
       case 'claimed_by_other':
         return ActionNotice(
           kind: NoticeKind.info,
-          title: 'Ahora lo tiene otra persona',
-          body: 'El aviso de $table ya no es tuyo.',
+          title: LocalText(
+            'Ahora lo tiene otra persona',
+            'Someone else has it now',
+          ),
+          body: LocalText(
+            'El aviso de $table ya no es tuyo.',
+            'The alert for $table is no longer yours.',
+          ),
         );
       case 'not_claimed':
         return ActionNotice(
           kind: NoticeKind.info,
-          title: 'El aviso vuelve a estar por aceptar',
-          body: 'Acepta otra vez el de $table para poder terminarlo.',
+          title: LocalText(
+            'El aviso vuelve a estar por aceptar',
+            'The alert is waiting to be accepted again',
+          ),
+          body: LocalText(
+            'Acepta otra vez el de $table para poder terminarlo.',
+            'Accept the one for $table again to be able to finish it.',
+          ),
         );
     }
     return null;
@@ -751,9 +809,15 @@ class StaffController extends ChangeNotifier {
       await _api.confirmTable(sessionId);
       _dropConfirmTask(sessionId);
       _setTableStatus(sessionId, TableStatus.open);
-      _say('$label confirmada', 'Cocina y barra ya ven el pedido.');
+      _say(
+        LocalText('$label confirmada', '$label confirmed'),
+        LocalText(
+          'Cocina y barra ya ven el pedido.',
+          'The kitchen and the bar can now see the order.',
+        ),
+      );
     },
-    failure: 'confirmar $label',
+    failure: LocalText('confirmar $label', 'confirm $label'),
     onRefused: (error) => _tableRefusal(label, error),
     settled: () => !_isPending(sessionId),
   );
@@ -764,9 +828,12 @@ class StaffController extends ChangeNotifier {
       await _api.rejectTable(sessionId);
       _dropConfirmTask(sessionId);
       _setTableStatus(sessionId, TableStatus.closed);
-      _say('Pedido rechazado', '$label vuelve a estar libre.');
+      _say(
+        LocalText('Pedido rechazado', 'Order rejected'),
+        LocalText('$label vuelve a estar libre.', '$label is free again.'),
+      );
     },
-    failure: 'rechazar $label',
+    failure: LocalText('rechazar $label', 'reject $label'),
     onRefused: (error) => _tableRefusal(label, error),
     settled: () => !_isPending(sessionId),
   );
@@ -785,21 +852,39 @@ class StaffController extends ChangeNotifier {
       () async {
         await _api.moveTable(sessionId, to.id);
         _say(
-          '$label pasa a ${to.label}',
-          'Su pedido y sus móviles van con ella.',
+          LocalText('$label pasa a ${to.label}', '$label moves to ${to.label}'),
+          LocalText(
+            'Su pedido y sus móviles van con ella.',
+            'Its order and its phones go with it.',
+          ),
         );
       },
-      failure: 'cambiar $label de mesa',
+      failure: LocalText(
+        'cambiar $label de mesa',
+        'move $label to another table',
+      ),
       onRefused: (error) => switch (error.code) {
         'table_in_use' => ActionNotice(
           kind: NoticeKind.info,
-          title: '${to.label} ya está ocupada',
-          body: '$label sigue donde estaba. Elige otra mesa.',
+          title: LocalText(
+            '${to.label} ya está ocupada',
+            '${to.label} is already in use',
+          ),
+          body: LocalText(
+            '$label sigue donde estaba. Elige otra mesa.',
+            '$label is still where it was. Choose another table.',
+          ),
         ),
         'table_not_found' => ActionNotice(
           kind: NoticeKind.info,
-          title: '${to.label} ya no está en uso',
-          body: '$label sigue donde estaba. Elige otra mesa.',
+          title: LocalText(
+            '${to.label} ya no está en uso',
+            '${to.label} is no longer used',
+          ),
+          body: LocalText(
+            '$label sigue donde estaba. Elige otra mesa.',
+            '$label is still where it was. Choose another table.',
+          ),
         ),
         _ => _tableRefusal(label, error),
       },
@@ -815,28 +900,49 @@ class StaffController extends ChangeNotifier {
       () async {
         await _api.cancelItem(item.id, remaining: remaining);
         _say(
-          'Quitado: $units × ${item.name}',
-          'El total de $label ya no lo incluye.',
+          LocalText(
+            'Quitado: $units × ${item.name}',
+            'Removed: $units × ${item.name}',
+          ),
+          LocalText(
+            'El total de $label ya no lo incluye.',
+            'It is no longer included in the total of $label.',
+          ),
         );
       },
-      failure: 'quitar ${item.name} de $label',
+      failure: LocalText(
+        'quitar ${item.name} de $label',
+        'remove ${item.name} from $label',
+      ),
       onRefused: (error) => switch (error.code) {
         'already_served' => ActionNotice(
           kind: NoticeKind.info,
-          title: '${item.name} ya consta como servido',
-          body: 'No se ha quitado. Si no hay que cobrarlo, descuéntalo al cobrar.',
+          title: LocalText(
+            '${item.name} ya consta como servido',
+            '${item.name} is already marked as served',
+          ),
+          body: LocalText(
+            'No se ha quitado. Si no hay que cobrarlo, descuéntalo al cobrar.',
+            'It was not removed. If it should not be charged, take it off when they pay.',
+          ),
         ),
         'item_changed' => ActionNotice(
           kind: NoticeKind.info,
-          title: '${item.name} ha cambiado',
-          body: 'Alguien ha quitado más unidades antes. Mira cómo está ahora.',
+          title: LocalText(
+            '${item.name} ha cambiado',
+            '${item.name} has changed',
+          ),
+          body: LocalText(
+            'Alguien ha quitado más unidades antes. Mira cómo está ahora.',
+            'Someone removed more units first. Check how it is now.',
+          ),
         ),
         _ => _tableRefusal(label, error),
       },
     );
   }
 
-  void _say(String title, String body) => actions.show(
+  void _say(LocalText title, LocalText body) => actions.show(
     'done',
     ActionNotice(kind: NoticeKind.done, title: title, body: body),
   );
@@ -850,7 +956,13 @@ class StaffController extends ChangeNotifier {
         tasks.update(
           (list) => list.without((task) => task.sessionId == sessionId),
         );
-        _say('$label cerrada', 'Ya está libre para otro grupo.');
+        _say(
+          LocalText('$label cerrada', '$label closed'),
+          LocalText(
+            'Ya está libre para otro grupo.',
+            'It is now free for another group.',
+          ),
+        );
       } finally {
         _onActionFinished();
       }
@@ -885,15 +997,26 @@ class StaffController extends ChangeNotifier {
       switch (error.code) {
         'session_closed' || 'session_not_found' => ActionNotice(
           kind: NoticeKind.info,
-          title: '$label ya está cerrada',
-          body: 'Alguien la ha rechazado o cerrado antes.',
+          title: LocalText(
+            '$label ya está cerrada',
+            '$label is already closed',
+          ),
+          body: LocalText(
+            'Alguien la ha rechazado o cerrado antes.',
+            'Someone rejected or closed it first.',
+          ),
         ),
         'not_pending' => ActionNotice(
           kind: NoticeKind.info,
-          title: '$label ya estaba confirmada',
-          body:
-              'No se ha rechazado y su pedido está en marcha. Si no es '
-              'correcto, puedes cerrarla desde Mesas.',
+          title: LocalText(
+            '$label ya estaba confirmada',
+            '$label was already confirmed',
+          ),
+          body: LocalText(
+            'No se ha rechazado y su pedido está en marcha. Si no es '
+                'correcto, puedes cerrarla desde Mesas.',
+            'It was not rejected and its order is under way. If that is not right, you can close it in Tables.',
+          ),
         ),
         _ => null,
       };

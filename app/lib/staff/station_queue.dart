@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../shared/api_client.dart';
 import '../shared/item_status.dart';
+import '../shared/language.dart';
 import 'actions.dart';
 import 'arrivals.dart';
 import 'feed.dart';
@@ -149,7 +150,7 @@ class StationQueue extends ChangeNotifier {
           notifyListeners();
         }
       },
-      failure: 'empezar $what',
+      failure: LocalText('empezar ${what.es}', 'start ${what.en}'),
       onRefused: _refusal,
       settled: () =>
           _items(ids).every((item) => item.status != ItemStatus.pending),
@@ -193,7 +194,10 @@ class StationQueue extends ChangeNotifier {
           notifyListeners();
         }
       },
-      failure: 'marcar como listo $what',
+      failure: LocalText(
+        'marcar como listo ${what.es}',
+        'mark as ready ${what.en}',
+      ),
       onRefused: _refusal,
       settled: () =>
           _items(ids).every((item) => item.status == ItemStatus.ready),
@@ -206,12 +210,16 @@ class StationQueue extends ChangeNotifier {
         if (value == ItemStatus.cancelled) key,
     ];
     if (cancelled.isNotEmpty) {
+      final what = _describe(cancelled);
       _actions.show(
         'cancelled:${cancelled.join()}',
         ActionNotice(
           kind: NoticeKind.info,
-          title: 'Ya no hace falta',
-          body: 'Se ha cancelado ${_describe(cancelled)}.',
+          title: LocalText('Ya no hace falta', 'No longer needed'),
+          body: LocalText(
+            'Se ha cancelado ${what.es}.',
+            'Cancelled: ${what.en}.',
+          ),
         ),
       );
     }
@@ -219,23 +227,34 @@ class StationQueue extends ChangeNotifier {
   }
 
   /// `Terraza 1: 2 × Café, 1 × Agua`.
-  String _describe(List<String> ids) {
+  LocalText _describe(List<String> ids) {
     final items = _items(ids).toList();
-    if (items.isEmpty) return 'el pedido';
-    return '${items.first.tableLabel}: '
+    if (items.isEmpty) return const LocalText('el pedido', 'the order');
+    final text =
+        '${items.first.tableLabel}: '
         '${[for (final item in items) '${item.quantity} × ${item.name}'].join(', ')}';
+    return LocalText(text, text);
   }
 
   ActionNotice? _refusal(ApiError error) => switch (error.code) {
     'item_not_found' => const ActionNotice(
       kind: NoticeKind.info,
-      title: 'La cola ha cambiado',
-      body: 'Alguno de esos artículos ya no está. Revisa el pedido.',
+      title: LocalText('La cola ha cambiado', 'The queue has changed'),
+      body: LocalText(
+        'Alguno de esos artículos ya no está. Revisa el pedido.',
+        'One of those items is no longer there. Check the order.',
+      ),
     ),
     'forbidden' => const ActionNotice(
       kind: NoticeKind.problem,
-      title: 'Tu usuario no puede preparar esto',
-      body: 'Pide al encargado que revise tu puesto.',
+      title: LocalText(
+        'Tu usuario no puede preparar esto',
+        'Your account cannot prepare this',
+      ),
+      body: LocalText(
+        'Pide al encargado que revise tu puesto.',
+        'Ask the manager to check your role.',
+      ),
     ),
     _ => null,
   };

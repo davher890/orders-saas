@@ -11,6 +11,7 @@ void main() {
     for (final path in [
       '/',
       staffEntrance,
+      '/entrar',
       '/tasks',
       '/tables',
       '/invite',
@@ -19,6 +20,35 @@ void main() {
     ]) {
       expect(isCustomerPath(path), isFalse, reason: path);
     }
+  });
+
+  test('the web and its worker open the way in of the staff', () {
+    expect(staffEntrance, '/login');
+    expect(
+      File('web/manifest.json').readAsStringSync(),
+      // With another id, the web apps already installed would be a different one.
+      allOf(contains('"start_url": "$staffEntrance"'), contains('"id": "/"')),
+    );
+    expect(
+      File('web/push-sw.js').readAsStringSync(),
+      contains("ENTRANCE = '$staffEntrance'"),
+    );
+  });
+
+  test('the alerts are read in the language that the server says', () {
+    final worker = File('web/push-sw.js').readAsStringSync();
+    expect(worker, contains("lang: lang === 'en' ? 'en' : 'es'"));
+  });
+
+  test('the old way in of the staff still leads to the new one', () {
+    expect(isStaffEntrance('/entrar'), isTrue);
+    expect(
+      File('web/_redirects').readAsLinesSync(),
+      containsAll([
+        '/entrar $staffEntrance 301',
+        '/entrar/ $staffEntrance 301',
+      ]),
+    );
   });
 
   // Otherwise, each side would download the code of the other.

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../shared/language.dart';
 import '../../shared/theme.dart';
 import '../entry.dart';
 
@@ -19,7 +20,7 @@ class PasteInvitationButton extends StatelessWidget {
       ),
       style: linkButton,
       icon: const Icon(Icons.link),
-      label: const Text('Tengo una invitación'),
+      label: Text(tr('Tengo una invitación', 'I have an invitation')),
     ),
   );
 }
@@ -47,7 +48,10 @@ class _PasteDialogState extends State<_PasteDialog> {
     final token = invitationToken(_link.text);
     if (token == null) {
       setState(
-        () => _error = 'No parece un enlace de invitación. Cópialo entero.',
+        () => _error = tr(
+          'No parece un enlace de invitación. Cópialo entero.',
+          'That does not look like an invitation link. Copy all of it.',
+        ),
       );
       return;
     }
@@ -62,13 +66,18 @@ class _PasteDialogState extends State<_PasteDialog> {
     scrollable: true,
     actionsOverflowButtonSpacing: 8,
     insetPadding: const EdgeInsets.all(16),
-    title: const Text('Tengo una invitación'),
+    title: Text(tr('Tengo una invitación', 'I have an invitation')),
     content: SizedBox(
       width: 420,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Pega aquí el enlace que te han enviado.'),
+          Text(
+            tr(
+              'Pega aquí el enlace que te han enviado.',
+              'Paste the link you were sent here.',
+            ),
+          ),
           const SizedBox(height: 16),
           TextField(
             controller: _link,
@@ -78,7 +87,7 @@ class _PasteDialogState extends State<_PasteDialog> {
             keyboardType: TextInputType.url,
             onSubmitted: (_) => _open(),
             decoration: InputDecoration(
-              labelText: 'Enlace',
+              labelText: tr('Enlace', 'Link'),
               errorText: _error,
               errorMaxLines: 3,
             ),
@@ -89,9 +98,9 @@ class _PasteDialogState extends State<_PasteDialog> {
     actions: [
       OutlinedButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Volver'),
+        child: Text(tr('Volver', 'Back')),
       ),
-      FilledButton(onPressed: _open, child: const Text('Abrir')),
+      FilledButton(onPressed: _open, child: Text(tr('Abrir', 'Open'))),
     ],
   );
 }

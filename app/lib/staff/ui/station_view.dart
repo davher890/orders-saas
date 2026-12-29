@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/item_status.dart';
+import '../../shared/language.dart';
 import '../../shared/theme.dart';
 import '../../shared/widgets.dart';
 import '../models.dart';
@@ -24,7 +25,10 @@ class StationView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (queue.feed.data == null) {
-      return FeedPlaceholder(feed: queue.feed, what: 'los pedidos');
+      return FeedPlaceholder(
+        feed: queue.feed,
+        what: tr('los pedidos', 'the orders'),
+      );
     }
     final toCollect = queue.toCollect;
     return LayoutBuilder(
@@ -87,14 +91,20 @@ class StationView extends StatelessWidget {
           liveRegion: true,
           child: Heading.page(
             tickets.isEmpty
-                ? 'Nada por preparar'
-                : 'Por preparar · ${tickets.length}',
+                ? tr('Nada por preparar', 'Nothing to prepare')
+                : tr(
+                    'Por preparar · ${tickets.length}',
+                    'To prepare · ${tickets.length}',
+                  ),
           ),
         ),
         const SizedBox(height: 12),
         if (tickets.isEmpty)
           Text(
-            'Los pedidos nuevos aparecen aquí solos.',
+            tr(
+              'Los pedidos nuevos aparecen aquí solos.',
+              'New orders appear here on their own.',
+            ),
             style: text.bodyLarge,
           ),
         SteadyTaps(
@@ -213,17 +223,17 @@ class _TicketCard extends StatelessWidget {
             OutlinedButton.icon(
               onPressed: () => queue.undo(ticket.itemIds),
               icon: const Icon(Icons.undo),
-              label: const Text('Deshacer todo'),
+              label: Text(tr('Deshacer todo', 'Undo all')),
             ),
           if (canStart)
             OutlinedButton(
               onPressed: () => queue.start(ticket.itemIds),
-              child: const Text('Empezar todo'),
+              child: Text(tr('Empezar todo', 'Start all')),
             ),
           if (canFinish)
             FilledButton(
               onPressed: () => queue.ready(ticket.itemIds),
-              child: const Text('Todo listo'),
+              child: Text(tr('Todo listo', 'All ready')),
             ),
         ],
       ),
@@ -325,14 +335,20 @@ class _Item extends StatelessWidget {
           OutlinedButton(
             style: _size,
             onPressed: () => queue.start(ids),
-            child: Text('Empezar', semanticsLabel: 'Empezar $label'),
+            child: Text(
+              tr('Empezar', 'Start'),
+              semanticsLabel: tr('Empezar $label', 'Start $label'),
+            ),
           ),
         FilledButton(
           style: _size,
           onPressed: phase == ItemPhase.starting
               ? null
               : () => queue.ready(ids),
-          child: Text('Listo', semanticsLabel: 'Listo $label'),
+          child: Text(
+            tr('Listo', 'Ready'),
+            semanticsLabel: tr('Listo $label', 'Ready $label'),
+          ),
         ),
       ],
       ItemPhase.undoable => [
@@ -340,11 +356,17 @@ class _Item extends StatelessWidget {
           style: _size,
           onPressed: () => queue.undo(ids),
           icon: const Icon(Icons.undo),
-          label: Text('Deshacer', semanticsLabel: 'Deshacer $label'),
+          label: Text(
+            tr('Deshacer', 'Undo'),
+            semanticsLabel: tr('Deshacer $label', 'Undo $label'),
+          ),
         ),
       ],
       ItemPhase.sendingReady => [
-        const OutlinedButton(onPressed: null, child: Text('Enviando…')),
+        OutlinedButton(
+          onPressed: null,
+          child: Text(tr('Enviando…', 'Sending…')),
+        ),
       ],
       ItemPhase.ready => const [],
     };
@@ -363,10 +385,15 @@ class _ToCollect extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Heading('Para recoger · ${tickets.length}'),
+        Heading(
+          tr(
+            'Para recoger · ${tickets.length}',
+            'To pick up · ${tickets.length}',
+          ),
+        ),
         const SizedBox(height: 12),
         if (tickets.isEmpty)
-          Text('Nada esperando.', style: text.bodyLarge)
+          Text(tr('Nada esperando.', 'Nothing waiting.'), style: text.bodyLarge)
         else
           Sheet(
             children: [

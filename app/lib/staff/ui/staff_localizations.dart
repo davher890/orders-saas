@@ -1,7 +1,13 @@
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../../shared/spanish.dart';
 import '../manager/days.dart';
 
-final staffDelegates = spanishDelegatesWith(const _StaffSpanish());
+final staffDelegates = [
+  ...spanishDelegatesWith(const _StaffSpanish()),
+  const _EnglishDelegate(),
+];
 
 /// The framework texts that only the staff app shows: calendar, menus and lists that
 /// can be reordered. Customers do not download them.
@@ -48,12 +54,46 @@ class _StaffSpanish extends SpanishLocalizations {
   int get firstDayOfWeekIndex => 1;
   @override
   String formatMonthYear(DateTime date) =>
-      '${monthNames[date.month - 1]} de ${date.year}';
+      '${monthName(date.month)} de ${date.year}';
   @override
   String formatMediumDate(DateTime date) =>
-      '${weekdayNames[date.weekday - 1].substring(0, 3)}, '
-      '${date.day} ${monthNames[date.month - 1].substring(0, 3)}';
+      '${weekdayName(date.weekday).substring(0, 3)}, '
+      '${date.day} ${monthName(date.month).substring(0, 3)}';
   @override
   String formatFullDate(DateTime date) =>
-      '${weekdayNames[date.weekday - 1]}, ${dayAndMonth(date)} de ${date.year}';
+      '${weekdayName(date.weekday)}, ${dayAndMonth(date)} de ${date.year}';
+}
+
+/// Those of the framework are American: here the week starts on Monday and the day goes
+/// before the month.
+class _StaffEnglish extends DefaultMaterialLocalizations {
+  const _StaffEnglish();
+
+  @override
+  String get cancelButtonLabel => 'Back';
+  @override
+  String get datePickerHelpText => 'Choose a day';
+  @override
+  int get firstDayOfWeekIndex => 1;
+  @override
+  String formatMediumDate(DateTime date) =>
+      '${weekdayName(date.weekday).substring(0, 3)}, '
+      '${date.day} ${monthName(date.month).substring(0, 3)}';
+  @override
+  String formatFullDate(DateTime date) =>
+      '${weekdayName(date.weekday)}, ${dayAndMonth(date)} ${date.year}';
+}
+
+class _EnglishDelegate extends LocalizationsDelegate<MaterialLocalizations> {
+  const _EnglishDelegate();
+
+  @override
+  bool isSupported(Locale locale) => locale.languageCode == 'en';
+
+  @override
+  Future<MaterialLocalizations> load(Locale locale) =>
+      SynchronousFuture(const _StaffEnglish());
+
+  @override
+  bool shouldReload(_EnglishDelegate old) => false;
 }

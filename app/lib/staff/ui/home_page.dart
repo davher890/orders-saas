@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/format.dart';
+import '../../shared/language.dart';
 import '../../shared/theme.dart';
 import '../../shared/widgets.dart';
 import '../actions.dart';
@@ -104,7 +105,7 @@ class HomePage extends StatelessWidget {
             ),
           ),
           bottomNavigationBar: hasTabs && !low && !sideMenu
-              ? _navigation()
+              ? _navigation(context)
               : null,
         ),
       );
@@ -130,24 +131,35 @@ class HomePage extends StatelessWidget {
   Widget _station(Station station) =>
       StationView(key: ValueKey(station), queue: controller.queues[station]!);
 
-  Widget _navigation() => NavigationBar(
-    selectedIndex: controller.views.indexOf(controller.view!),
-    onDestinationSelected: (index) => _show(controller.views[index]),
-    destinations: [
-      for (final view in controller.views)
-        FocusRing(
-          child: NavigationDestination(
-            icon: StaffViewIcon(view, openTasks: controller.openTasks),
-            selectedIcon: StaffViewIcon(
-              view,
-              openTasks: controller.openTasks,
-              selected: true,
+  Widget _navigation(BuildContext context) {
+    // "Manage" is wider than «Gestión»: on the narrowest phones, with large text, its last
+    // letter would go to another line.
+    final tight =
+        language.value == Language.en &&
+        controller.views.contains(StaffView.manage) &&
+        MediaQuery.widthOf(context) / controller.views.length < 68;
+    final bar = NavigationBar(
+      selectedIndex: controller.views.indexOf(controller.view!),
+      onDestinationSelected: (index) => _show(controller.views[index]),
+      destinations: [
+        for (final view in controller.views)
+          FocusRing(
+            child: NavigationDestination(
+              icon: StaffViewIcon(view, openTasks: controller.openTasks),
+              selectedIcon: StaffViewIcon(
+                view,
+                openTasks: controller.openTasks,
+                selected: true,
+              ),
+              label: staffTabs[view]!.label.shown,
             ),
-            label: staffTabs[view]!.label,
           ),
-        ),
-    ],
-  );
+      ],
+    );
+    return tight
+        ? MediaQuery.withClampedTextScaling(maxScaleFactor: 1.2, child: bar)
+        : bar;
+  }
 
   Widget _sideNavigation() => NavigationRail(
     selectedIndex: controller.views.indexOf(controller.view!),
@@ -163,7 +175,7 @@ class HomePage extends StatelessWidget {
             openTasks: controller.openTasks,
             selected: true,
           ),
-          label: Text(staffTabs[view]!.label),
+          label: Text(staffTabs[view]!.label.shown),
         ),
     ],
   );
@@ -233,7 +245,7 @@ class _Header extends StatelessWidget {
                 builder: (_) =>
                     AccountDialog(controller: controller, entry: entry),
               ),
-              tooltip: 'Tu cuenta',
+              tooltip: tr('Tu cuenta', 'Your account'),
               icon: const Icon(Icons.account_circle_outlined),
             ),
           ],
@@ -254,30 +266,44 @@ class _ShiftSwitch extends StatelessWidget {
     final tasks = controller.myTasks;
     // An accidental tap here would silence every new task.
     if (onShift) {
-      const nobodyLeft =
-          'Si no queda nadie en turno, los clientes no podrán pedir.';
+      final nobodyLeft = tr(
+        'Si no queda nadie en turno, los clientes no podrán pedir.',
+        'If nobody is left on shift, customers will not be able to order.',
+      );
       final goOn = await askFirst(
         context,
-        title: '¿Terminar el turno?',
+        title: tr('¿Terminar el turno?', 'End your shift?'),
         body: [
           if (tasks.isNotEmpty)
             tasks.length == 1
-                ? 'Tienes 1 aviso sin terminar (${tasks.single.tableLabel}). '
-                      'Volverá a estar por aceptar.'
-                : 'Tienes ${tasks.length} avisos sin terminar '
-                      '(${{for (final task in tasks) task.tableLabel}.join(', ')}). '
-                      'Volverán a estar por aceptar.',
+                ? tr(
+                    'Tienes 1 aviso sin terminar (${tasks.single.tableLabel}). '
+                        'Volverá a estar por aceptar.',
+                    'You have 1 unfinished alert (${tasks.single.tableLabel}). It will be waiting to be accepted again.',
+                  )
+                : tr(
+                    'Tienes ${tasks.length} avisos sin terminar '
+                        '(${{for (final task in tasks) task.tableLabel}.join(', ')}). '
+                        'Volverán a estar por aceptar.',
+                    'You have ${tasks.length} unfinished alerts (${{for (final task in tasks) task.tableLabel}.join(', ')}). They will be waiting to be accepted again.',
+                  ),
           controller.role == StaffRole.manager &&
                   // The server may have this phone, even if not checked yet.
                   const {
                     PushState.on,
                     PushState.pending,
                   }.contains(controller.push?.state)
-              ? 'Solo te avisaremos de lo que lleve 2 minutos sin aceptar. '
-                    '$nobodyLeft'
-              : 'Dejarás de recibir avisos. $nobodyLeft',
+              ? tr(
+                  'Solo te avisaremos de lo que lleve 2 minutos sin aceptar. '
+                      '$nobodyLeft',
+                  'We will only alert you to what nobody has accepted for 2 minutes. $nobodyLeft',
+                )
+              : tr(
+                  'Dejarás de recibir avisos. $nobodyLeft',
+                  'You will stop receiving alerts. $nobodyLeft',
+                ),
         ].join('\n\n'),
-        yes: 'Terminar turno',
+        yes: tr('Terminar turno', 'End shift'),
       );
       if (!goOn) return;
     }
@@ -319,10 +345,10 @@ class _ShiftSwitch extends StatelessWidget {
                           children: [
                             Text(
                               busy
-                                  ? 'Cambiando turno…'
+                                  ? tr('Cambiando turno…', 'Updating shift…')
                                   : onShift
-                                  ? 'En turno'
-                                  : 'Fuera de turno',
+                                  ? tr('En turno', 'On shift')
+                                  : tr('Fuera de turno', 'Off shift'),
                               style: Theme.of(context).textTheme.titleMedium
                                   ?.copyWith(
                                     color: onShift || busy
@@ -363,8 +389,16 @@ class _StationTitle extends StatelessWidget {
     final view = controller.view;
     final text = Theme.of(context).textTheme;
     final (title, other, otherLabel) = switch (view) {
-      StaffView.kitchen => ('Cocina', StaffView.bar, 'Ir a Barra'),
-      StaffView.bar => ('Barra', StaffView.kitchen, 'Ir a Cocina'),
+      StaffView.kitchen => (
+        tr('Cocina', 'Kitchen'),
+        StaffView.bar,
+        tr('Ir a Barra', 'Go to Bar'),
+      ),
+      StaffView.bar => (
+        tr('Barra', 'Bar'),
+        StaffView.kitchen,
+        tr('Ir a Cocina', 'Go to Kitchen'),
+      ),
       _ => (controller.staff.merchantName, null, ''),
     };
     return Padding(
@@ -407,12 +441,24 @@ class _ConnectionBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final from = controller.dataFrom;
     final (icon, label, failed) = switch (controller.connection) {
-      Connection.online => (Icons.check_circle_outline, 'Conectado', false),
-      Connection.connecting => (Icons.sync, 'Actualizando…', false),
-      Connection.offline => (Icons.wifi_off, 'Sin conexión', true),
+      Connection.online => (
+        Icons.check_circle_outline,
+        tr('Conectado', 'Connected'),
+        false,
+      ),
+      Connection.connecting => (
+        Icons.sync,
+        tr('Actualizando…', 'Refreshing…'),
+        false,
+      ),
+      Connection.offline => (
+        Icons.wifi_off,
+        tr('Sin conexión', 'No connection'),
+        true,
+      ),
       Connection.serverDown => (
         Icons.cloud_off,
-        'El servidor no responde',
+        tr('El servidor no responde', 'The server is not answering'),
         true,
       ),
     };
@@ -449,15 +495,20 @@ class _ConnectionBar extends StatelessWidget {
               label: !failed
                   ? label
                   : from == null
-                  ? '$label · Todavía sin datos'
-                  : '$label · Datos de las ${formatTime(from)}',
+                  ? tr('$label · Todavía sin datos', '$label · No data yet')
+                  : tr(
+                      '$label · Datos de las ${formatTime(from)}',
+                      '$label · Data from ${formatTime(from)}',
+                    ),
             ),
           ),
           if (failed)
             TextButton(
               onPressed: controller.refreshing ? null : controller.refresh,
               child: Text(
-                controller.refreshing ? 'Probando…' : 'Reintentar',
+                controller.refreshing
+                    ? tr('Probando…', 'Trying…')
+                    : tr('Reintentar', 'Try again'),
                 style: actionText,
               ),
             ),
@@ -500,8 +551,8 @@ class _NoticeArea extends StatelessWidget {
                   child: Notice(
                     tone: tone,
                     icon: icon,
-                    title: notice.title,
-                    body: notice.body,
+                    title: notice.title.shown,
+                    body: notice.body?.shown,
                     onClose: () => actions.dismiss(notice),
                     actions: [
                       if (notice.action case final action?)
@@ -510,7 +561,7 @@ class _NoticeArea extends StatelessWidget {
                             actions.dismiss(notice);
                             action.run();
                           },
-                          child: Text(action.label),
+                          child: Text(action.label.shown),
                         ),
                     ],
                   ),
@@ -536,16 +587,25 @@ class _StationChoice extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Heading.page('¿Dónde está esta pantalla?'),
+            Heading.page(
+              tr('¿Dónde está esta pantalla?', 'Where is this screen?'),
+            ),
             const SizedBox(height: 8),
             Text(
-              'Lo recordará. Puedes cambiarlo cuando quieras.',
+              tr(
+                'Lo recordará. Puedes cambiarlo cuando quieras.',
+                'It will be remembered. You can change it whenever you like.',
+              ),
               style: Theme.of(context).textTheme.bodyLarge,
             ),
             const SizedBox(height: 20),
-            for (final (view, icon, label) in const [
-              (StaffView.kitchen, Icons.soup_kitchen_outlined, 'Cocina'),
-              (StaffView.bar, Icons.local_bar_outlined, 'Barra'),
+            for (final (view, icon, label) in [
+              (
+                StaffView.kitchen,
+                Icons.soup_kitchen_outlined,
+                tr('Cocina', 'Kitchen'),
+              ),
+              (StaffView.bar, Icons.local_bar_outlined, tr('Barra', 'Bar')),
             ]) ...[
               FilledButton.icon(
                 onPressed: () => controller.show(view),

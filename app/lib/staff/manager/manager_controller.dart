@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../shared/api_client.dart';
 import '../../shared/currency.dart';
+import '../../shared/language.dart';
 import '../actions.dart';
 import '../feed.dart';
 import '../models.dart';
@@ -180,25 +181,31 @@ class ManagerController extends ChangeNotifier {
 
   /// What comes after what has just been created, while the venue is not ready yet.
   /// Null if there is nothing to say.
-  ({String body, ({String label, VoidCallback run}) action})? _nextStep() {
+  ({LocalText body, NoticeAction action})? _nextStep() {
     final hasTables = this.hasTables, hasMenu = this.hasMenu;
     if (!_settingUp || hasTables == null || hasMenu == null) return null;
     if (hasTables && hasMenu) _settingUp = false;
     final (body, label, place) = switch ((hasTables, hasMenu)) {
       (_, false) => (
-        'Lo siguiente es crear la carta.',
-        'Ir a la carta',
+        LocalText('Lo siguiente es crear la carta.', 'Next, create the menu.'),
+        LocalText('Ir a la carta', 'Go to the menu'),
         const ManagerPlace.menu(),
       ),
       (false, _) => (
-        'Lo siguiente es crear las mesas.',
-        'Ir a las mesas',
+        LocalText(
+          'Lo siguiente es crear las mesas.',
+          'Next, create the tables.',
+        ),
+        LocalText('Ir a las mesas', 'Go to the tables'),
         const ManagerPlace(ManagerPage.tables),
       ),
       _ => (
-        'Ya tienes mesas y carta. Los clientes podrán pedir cuando haya alguien '
-            'en turno.',
-        'Ver el resumen',
+        LocalText(
+          'Ya tienes mesas y carta. Los clientes podrán pedir cuando haya alguien '
+              'en turno.',
+          'You now have tables and a menu. Customers will be able to order when someone is on shift.',
+        ),
+        LocalText('Ver el resumen', 'See the overview'),
         ManagerPlace.home,
       ),
     };
@@ -220,7 +227,7 @@ class ManagerController extends ChangeNotifier {
         'next-step',
         ActionNotice(
           kind: NoticeKind.done,
-          title: 'Siguiente paso',
+          title: LocalText('Siguiente paso', 'Next step'),
           body: body,
           action: action,
         ),
@@ -240,8 +247,8 @@ class ManagerController extends ChangeNotifier {
     String key,
     Loader<Object?> loader,
     Future<void> Function() change, {
-    required String failure,
-    ({String title, String? body})? done,
+    required LocalText failure,
+    ({LocalText title, LocalText? body})? done,
   }) async {
     final ok = await actions.run(
       key,
@@ -271,79 +278,157 @@ class ManagerController extends ChangeNotifier {
   }
 
   /// What the errors of the panel mean. Null for the rest.
-  static ({String title, String body})? refusalText(ApiError error) =>
+  static ({LocalText title, LocalText body})? refusalText(ApiError error) =>
       switch (error.code) {
         'table_in_use' => (
-          title: 'La mesa está ocupada',
-          body: 'Ciérrala primero desde Mesas y después retírala.',
+          title: LocalText('La mesa está ocupada', 'The table is in use'),
+          body: LocalText(
+            'Ciérrala primero desde Mesas y después retírala.',
+            'Close it first in Tables, and archive it afterwards.',
+          ),
         ),
         'label_taken' => (
-          title: 'Ya hay una mesa activa con ese nombre',
-          body: 'Cambia antes el nombre de la que está activa.',
+          title: LocalText(
+            'Ya hay una mesa activa con ese nombre',
+            'There is already an active table with that name',
+          ),
+          body: LocalText(
+            'Cambia antes el nombre de la que está activa.',
+            'Rename the active one first.',
+          ),
         ),
         'too_many_tables' => (
-          title: 'Has llegado al máximo de mesas',
-          body: 'Puede haber hasta 200 activas. Retira alguna primero.',
+          title: LocalText(
+            'Has llegado al máximo de mesas',
+            'You have reached the maximum number of tables',
+          ),
+          body: LocalText(
+            'Puede haber hasta 200 activas. Retira alguna primero.',
+            'There can be up to 200 active ones. Archive one first.',
+          ),
         ),
         'too_many_sections' => (
-          title: 'Has llegado al máximo de secciones',
-          body:
-              'Puede haber hasta 50, contando las retiradas. Aprovecha una de '
-              'ellas: restáurala y cámbiale el nombre.',
+          title: LocalText(
+            'Has llegado al máximo de secciones',
+            'You have reached the maximum number of sections',
+          ),
+          body: LocalText(
+            'Puede haber hasta 50, contando las retiradas. Aprovecha una de '
+                'ellas: restáurala y cámbiale el nombre.',
+            'There can be up to 50, including the archived ones. Reuse one of those: restore it and rename it.',
+          ),
         ),
         'too_many_products' => (
-          title: 'Has llegado al máximo de productos',
-          body:
-              'Puede haber hasta 500, contando los retirados. Aprovecha uno de '
-              'ellos: restáuralo y edítalo.',
+          title: LocalText(
+            'Has llegado al máximo de productos',
+            'You have reached the maximum number of products',
+          ),
+          body: LocalText(
+            'Puede haber hasta 500, contando los retirados. Aprovecha uno de '
+                'ellos: restáuralo y edítalo.',
+            'There can be up to 500, including the archived ones. Reuse one of those: restore it and edit it.',
+          ),
         ),
         'tables_open' => (
-          title: 'Hay mesas sin cerrar',
-          body:
-              'Cierra primero todas las mesas, también las que están por '
-              'confirmar. Después podrás cambiar la divisa.',
+          title: LocalText(
+            'Hay mesas sin cerrar',
+            'Some tables are still open',
+          ),
+          body: LocalText(
+            'Cierra primero todas las mesas, también las que están por '
+                'confirmar. Después podrás cambiar la divisa.',
+            'Close all the tables first, including those to be confirmed. Then you can change the currency.',
+          ),
         ),
         'currency_changed' => (
-          title: 'La divisa del local ha cambiado',
-          body:
-              'No se ha guardado, pero lo que has escrito sigue aquí. Vuelve a '
-              'intentarlo y revisa los precios.',
+          title: LocalText(
+            'La divisa del local ha cambiado',
+            'The currency of the venue has changed',
+          ),
+          body: LocalText(
+            'No se ha guardado, pero lo que has escrito sigue aquí. Vuelve a '
+                'intentarlo y revisa los precios.',
+            'It was not saved, but what you typed is still here. Try again and check the prices.',
+          ),
         ),
         'product_changed' => (
-          title: 'Alguien ha cambiado este producto',
-          body: 'Cierra esto y ábrelo otra vez para ver cómo está ahora.',
+          title: LocalText(
+            'Alguien ha cambiado este producto',
+            'Someone has changed this product',
+          ),
+          body: LocalText(
+            'Cierra esto y ábrelo otra vez para ver cómo está ahora.',
+            'Close this and open it again to see how it is now.',
+          ),
         ),
         'menu_changed' => (
-          title: 'La carta ha cambiado',
-          body: 'Alguien la ha cambiado a la vez. Revísala y repítelo.',
+          title: LocalText('La carta ha cambiado', 'The menu has changed'),
+          body: LocalText(
+            'Alguien la ha cambiado a la vez. Revísala y repítelo.',
+            'Someone changed it at the same time. Check it and do it again.',
+          ),
         ),
         'last_manager' => (
-          title: 'Hace falta otra persona encargada',
-          body:
-              'Es la única persona encargada y el bar no puede quedarse sin '
-              'nadie que lo administre. Da antes ese puesto a otra persona.',
+          title: LocalText(
+            'Hace falta otra persona encargada',
+            'Another manager is needed',
+          ),
+          body: LocalText(
+            'Es la única persona encargada y el bar no puede quedarse sin '
+                'nadie que lo administre. Da antes ese puesto a otra persona.',
+            'This is the only manager, and the venue cannot be left without anyone to manage it. Give that role to someone else first.',
+          ),
         ),
         'account_required' => (
-          title: 'Necesita una cuenta con correo',
-          body:
-              'Para dar el puesto de encargado o encargada, usa «Invitar»: así '
-              'podrá recuperar su acceso.',
+          title: LocalText(
+            'Necesita una cuenta con correo',
+            'An account with an email address is needed',
+          ),
+          body: LocalText(
+            'Para dar el puesto de encargado o encargada, usa «Invitar»: así '
+                'podrá recuperar su acceso.',
+            'To make someone a manager, use “Invite”: that way they can recover their access.',
+          ),
         ),
         'staff_inactive' => (
-          title: 'Esa persona no tiene acceso',
-          body: 'Reactívala antes de darle un QR.',
+          title: LocalText(
+            'Esa persona no tiene acceso',
+            'That person has no access',
+          ),
+          body: LocalText(
+            'Reactívala antes de darle un QR.',
+            'Reactivate them before giving them a QR code.',
+          ),
         ),
         'invitation_used' => (
-          title: 'Esa invitación ya se ha usado',
-          body: 'La persona ya está en la lista del personal.',
+          title: LocalText(
+            'Esa invitación ya se ha usado',
+            'That invitation has already been used',
+          ),
+          body: LocalText(
+            'La persona ya está en la lista del personal.',
+            'The person is already on the staff list.',
+          ),
         ),
         'too_many_invitations' => (
-          title: 'Hay demasiadas invitaciones pendientes',
-          body: 'Anula las que ya no hagan falta y vuelve a intentarlo.',
+          title: LocalText(
+            'Hay demasiadas invitaciones pendientes',
+            'There are too many pending invitations',
+          ),
+          body: LocalText(
+            'Anula las que ya no hagan falta y vuelve a intentarlo.',
+            'Cancel the ones no longer needed and try again.',
+          ),
         ),
         'forbidden' => (
-          title: 'Ya no puedes administrar este bar',
-          body: 'Alguien ha cambiado tu puesto.',
+          title: LocalText(
+            'Ya no puedes administrar este bar',
+            'You can no longer manage this venue',
+          ),
+          body: LocalText(
+            'Alguien ha cambiado tu puesto.',
+            'Someone has changed your role.',
+          ),
         ),
         'section_not_found' ||
         'product_not_found' ||
@@ -351,8 +436,11 @@ class ManagerController extends ChangeNotifier {
         'staff_not_found' ||
         'table_not_found' ||
         'invitation_not_found' => (
-          title: 'Eso ya no existe',
-          body: 'Alguien lo ha cambiado. Revisa cómo está ahora.',
+          title: LocalText('Eso ya no existe', 'That no longer exists'),
+          body: LocalText(
+            'Alguien lo ha cambiado. Revisa cómo está ahora.',
+            'Someone has changed it. Check how it is now.',
+          ),
         ),
         _ => null,
       };
@@ -395,13 +483,25 @@ class ManagerController extends ChangeNotifier {
       ActionNotice(
         kind: existing.isEmpty ? NoticeKind.done : NoticeKind.info,
         title: switch (created) {
-          0 => 'No se ha creado ninguna mesa',
-          1 => '${result.created.single.label} creada',
-          _ => '$created mesas creadas',
+          0 => LocalText(
+            'No se ha creado ninguna mesa',
+            'No tables were created',
+          ),
+          1 => LocalText(
+            '${result.created.single.label} creada',
+            '${result.created.single.label} created',
+          ),
+          _ => LocalText('$created mesas creadas', '$created tables created'),
         },
         body: existing.isEmpty
-            ? 'Ya puedes imprimir su QR.${next == null ? '' : ' ${next.body}'}'
-            : 'Ya existían: ${existing.join(', ')}.',
+            ? LocalText(
+                'Ya puedes imprimir su QR.${next == null ? '' : ' ${next.body.es}'}',
+                'You can print ${created == 1 ? 'its QR code' : 'their QR codes'} now.${next == null ? '' : ' ${next.body.en}'}',
+              )
+            : LocalText(
+                'Ya existían: ${existing.join(', ')}.',
+                'These already existed: ${existing.join(', ')}.',
+              ),
         action: next?.action,
       ),
     );
@@ -415,7 +515,10 @@ class ManagerController extends ChangeNotifier {
       return null;
     } on ApiError catch (error) {
       if (error.code != 'label_taken') rethrow;
-      return 'Ya hay una mesa activa con ese nombre';
+      return tr(
+        'Ya hay una mesa activa con ese nombre',
+        'There is already an active table with that name',
+      );
     }
   }
 
@@ -423,23 +526,47 @@ class ManagerController extends ChangeNotifier {
     'managed-table:${table.id}',
     tables,
     () => _api.setTableActive(table.id, active),
-    failure: '${active ? 'restaurar' : 'retirar'} ${table.label}',
+    failure: LocalText(
+      '${active ? 'restaurar' : 'retirar'} ${table.label}',
+      '${active ? 'restore' : 'archive'} ${table.label}',
+    ),
     done: active
         ? (
-            title: '${table.label} vuelve a estar activa',
-            body: 'El QR que ya tenías impreso sirve otra vez.',
+            title: LocalText(
+              '${table.label} vuelve a estar activa',
+              '${table.label} is active again',
+            ),
+            body: LocalText(
+              'El QR que ya tenías impreso sirve otra vez.',
+              'The QR code you had printed works again.',
+            ),
           )
-        : (title: '${table.label} retirada', body: null),
+        : (
+            title: LocalText(
+              '${table.label} retirada',
+              '${table.label} archived',
+            ),
+            body: null,
+          ),
   );
 
   Future<bool> renewQr(ManagedTable table) => _act(
     'managed-table:${table.id}',
     tables,
     () => _api.renewQr(table),
-    failure: 'renovar el QR de ${table.label}',
+    failure: LocalText(
+      'renovar el QR de ${table.label}',
+      'renew the QR code of ${table.label}',
+    ),
     done: (
-      title: 'QR de ${table.label} renovado',
-      body: 'El anterior ya no sirve. Imprime el nuevo.',
+      title: LocalText(
+        'QR de ${table.label} renovado',
+        'QR code of ${table.label} renewed',
+      ),
+      body: LocalText(
+        'El anterior ya no sirve. Imprime el nuevo.',
+        'The previous one no longer works. Print the new one.',
+      ),
     ),
   );
 
@@ -458,12 +585,26 @@ class ManagerController extends ChangeNotifier {
     'section:${section.id}',
     menu,
     () => _api.setSectionActive(section.id, active),
-    failure: '${active ? 'restaurar' : 'retirar'} ${section.name}',
+    failure: LocalText(
+      '${active ? 'restaurar' : 'retirar'} ${section.name}',
+      '${active ? 'restore' : 'archive'} ${section.name}',
+    ),
     done: (
       title: active
-          ? '${section.name} vuelve a la carta'
-          : '${section.name} retirada de la carta',
-      body: active ? 'La encontrarás al final.' : null,
+          ? LocalText(
+              '${section.name} vuelve a la carta',
+              '${section.name} is back on the menu',
+            )
+          : LocalText(
+              '${section.name} retirada de la carta',
+              '${section.name} taken off the menu',
+            ),
+      body: active
+          ? LocalText(
+              'La encontrarás al final.',
+              'You will find it at the end.',
+            )
+          : null,
     ),
   );
 
@@ -499,12 +640,26 @@ class ManagerController extends ChangeNotifier {
     'product:${product.id}',
     menu,
     () => _api.setProductActive(product.id, active),
-    failure: '${active ? 'restaurar' : 'retirar'} ${product.name}',
+    failure: LocalText(
+      '${active ? 'restaurar' : 'retirar'} ${product.name}',
+      '${active ? 'restore' : 'archive'} ${product.name}',
+    ),
     done: (
       title: active
-          ? '${product.name} vuelve a la carta'
-          : '${product.name} retirado de la carta',
-      body: active ? 'Lo encontrarás al final de su sección.' : null,
+          ? LocalText(
+              '${product.name} vuelve a la carta',
+              '${product.name} is back on the menu',
+            )
+          : LocalText(
+              '${product.name} retirado de la carta',
+              '${product.name} taken off the menu',
+            ),
+      body: active
+          ? LocalText(
+              'Lo encontrarás al final de su sección.',
+              'You will find it at the end of its section.',
+            )
+          : null,
     ),
   );
 
@@ -512,16 +667,20 @@ class ManagerController extends ChangeNotifier {
     'product:${product.id}',
     menu,
     () => _api.setProductAvailable(product.id, available),
-    failure:
-        'marcar ${product.name} como ${available ? 'disponible' : 'agotado'}',
+    failure: LocalText(
+      'marcar ${product.name} como ${available ? 'disponible' : 'agotado'}',
+      'mark ${product.name} as ${available ? 'available' : 'sold out'}',
+    ),
   );
 
   Future<bool> setOptionAvailable(MenuOption option, bool available) => _act(
     'option:${option.id}',
     menu,
     () => _api.setOptionAvailable(option.id, available),
-    failure:
-        'marcar ${option.name} como ${available ? 'disponible' : 'agotada'}',
+    failure: LocalText(
+      'marcar ${option.name} como ${available ? 'disponible' : 'agotada'}',
+      'mark ${option.name} as ${available ? 'available' : 'sold out'}',
+    ),
   );
 
   bool isProductBusy(MenuProduct product) =>
@@ -578,7 +737,11 @@ class ManagerController extends ChangeNotifier {
     StaffRole? role,
     bool? isActive,
   }) async {
-    final name = person.name ?? 'esta persona';
+    final name = switch (person.name) {
+      final name? => LocalText(name, name),
+      null => const LocalText('esta persona', 'this person'),
+    };
+    final newRole = (role ?? person.role).names;
     final ok = await _act(
       'staff:${person.id}',
       staff,
@@ -587,12 +750,21 @@ class ManagerController extends ChangeNotifier {
         role: role ?? person.role,
         isActive: isActive ?? person.isActive,
       ),
-      failure: 'cambiar a $name',
+      failure: LocalText('cambiar a ${name.es}', 'update ${name.en}'),
       done: (
         title: switch (isActive) {
-          true => '$name vuelve a tener acceso',
-          false => '$name ya no tiene acceso',
-          null => 'Puesto de $name: ${(role ?? person.role).label}',
+          true => LocalText(
+            '${name.es} vuelve a tener acceso',
+            '${person.name ?? 'This person'} has access again',
+          ),
+          false => LocalText(
+            '${name.es} ya no tiene acceso',
+            '${person.name ?? 'This person'} no longer has access',
+          ),
+          null => LocalText(
+            'Puesto de ${name.es}: ${newRole.es}',
+            'Role of ${name.en}: ${newRole.en}',
+          ),
         },
         body: null,
       ),
@@ -618,8 +790,11 @@ class ManagerController extends ChangeNotifier {
     'invitation:${invitation.id}',
     invitations,
     () => _api.revokeInvitation(invitation.id),
-    failure: 'anular la invitación',
-    done: (title: 'Invitación anulada', body: 'Su enlace ya no sirve.'),
+    failure: LocalText('anular la invitación', 'cancel the invitation'),
+    done: (
+      title: LocalText('Invitación anulada', 'Invitation cancelled'),
+      body: LocalText('Su enlace ya no sirve.', 'Its link no longer works.'),
+    ),
   );
 
   bool isInvitationBusy(Invitation invitation) =>

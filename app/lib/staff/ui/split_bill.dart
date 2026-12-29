@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/format.dart';
+import '../../shared/language.dart';
 import '../../shared/widgets.dart';
 import '../bill_split.dart';
 import '../models.dart';
@@ -67,22 +68,32 @@ class _SplitBillState extends State<_SplitBill> {
     return AlertDialog(
       scrollable: true,
       actionsOverflowButtonSpacing: 8,
-      title: Text('${widget.table.label}: dividir la cuenta'),
+      title: Text(
+        tr(
+          '${widget.table.label}: dividir la cuenta',
+          '${widget.table.label}: split the bill',
+        ),
+      ),
       content: SizedBox(
         width: 460,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             NameAndPrice(
-              name: isEmpty ? 'Total de la mesa' : 'Falta por cobrar',
+              name: isEmpty
+                  ? tr('Total de la mesa', 'Table total')
+                  : tr('Falta por cobrar', 'Still to pay'),
               price: _currency.format(leftCents),
               style: text.titleLarge,
             ),
             if (!isEmpty) ...[
               const SizedBox(height: 4),
               Text(
-                '${parts == 1 ? 'Ha pagado 1 persona' : 'Han pagado $parts personas'}: '
-                '${_currency.format(widget.split.paidCents)}',
+                tr(
+                  '${parts == 1 ? 'Ha pagado 1 persona' : 'Han pagado $parts personas'}: '
+                      '${_currency.format(widget.split.paidCents)}',
+                  '${parts == 1 ? '1 person has paid' : '$parts people have paid'}: ${_currency.format(widget.split.paidCents)}',
+                ),
                 style: text.bodyMedium,
               ),
               Align(
@@ -91,7 +102,10 @@ class _SplitBillState extends State<_SplitBill> {
                   onPressed: () => setState(widget.split.undoLast),
                   icon: const Icon(Icons.undo),
                   label: Text(
-                    'Deshacer el último (${_currency.format(widget.split.lastCents)})',
+                    tr(
+                      'Deshacer el último (${_currency.format(widget.split.lastCents)})',
+                      'Undo the last one (${_currency.format(widget.split.lastCents)})',
+                    ),
                   ),
                 ),
               ),
@@ -101,29 +115,38 @@ class _SplitBillState extends State<_SplitBill> {
               Notice(
                 tone: Tone.waiting,
                 icon: Icons.update,
-                title: 'Hay que devolver ${_currency.format(refund)}',
-                body: 'Se ha quitado de la mesa algo que ya estaba pagado.',
+                title: tr(
+                  'Hay que devolver ${_currency.format(refund)}',
+                  '${_currency.format(refund)} to be refunded',
+                ),
+                body: tr(
+                  'Se ha quitado de la mesa algo que ya estaba pagado.',
+                  'Something that had already been paid was removed from the table.',
+                ),
               ),
             ],
             const SizedBox(height: 14),
             if (left.isEmpty)
-              const Notice(
+              Notice(
                 tone: Tone.info,
                 icon: Icons.check_circle_outline,
-                title: 'Está todo cobrado',
-                body: 'Ya puedes cerrar la mesa.',
+                title: tr('Está todo cobrado', 'Everything is paid'),
+                body: tr(
+                  'Ya puedes cerrar la mesa.',
+                  'You can close the table now.',
+                ),
               )
             else ...[
               SegmentedButton<_Way>(
                 showSelectedIcon: false,
-                segments: const [
+                segments: [
                   ButtonSegment(
                     value: _Way.people,
-                    label: Text('Por personas'),
+                    label: Text(tr('Por personas', 'By person')),
                   ),
                   ButtonSegment(
                     value: _Way.items,
-                    label: Text('Por artículos'),
+                    label: Text(tr('Por artículos', 'By item')),
                   ),
                 ],
                 selected: {_way},
@@ -142,7 +165,7 @@ class _SplitBillState extends State<_SplitBill> {
       actions: [
         OutlinedButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Volver'),
+          child: Text(tr('Volver', 'Back')),
         ),
         // Here it is always in sight, however long the bill is.
         if (_way == _Way.items && left.isNotEmpty)
@@ -153,7 +176,12 @@ class _SplitBillState extends State<_SplitBill> {
                     _chosen.clear();
                   })
                 : null,
-            child: Text('Ha pagado ${_currency.format(chosen)}'),
+            child: Text(
+              tr(
+                'Ha pagado ${_currency.format(chosen)}',
+                '${_currency.format(chosen)} paid',
+              ),
+            ),
           ),
       ],
     );
@@ -161,13 +189,21 @@ class _SplitBillState extends State<_SplitBill> {
 
   List<Widget> _byPeople(TextTheme text, int cents) {
     final (:each, :more, :extra) = shareOut(cents, _people, _currency);
-    String pay(int people, int cents) =>
-        '${people == 1 ? '1 paga' : '$people pagan'} ${_currency.format(cents)}';
+    String pay(int people, int cents) => tr(
+      '${people == 1 ? '1 paga' : '$people pagan'} ${_currency.format(cents)}',
+      '${people == 1 ? '1 pays' : '$people pay'} ${_currency.format(cents)}',
+    );
     return [
       Text(
         widget.split.isEmpty
-            ? 'Entre cuántos se reparte'
-            : 'Entre cuántos se reparte lo que falta',
+            ? tr(
+                'Entre cuántos se reparte',
+                'How many people to split it between',
+              )
+            : tr(
+                'Entre cuántos se reparte lo que falta',
+                'How many people to split the rest between',
+              ),
         style: text.titleMedium,
       ),
       const SizedBox(height: 8),
@@ -177,7 +213,7 @@ class _SplitBillState extends State<_SplitBill> {
           quantity: _people,
           min: 2,
           max: _maxPeople,
-          itemName: 'persona',
+          itemName: tr('persona', 'person'),
           onChanged: (difference) => setState(() => _people += difference),
         ),
       ),
@@ -186,8 +222,14 @@ class _SplitBillState extends State<_SplitBill> {
         liveRegion: true,
         child: Text(
           more == 0
-              ? 'Cada uno paga ${_currency.format(each)}'
-              : '${pay(more, each + extra)} y ${pay(_people - more, each)}',
+              ? tr(
+                  'Cada uno paga ${_currency.format(each)}',
+                  'Each one pays ${_currency.format(each)}',
+                )
+              : tr(
+                  '${pay(more, each + extra)} y ${pay(_people - more, each)}',
+                  '${pay(more, each + extra)} and ${pay(_people - more, each)}',
+                ),
           style: text.titleLarge,
         ),
       ),
@@ -196,7 +238,13 @@ class _SplitBillState extends State<_SplitBill> {
 
   List<Widget> _byItems(TextTheme text, List<BillLine> left) {
     return [
-      Text('Marca lo que paga esta persona', style: text.titleMedium),
+      Text(
+        tr(
+          'Marca lo que paga esta persona',
+          'Select what this person is paying for',
+        ),
+        style: text.titleMedium,
+      ),
       const SizedBox(height: 8),
       Sheet(
         children: [
@@ -227,7 +275,10 @@ class _SplitBillState extends State<_SplitBill> {
                           () => _chosen[line.key] = _units(line) + difference,
                         ),
                       ),
-                      Text('de ${line.quantity}', style: text.bodyMedium),
+                      Text(
+                        tr('de ${line.quantity}', 'of ${line.quantity}'),
+                        style: text.bodyMedium,
+                      ),
                     ],
                   ),
                 ],

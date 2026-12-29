@@ -95,11 +95,12 @@ Solo `waiter` y `manager`, menos `remove`, que admite todos los roles.
 `200` con `{ "public_key": string | null }`, la clave para suscribir el navegador. Con `null`, los avisos no están configurados y la app no los ofrece.
 
 ### `PUT /v1/staff/push`
-`{ "endpoint", "p256dh", "auth" }`, tal como los da el navegador, en base64url sin `=`. `204`. Activa los avisos de este local en este móvil; repetirlo actualiza las claves.
+`{ "endpoint", "p256dh", "auth", "language"? }`. Los tres primeros, tal como los da el navegador, en base64url sin `=`. `204`. Activa los avisos de este local en este móvil; repetirlo actualiza las claves y el idioma.
 
+- `language` es `es` o `en`: el idioma en que se escriben los avisos de este móvil. Si falta, `es`, aunque antes fuera otro. Vale para todos los locales de esa persona en este móvil, así que al cambiar de idioma basta con repetir la petición en el local actual.
 - Si antes usaba el móvil otra persona, deja de recibir ahí los suyos, en todos sus locales.
 - Se desactivan solos al dejar el local, al ser desactivado, con un código nuevo o al salir sin cuenta.
-- `400 invalid_request` si están mal formados o `endpoint` no es de Google, Apple, Mozilla o Microsoft.
+- `400 invalid_request` si están mal formados, `language` es otro o `endpoint` no es de Google, Apple, Mozilla o Microsoft.
 
 ### `POST /v1/staff/push/remove`
 `{ "endpoint" }`. `204`, también si no estaba. Solo para este local.
@@ -116,11 +117,22 @@ Solo `waiter` y `manager`, menos `remove`, que admite todos los roles.
   "notification": {
     "title": "Terraza 8", "body": "Llevar de cocina · espera 2 min · Taberna La Alpargata Verde",
     "lang": "es", "dir": "ltr", "tag": "<id del aviso>", "renotify": true,
-    "navigate": "https://…/entrar", "silent": false
+    "navigate": "https://…/login", "silent": false
   }
 }
 ```
-`body` empieza por «Confirmar mesa», «Llevar de cocina», «Llevar de barra» o «Piden la cuenta». Las repeticiones añaden cuánto espera el cliente. Al final va siempre el nombre del local, recortado si pasa de 80 caracteres. `tag` es `test` en el de prueba.
+El texto y `lang` van en el idioma de cada móvil; los nombres de la mesa y del local no cambian.
+
+| `es` | `en` |
+|---|---|
+| Confirmar mesa | Table to confirm |
+| Llevar de cocina | Pick up from the kitchen |
+| Llevar de barra | Pick up from the bar |
+| Piden la cuenta | Bill requested |
+| espera 30 s, espera 2 min | waiting 30 s, waiting 2 min |
+| Aviso de prueba: Los avisos llegan a este móvil | Test alert: Alerts reach this phone |
+
+`body` empieza por qué hacer. Las repeticiones añaden cuánto espera el cliente. Al final va siempre el nombre del local, recortado si pasa de 80 caracteres. `tag` es `test` en el de prueba.
 
 ## Mesas
 Solo `waiter` y `manager`.

@@ -35,7 +35,7 @@ it('goes from signing up to seeing the first table in the history', async () => 
   const table = await manage('POST', `/tables/${printed.id}/renew-qr`, {
     current_qr_token: printed.qr_token,
   })
-  const [section, coffee, solo] = [randomUUID(), randomUUID(), randomUUID()]
+  const [section, coffee, espresso] = [randomUUID(), randomUUID(), randomUUID()]
   await manage('PUT', `/sections/${section}`, { name: 'Cafés' })
   await manage('PUT', `/products/${coffee}`, {
     version: null,
@@ -52,7 +52,7 @@ it('goes from signing up to seeing the first table in the history', async () => 
         name: 'Tipo',
         min_choices: 1,
         max_choices: 1,
-        options: [{ id: solo, name: 'Solo', price_delta_cents: 0, allergens: [] }],
+        options: [{ id: espresso, name: 'Solo', price_delta_cents: 0, allergens: [] }],
       },
     ],
   })
@@ -86,7 +86,7 @@ it('goes from signing up to seeing the first table in the history', async () => 
   const { view } = await send(customer, 'POST', `/t/${table.qr_token}/orders`, {
     client_request_id: randomUUID(),
     expected_total_cents: 300,
-    items: [{ product_id: coffee, quantity: 2, option_ids: [solo] }],
+    items: [{ product_id: coffee, quantity: 2, option_ids: [espresso] }],
   })
   await work('POST', `/sessions/${view.session.id}/confirm`)
   expect((await manage('GET', '/orders/active')).sessions).toMatchObject([

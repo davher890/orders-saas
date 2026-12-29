@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../shared/language.dart';
 import '../../shared/theme.dart';
 import '../../shared/widgets.dart';
 import '../manager/manager_place.dart';
@@ -7,27 +8,27 @@ import '../staff_controller.dart';
 
 const staffTabs = {
   StaffView.tasks: (
-    label: 'Avisos',
+    label: LocalText('Avisos', 'Alerts'),
     icon: Icons.notifications_none,
     selected: Icons.notifications,
   ),
   StaffView.tables: (
-    label: 'Mesas',
+    label: LocalText('Mesas', 'Tables'),
     icon: Icons.table_bar_outlined,
     selected: Icons.table_bar,
   ),
   StaffView.kitchen: (
-    label: 'Cocina',
+    label: LocalText('Cocina', 'Kitchen'),
     icon: Icons.soup_kitchen_outlined,
     selected: Icons.soup_kitchen,
   ),
   StaffView.bar: (
-    label: 'Barra',
+    label: LocalText('Barra', 'Bar'),
     icon: Icons.local_bar_outlined,
     selected: Icons.local_bar,
   ),
   StaffView.manage: (
-    label: 'Gestión',
+    label: LocalText('Gestión', 'Manage'),
     icon: Icons.storefront_outlined,
     selected: Icons.storefront,
   ),
@@ -35,11 +36,26 @@ const staffTabs = {
 
 /// The areas of the panel.
 const managerAreas = {
-  ManagerPage.tables: (label: 'Mesas y QR', icon: Icons.qr_code_2),
-  ManagerPage.menu: (label: 'Carta', icon: Icons.menu_book_outlined),
-  ManagerPage.staff: (label: 'Personal', icon: Icons.group_outlined),
-  ManagerPage.orders: (label: 'Pedidos', icon: Icons.receipt_long_outlined),
-  ManagerPage.stats: (label: 'Estadísticas', icon: Icons.bar_chart),
+  ManagerPage.tables: (
+    label: LocalText('Mesas y QR', 'Tables and QR codes'),
+    icon: Icons.qr_code_2,
+  ),
+  ManagerPage.menu: (
+    label: LocalText('Carta', 'Menu'),
+    icon: Icons.menu_book_outlined,
+  ),
+  ManagerPage.staff: (
+    label: LocalText('Personal', 'Staff'),
+    icon: Icons.group_outlined,
+  ),
+  ManagerPage.orders: (
+    label: LocalText('Pedidos', 'Orders'),
+    icon: Icons.receipt_long_outlined,
+  ),
+  ManagerPage.stats: (
+    label: LocalText('Estadísticas', 'Statistics'),
+    icon: Icons.bar_chart,
+  ),
 };
 
 /// The icon of a view, with how many tasks nobody has accepted.
@@ -68,7 +84,7 @@ class StaffViewIcon extends StatelessWidget {
       label: Text(
         '$openTasks',
         textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3),
-        semanticsLabel: '$openTasks por aceptar',
+        semanticsLabel: tr('$openTasks por aceptar', '$openTasks to accept'),
       ),
       child: icon,
     );
@@ -131,7 +147,7 @@ class SideMenu extends StatelessWidget {
                   style: text.titleLarge,
                 ),
               ),
-              group('Servicio'),
+              group(tr('Servicio', 'Service')),
               for (final view in controller.views)
                 if (view != StaffView.manage)
                   _Item(
@@ -140,14 +156,14 @@ class SideMenu extends StatelessWidget {
                       openTasks: controller.openTasks,
                       selected: controller.view == view,
                     ),
-                    label: staffTabs[view]!.label,
+                    label: staffTabs[view]!.label.shown,
                     selected: controller.view == view,
                     onTap: () => onShow(view),
                   ),
-              group('Gestión'),
+              group(tr('Gestión', 'Manage')),
               _Item(
                 icon: const Icon(Icons.storefront_outlined),
-                label: 'Resumen',
+                label: tr('Resumen', 'Overview'),
                 selected: area == ManagerPage.home,
                 onTap: () => onGo(ManagerPlace.home),
               ),
@@ -155,7 +171,7 @@ class SideMenu extends StatelessWidget {
                   in managerAreas.entries)
                 _Item(
                   icon: Icon(tab.icon),
-                  label: tab.label,
+                  label: tab.label.shown,
                   selected: area == page,
                   onTap: () => onGo(ManagerPlace(page)),
                 ),

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../shared/language.dart';
 import '../../shared/widgets.dart';
 import '../models.dart';
 import '../staff_controller.dart';
@@ -34,7 +35,12 @@ class _BillSummary extends StatelessWidget {
     final unserved = table.unserved.fold(0, (sum, item) => sum + item.quantity);
     return AlertDialog(
       scrollable: true,
-      title: Text('${table.label}: resumen para el TPV'),
+      title: Text(
+        tr(
+          '${table.label}: resumen para el TPV',
+          '${table.label}: summary for the till',
+        ),
+      ),
       content: SizedBox(
         width: 460,
         child: Column(
@@ -45,9 +51,18 @@ class _BillSummary extends StatelessWidget {
                 tone: Tone.waiting,
                 icon: Icons.hourglass_top,
                 title: unserved == 1
-                    ? 'Incluye 1 artículo sin servir'
-                    : 'Incluye $unserved artículos sin servir',
-                body: 'Si no se va a servir, quítalo antes de cobrar.',
+                    ? tr(
+                        'Incluye 1 artículo sin servir',
+                        'Includes 1 unserved item',
+                      )
+                    : tr(
+                        'Incluye $unserved artículos sin servir',
+                        'Includes $unserved unserved items',
+                      ),
+                body: tr(
+                  'Si no se va a servir, quítalo antes de cobrar.',
+                  'If it is not going to be served, remove it before charging.',
+                ),
               ),
               const SizedBox(height: 14),
             ],
@@ -71,7 +86,10 @@ class _BillSummary extends StatelessWidget {
                             ),
                           if (line.quantity > 1)
                             Text(
-                              '${table.currency.format(line.unitPriceCents)} por unidad',
+                              tr(
+                                '${table.currency.format(line.unitPriceCents)} por unidad',
+                                '${table.currency.format(line.unitPriceCents)} each',
+                              ),
                               style: text.bodyMedium,
                             ),
                         ],
@@ -82,7 +100,7 @@ class _BillSummary extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             NameAndPrice(
-              name: 'Total',
+              name: tr('Total', 'Total'),
               price: table.currency.format(table.totalCents),
               style: text.headlineSmall,
             ),
@@ -92,7 +110,7 @@ class _BillSummary extends StatelessWidget {
       actions: [
         OutlinedButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Volver'),
+          child: Text(tr('Volver', 'Back')),
         ),
       ],
     );

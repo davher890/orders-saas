@@ -1,30 +1,38 @@
+import '../../shared/language.dart';
+
 // Calendar days in Spain, as `DateTime.utc(year, month, day)`: the API groups the
 // history by them, whatever the clock of this device says.
 
-const monthNames = [
-  'enero',
-  'febrero',
-  'marzo',
-  'abril',
-  'mayo',
-  'junio',
-  'julio',
-  'agosto',
-  'septiembre',
-  'octubre',
-  'noviembre',
-  'diciembre',
+const _months = [
+  LocalText('enero', 'January'),
+  LocalText('febrero', 'February'),
+  LocalText('marzo', 'March'),
+  LocalText('abril', 'April'),
+  LocalText('mayo', 'May'),
+  LocalText('junio', 'June'),
+  LocalText('julio', 'July'),
+  LocalText('agosto', 'August'),
+  LocalText('septiembre', 'September'),
+  LocalText('octubre', 'October'),
+  LocalText('noviembre', 'November'),
+  LocalText('diciembre', 'December'),
 ];
 
-const weekdayNames = [
-  'lunes',
-  'martes',
-  'miércoles',
-  'jueves',
-  'viernes',
-  'sábado',
-  'domingo',
+const _weekdays = [
+  LocalText('lunes', 'Monday'),
+  LocalText('martes', 'Tuesday'),
+  LocalText('miércoles', 'Wednesday'),
+  LocalText('jueves', 'Thursday'),
+  LocalText('viernes', 'Friday'),
+  LocalText('sábado', 'Saturday'),
+  LocalText('domingo', 'Sunday'),
 ];
+
+/// From 1, as in [DateTime.month].
+String monthName(int month) => _months[month - 1].shown;
+
+/// From Monday, which is 1, as in [DateTime.weekday].
+String weekdayName(int weekday) => _weekdays[weekday - 1].shown;
 
 /// The day it is in mainland Spain at [moment]. Summer time in the EU goes from
 /// the last Sunday of March to that of October, at 01:00 UTC.
@@ -59,16 +67,20 @@ DateTime? parseDay(String? code) {
 }
 
 /// `24 de diciembre`
-String dayAndMonth(DateTime day) =>
-    '${day.day} de ${monthNames[day.month - 1]}';
+String dayAndMonth(DateTime day) => tr(
+  '${day.day} de ${monthName(day.month)}',
+  '${day.day} ${monthName(day.month)}',
+);
 
 /// `Hoy, 24 de diciembre`, `martes, 22 de diciembre`...
 String dayLabel(DateTime day, {required DateTime today}) {
   final name = day == today
-      ? 'Hoy'
+      ? tr('Hoy', 'Today')
       : day == addDays(today, -1)
-      ? 'Ayer'
-      : weekdayNames[day.weekday - 1];
-  final year = day.year == today.year ? '' : ' de ${day.year}';
+      ? tr('Ayer', 'Yesterday')
+      : weekdayName(day.weekday);
+  final year = day.year == today.year
+      ? ''
+      : tr(' de ${day.year}', ' ${day.year}');
   return '${name[0].toUpperCase()}${name.substring(1)}, ${dayAndMonth(day)}$year';
 }

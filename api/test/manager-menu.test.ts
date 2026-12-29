@@ -216,17 +216,17 @@ describe('products', () => {
 
   it('keep what is sold out when they are edited, and the English of what is the same', async () => {
     const bar = await openBar()
-    const [solo, cut, late] = [option('Solo'), option('Cortado'), option('Bombón')]
-    const kind = group('Tipo', 1, 1, solo, cut)
+    const [espresso, cut, late] = [option('Solo'), option('Cortado'), option('Bombón')]
+    const kind = group('Tipo', 1, 1, espresso, cut)
     const id = await bar.add({
       description: 'Caliente',
       option_groups: [kind, group('Vaso', 0, 1, option('Grande'))],
     })
     await query(`update orders.products set name_en = 'Coffee', description_en = 'Hot' where id = $1`, [id])
     await query(`update orders.option_groups set name_en = 'Type' where id = $1`, [kind.id])
-    await query(`update orders.options set name_en = 'Espresso' where id = $1`, [solo.id])
+    await query(`update orders.options set name_en = 'Espresso' where id = $1`, [espresso.id])
     await bar.manage('PUT', `/products/${id}/availability`, { is_available: false })
-    await bar.manage('PUT', `/options/${solo.id}/availability`, { is_available: false })
+    await bar.manage('PUT', `/options/${espresso.id}/availability`, { is_available: false })
 
     const res = await bar.save(
       id,
@@ -235,7 +235,7 @@ describe('products', () => {
         description: 'Caliente',
         price_cents: 200,
         // In another order, with one gone, another new and without the second group.
-        option_groups: [{ ...kind, options: [late, { ...solo, name: 'Corto' }] }],
+        option_groups: [{ ...kind, options: [late, { ...espresso, name: 'Corto' }] }],
       }),
     )
     expect(answer(res)).toEqual([200, { id, version: 2 }])
@@ -254,7 +254,7 @@ describe('products', () => {
         max_choices: 1,
         options: [
           { ...late, name: { es: 'Bombón', en: null }, is_available: true },
-          { ...solo, name: { es: 'Corto', en: null }, is_available: false },
+          { ...espresso, name: { es: 'Corto', en: null }, is_available: false },
         ],
       },
     ])
@@ -407,17 +407,17 @@ describe('products', () => {
 describe('selling out', () => {
   it('stops orders of the product or option at once', async () => {
     const bar = await openBar()
-    const [solo, milk] = [option('Solo'), option('Con leche')]
-    const id = await bar.add({ option_groups: [group('Tipo', 1, 1, solo, milk)] })
+    const [espresso, milk] = [option('Solo'), option('Con leche')]
+    const id = await bar.add({ option_groups: [group('Tipo', 1, 1, espresso, milk)] })
     const setOption = (is_available: boolean) =>
       bar.manage('PUT', `/options/${milk.id}/availability`, { is_available })
     const setProduct = (is_available: boolean) =>
       bar.manage('PUT', `/products/${id}/availability`, { is_available })
     for (let i = 0; i < 2; i++) expect(answer(await setOption(false))).toEqual([204, undefined])
     expect((await bar.order(id, 150, [milk.id])).body.changes[0].reason).toBe('options_changed')
-    expect((await bar.order(id, 150, [solo.id])).status).toBe(201)
+    expect((await bar.order(id, 150, [espresso.id])).status).toBe(201)
     for (let i = 0; i < 2; i++) expect(answer(await setProduct(false))).toEqual([204, undefined])
-    expect((await bar.order(id, 150, [solo.id])).body.changes[0].reason).toBe('unavailable')
+    expect((await bar.order(id, 150, [espresso.id])).body.changes[0].reason).toBe('unavailable')
     await setProduct(true)
     await setOption(true)
     expect((await bar.order(id, 150, [milk.id])).status).toBe(201)
@@ -432,10 +432,10 @@ describe('selling out', () => {
 describe('selling out while somebody saves the product', () => {
   it.each([true, false])('is kept, or refused if the option has gone (kept: %s)', async (kept) => {
     const bar = await openBar()
-    const [solo, milk] = [option('Solo'), option('Con leche')]
-    const kind = group('Tipo', 1, 1, solo, milk)
+    const [espresso, milk] = [option('Solo'), option('Con leche')]
+    const kind = group('Tipo', 1, 1, espresso, milk)
     const id = await bar.add({ option_groups: [kind] })
-    const option_groups = kept ? [kind] : [{ ...kind, options: [solo] }]
+    const option_groups = kept ? [kind] : [{ ...kind, options: [espresso] }]
     const [saved, soldOut] = await race(
       { table: 'options', id: milk.id },
       () => bar.save(id, bar.input({ version: 1, option_groups })),
@@ -465,14 +465,14 @@ describe('a customer who orders while the menu changes', () => {
 
   it('gets the whole old menu or the whole new one, without waiting', async () => {
     const bar = await openBar()
-    const solo = option('Solo', 10)
-    const id = await bar.add({ option_groups: [group('Tipo', 1, 1, solo)] })
+    const espresso = option('Solo', 10)
+    const id = await bar.add({ option_groups: [group('Tipo', 1, 1, espresso)] })
     await editing(id, async () => {
-      const res = await bar.order(id, 160, [solo.id])
+      const res = await bar.order(id, 160, [espresso.id])
       expect(res.status).toBe(201)
       expect(res.body.view.items[0]).toMatchObject({ unit_price_cents: 160, options: [{ name: 'Solo' }] })
     })
-    expect(answer(await bar.order(id, 160, [solo.id]))).toEqual([
+    expect(answer(await bar.order(id, 160, [espresso.id]))).toEqual([
       409,
       {
         error: 'menu_changed',
@@ -485,9 +485,9 @@ describe('a customer who orders while the menu changes', () => {
 
   it('keeps the data of what was ordered when it is changed or removed', async () => {
     const bar = await openBar()
-    const solo = option('Solo', 10)
-    const id = await bar.add({ option_groups: [group('Tipo', 1, 1, solo)] })
-    await bar.order(id, 160, [solo.id])
+    const espresso = option('Solo', 10)
+    const id = await bar.add({ option_groups: [group('Tipo', 1, 1, espresso)] })
+    await bar.order(id, 160, [espresso.id])
     await bar.save(id, bar.input({ version: 1, name: 'Té', price_cents: 500 }))
     await bar.manage('POST', `/products/${id}/retire`)
     const { sessions } = (await bar.manage('GET', '/orders/active')).body

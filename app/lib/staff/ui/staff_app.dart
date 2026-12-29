@@ -5,10 +5,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/api_client.dart';
 import '../../shared/key_value_store.dart';
+import '../../shared/language.dart';
 import '../../shared/side.dart';
 import '../../shared/spanish.dart';
 import '../../shared/theme.dart';
 import '../../shared/widgets.dart';
+import '../chosen_language.dart';
 import '../device.dart';
 import '../entry.dart';
 import '../staff_controller.dart';
@@ -19,7 +21,7 @@ import 'invitation_page.dart';
 import 'merchants_page.dart';
 import 'sign_in_page.dart';
 import 'sign_up_page.dart';
-import 'staff_spanish.dart';
+import 'staff_localizations.dart';
 
 bool isSecureUrl(String url) => Uri.tryParse(url)?.scheme == 'https';
 
@@ -71,11 +73,27 @@ class _StaffAppState extends State<StaffApp> {
             state == AppLifecycleState.inactive,
       ),
     );
+    widget.device.pageLanguage = language.value;
+    language.addListener(_onLanguage);
     unawaited(_entry.start());
+  }
+
+  void _onLanguage() {
+    widget.device.pageLanguage = language.value;
+    unawaited(writeStaffLanguage(widget.preferences, language.value));
+    // Everything is built again where it is, dialogs too: with a new key, what is being
+    // typed would be lost.
+    void buildAgain(Element element) {
+      element.markNeedsBuild();
+      element.visitChildren(buildAgain);
+    }
+
+    buildAgain(context as Element);
   }
 
   @override
   void dispose() {
+    language.removeListener(_onLanguage);
     _lifecycle.dispose();
     _router.dispose();
     _entry.dispose();
@@ -88,8 +106,8 @@ class _StaffAppState extends State<StaffApp> {
     title: _title,
     debugShowCheckedModeBanner: false,
     theme: buildAppTheme(),
-    locale: const Locale('es'),
-    supportedLocales: const [Locale('es')],
+    locale: Locale(language.value.name),
+    supportedLocales: _locales,
     localizationsDelegates: staffDelegates,
     routeInformationProvider: _addresses,
     routeInformationParser: const _AddressParser(),
@@ -99,6 +117,8 @@ class _StaffAppState extends State<StaffApp> {
 }
 
 const _title = 'Pedidos';
+
+final _locales = [for (final one in Language.values) Locale(one.name)];
 
 /// Tells the browser where the app is.
 class _Addresses extends PlatformRouteInformationProvider {
@@ -135,7 +155,7 @@ class _Addresses extends PlatformRouteInformationProvider {
       from.pathSegments.lastOrNull == 'new';
 
   static String _part(Uri uri) => switch (uri.pathSegments.firstOrNull) {
-    _ when uri.path == staffEntrance => 'sign-in',
+    _ when isStaffEntrance(uri.path) => 'sign-in',
     null || '' || 'sign-up' => 'sign-in',
     final part && ('invite' || 'enter' || 'merchants') => part,
     _ => 'inside',
@@ -235,12 +255,12 @@ class _Page extends StatelessWidget {
         controller: entry.controller!,
         entry: entry,
       ),
-      EntryStep.opening => const Scaffold(
+      EntryStep.opening => Scaffold(
         body: MessageScreen(
           icon: Icons.hourglass_top,
           busy: true,
-          title: 'Abriendo…',
-          body: 'Un momento.',
+          title: tr('Abriendo…', 'Opening…'),
+          body: tr('Un momento.', 'One moment.'),
         ),
       ),
       EntryStep.signIn => SignInPage(entry: entry),
@@ -268,17 +288,22 @@ class MisconfiguredApp extends StatelessWidget {
     title: _title,
     debugShowCheckedModeBanner: false,
     theme: buildAppTheme(),
-    locale: const Locale('es'),
-    supportedLocales: const [Locale('es')],
+    locale: Locale(language.value.name),
+    supportedLocales: _locales,
     localizationsDelegates: spanishDelegates,
-    home: const Scaffold(
+    home: Scaffold(
       body: SafeArea(
         child: MessageScreen(
           icon: Icons.lock_open,
-          title: 'Esta versión no se puede usar',
-          body:
-              'No tiene configurada una dirección segura del servidor. Pide '
-              'otra versión a quien te la ha dado.',
+          title: tr(
+            'Esta versión no se puede usar',
+            'This version cannot be used',
+          ),
+          body: tr(
+            'No tiene configurada una dirección segura del servidor. Pide '
+                'otra versión a quien te la ha dado.',
+            'It has no secure server address set up. Ask whoever gave it to you for another version.',
+          ),
         ),
       ),
     ),

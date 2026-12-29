@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/allergens.dart';
+import '../../../shared/language.dart';
 import '../../../shared/theme.dart';
 import 'manager_parts.dart';
 
@@ -39,7 +40,7 @@ class AllergenPicker extends StatelessWidget {
           for (final MapEntry(key: code, value: name)
               in allergensByCode.entries)
             PickButton(
-              label: '${name[0].toUpperCase()}${name.substring(1)}',
+              label: _capitalized(name.shown),
               picked: value?.contains(code) ?? false,
               onPressed: () => _toggle(code),
             ),
@@ -51,6 +52,9 @@ class AllergenPicker extends StatelessWidget {
     ],
   );
 }
+
+String _capitalized(String text) =>
+    '${text[0].toUpperCase()}${text.substring(1)}';
 
 class _NoneButton extends StatelessWidget {
   const _NoneButton({
@@ -97,7 +101,7 @@ class OptionAllergens extends StatefulWidget {
 }
 
 class _OptionAllergensState extends State<OptionAllergens> {
-  static const _none = 'No añade alérgenos';
+  static String get _none => tr('No añade alérgenos', 'It adds no allergens');
 
   bool _open = false;
 
@@ -106,7 +110,7 @@ class _OptionAllergensState extends State<OptionAllergens> {
     final OptionAllergens(:name, :value, :error, :onChanged) = widget;
     final picked = value != null && value.isNotEmpty;
     return LabeledGroup(
-      label: 'Alérgenos que añade $name',
+      label: tr('Alérgenos que añade $name', 'Allergens added by $name'),
       error: error,
       child: _open
           ? Column(
@@ -115,7 +119,10 @@ class _OptionAllergensState extends State<OptionAllergens> {
                 AllergenPicker(value: value, none: _none, onChanged: onChanged),
                 TextButton(
                   onPressed: () => setState(() => _open = false),
-                  child: const Text('Plegar la lista', style: actionText),
+                  child: Text(
+                    tr('Plegar la lista', 'Collapse the list'),
+                    style: actionText,
+                  ),
                 ),
               ],
             )
@@ -126,12 +133,19 @@ class _OptionAllergensState extends State<OptionAllergens> {
               children: [
                 if (picked)
                   Text(
-                    'Añade: ${allergenNames(value)}',
+                    tr(
+                      'Añade: ${allergenNames(value)}',
+                      'Adds: ${allergenNames(value)}',
+                    ),
                     style: Theme.of(context).textTheme.bodyLarge,
                   ),
                 OutlinedButton(
                   onPressed: () => setState(() => _open = true),
-                  child: Text(picked ? 'Cambiar' : 'Marcar cuáles añade'),
+                  child: Text(
+                    picked
+                        ? tr('Cambiar', 'Change')
+                        : tr('Marcar cuáles añade', 'Select the ones it adds'),
+                  ),
                 ),
                 if (!picked)
                   _NoneButton(label: _none, value: value, onChanged: onChanged),
